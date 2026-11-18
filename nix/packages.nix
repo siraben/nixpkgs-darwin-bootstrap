@@ -3,8 +3,11 @@
   darwin,
   cctools,
   fetchurl,
+  findutils,
   gcc_latest,
+  gnutar,
   gnumake,
+  gzip,
   lib,
   minimal-bootstrap-sources,
   perl,
@@ -143,7 +146,7 @@ let
   phaseContext = {
     inherit root;
     inherit (utils) mkDarwin;
-    inherit apple-sdk darwin cctools fetchurl gnumake lib minimal-bootstrap-sources perl;
+    inherit apple-sdk darwin cctools fetchurl findutils gnutar gnumake gzip lib minimal-bootstrap-sources perl;
     inherit stdenv runCommand hostPlatform supportedSystems arch source;
     inherit stage0-posix stage0Sources mesVersion mesTarball gcc46Version gcc46Tarball;
     inherit gcc46GmpTarball gcc46MpfrTarball gcc46MpcTarball gcc10Version gcc10Tarball gcc10GmpVersion;
@@ -295,6 +298,7 @@ phaseDefs // gnuHello // {
   inherit
     hex0
     m2libc-darwin
+    mesNyacc
     stage0-posix
     supportedSystems
     raw-syscall-hello
