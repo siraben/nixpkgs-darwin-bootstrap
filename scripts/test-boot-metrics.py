@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Maintainer-only regression tests for bootstrap measurement helpers."""
+import csv
 import os
 import pathlib
 import shutil
@@ -143,6 +144,33 @@ class DriverTests(unittest.TestCase):
         result = self.run_driver(BOOT_SIGN_EXECUTABLES="invalid")
         self.assertNotEqual(result.returncode, 0)
         self.assertTrue(marker.exists())
+
+    def test_review_timings_coexist_with_metrics_and_record_failures(self):
+        for metrics in ["0", "1"]:
+            with self.subTest(metrics=metrics):
+                timing = self.root / "review timings" / "stages.tsv"
+                result = self.run_driver(BOOT_METRICS=metrics,
+                                         BOOT_TIMINGS_FILE=str(timing))
+                self.assertEqual(result.returncode, 17, result.stderr)
+                with timing.open() as stream:
+                    rows = list(csv.DictReader(stream, delimiter="\t"))
+                self.assertEqual([row["stage"] for row in rows], ["01-pass", "02-fail"])
+                self.assertEqual([row["exit_code"] for row in rows], ["0", "17"])
+                for row in rows:
+                    self.assertGreaterEqual(float(row["elapsed_seconds"]), 0)
+                    self.assertGreaterEqual(float(row["max_rss_bytes"]), 0)
+                    self.assertTrue(pathlib.Path(row["time_log"]).is_file())
+
+    def test_review_timings_include_signing_failure(self):
+        (self.root / "scripts/sign-bootstrap-tools.sh").write_text("exit 19\n")
+        timing = self.root / "stages.tsv"
+        result = self.run_driver(BOOT_METRICS="0", BOOT_SIGN_EXECUTABLES="1",
+                                 BOOT_TIMINGS_FILE=str(timing))
+        self.assertEqual(result.returncode, 19, result.stderr)
+        with timing.open() as stream:
+            rows = list(csv.DictReader(stream, delimiter="\t"))
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["exit_code"], "19")
 
     def test_failure_propagates(self):
         for enabled in ["0", "1"]:

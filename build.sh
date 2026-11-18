@@ -94,6 +94,16 @@ if [ "$BOOT_METRICS" = 1 ]; then
   trap 'kill "$sampler_pid" 2>/dev/null || true' EXIT
 fi
 
+## Review-suite timing is optional and coexists with the original RSS metrics.
+## Measure the signing wrapper once, not the bare step, so signing failures and
+## overhead stay inside the same correctness and timing boundary.
+BOOT_TIMINGS_FILE="${BOOT_TIMINGS_FILE:-}"
+BOOT_TIMING_DIR="${BOOT_TIMING_DIR:-${BOOT_TIMINGS_FILE}.d}"
+if [ -n "$BOOT_TIMINGS_FILE" ]; then
+  mkdir -p "$(dirname -- "$BOOT_TIMINGS_FILE")" "$BOOT_TIMING_DIR"
+  printf 'index\tstage\tstarted\tended\telapsed_seconds\texit_code\treal_seconds\tuser_seconds\tsys_seconds\tmax_rss_bytes\tmajor_faults\tminor_faults\tfs_inputs\tfs_outputs\ttime_log\n' > "$BOOT_TIMINGS_FILE"
+fi
+
 printf '== bootstrap driver ==\n'
 printf '   seed: %s\n' "$SEED"
 printf '   target: %s\n' "$TARGET"
@@ -132,18 +142,50 @@ for step in "$STEPS"/*.sh; do
   ## for EOF and wedges the configure (seen at gmp-6.2.1's nested-variables
   ## check in gcc-10's step 55).  /dev/null gives immediate EOF so the probe
   ## fails fast and configure proceeds; no build step needs real stdin.
-  if [ "$BOOT_METRICS" = 1 ]; then
-    echo "$step_name" > "$METRICS/current"
-    ( cd "$ROOT" && /usr/bin/time -l -o "$METRICS/$step_name.time" /bin/sh "$ROOT/scripts/run-bootstrap-step.sh" "$step" </dev/null )
-    ## time -l: "<real> real <user> user <sys> sys", then rusage lines; macOS
-    ## reports maximum resident set size in bytes.
-    t=$METRICS/$step_name.time
+  if [ "$BOOT_METRICS" = 1 ] || [ -n "$BOOT_TIMINGS_FILE" ]; then
+    if [ "$BOOT_METRICS" = 1 ]; then
+      echo "$step_name" > "$METRICS/current"
+      t="$METRICS/$step_name.time"
+    else
+      t="$BOOT_TIMING_DIR/$step_name.time"
+    fi
+    if [ -n "$BOOT_TIMINGS_FILE" ]; then
+      timing_started=$(date -Iseconds)
+      timing_start_ns=$(date +%s%N)
+    fi
+    if ( cd "$ROOT" && /usr/bin/time -l -o "$t" /bin/sh "$ROOT/scripts/run-bootstrap-step.sh" "$step" </dev/null ); then
+      timing_rc=0
+    else
+      timing_rc=$?
+    fi
+    if [ -n "$BOOT_TIMINGS_FILE" ]; then
+      timing_end_ns=$(date +%s%N)
+      timing_ended=$(date -Iseconds)
+      timing_elapsed=$(awk -v start="$timing_start_ns" -v end="$timing_end_ns" 'BEGIN { printf "%.9f", (end - start) / 1000000000 }')
+      timing_log="$BOOT_TIMING_DIR/$step_name.time"
+      [ "$t" = "$timing_log" ] || cp "$t" "$timing_log"
+      timing_major=$(awk '/page faults/ && !/reclaims/ { print $1; exit }' "$t")
+      timing_minor=$(awk '/page reclaims/ { print $1; exit }' "$t")
+      timing_inputs=$(awk '/block input operations/ { print $1; exit }' "$t")
+      timing_outputs=$(awk '/block output operations/ { print $1; exit }' "$t")
+    fi
+    ## time -l reports maximum resident set size in bytes on macOS.
     set -- $(sed -n 's/^ *\([0-9.]*\) real *\([0-9.]*\) user *\([0-9.]*\) sys.*/\1 \2 \3/p' "$t")
     rss=$(sed -n 's/^ *\([0-9]*\)  *maximum resident set size.*/\1/p' "$t")
     fp=$(sed -n 's/^ *\([0-9]*\)  *peak memory footprint.*/\1/p' "$t")
-    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$step_name" "${1:-}" "${2:-}" "${3:-}" \
-      "$(( ${rss:-0} / 1024 ))" "$(( ${fp:-0} / 1024 ))" >> "$METRICS/steps.tsv"
-    printf '   %ss wall, max rss %s MiB\n' "${1:-?}" "$(( ${rss:-0} / 1048576 ))"
+    if [ -n "$BOOT_TIMINGS_FILE" ]; then
+      printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+        "$((step_count + 1))" "$step_name" "$timing_started" "$timing_ended" \
+        "$timing_elapsed" "$timing_rc" "${1:-}" "${2:-}" "${3:-}" "${rss:-}" \
+        "$timing_major" "$timing_minor" "$timing_inputs" "$timing_outputs" \
+        "$timing_log" >> "$BOOT_TIMINGS_FILE"
+    fi
+    [ "$timing_rc" -eq 0 ] || exit "$timing_rc"
+    if [ "$BOOT_METRICS" = 1 ]; then
+      printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$step_name" "${1:-}" "${2:-}" "${3:-}" \
+        "$(( ${rss:-0} / 1024 ))" "$(( ${fp:-0} / 1024 ))" >> "$METRICS/steps.tsv"
+      printf '   %ss wall, max rss %s MiB\n' "${1:-?}" "$(( ${rss:-0} / 1048576 ))"
+    fi
   else
     ( cd "$ROOT" && /bin/sh "$ROOT/scripts/run-bootstrap-step.sh" "$step" </dev/null )
   fi

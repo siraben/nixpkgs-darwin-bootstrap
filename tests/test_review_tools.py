@@ -1,0 +1,463 @@
+#!/usr/bin/env python3
+"""Regression tests for host-side bootstrap review evidence tools."""
+
+from __future__ import annotations
+
+import csv
+import importlib.util
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def run_tool(script: str, *arguments: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / script), *arguments],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+
+
+def write_tsv(path: Path, fields: list[str], rows: list[list[object]]) -> None:
+    with path.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.writer(stream, delimiter="\t", lineterminator="\n")
+        writer.writerow(fields)
+        writer.writerows(rows)
+
+
+class HarnessSourceTests(unittest.TestCase):
+    def test_elf64_to_m1_signs_at_its_declared_linkedit_boundary(self) -> None:
+        expression = (
+            ROOT / "nix" / "mescc-tools" / "elf64-to-m1.nix"
+        ).read_text(encoding="utf-8")
+        self.assertIn('linkeditOffset="$((0x1000000))"', expression)
+        self.assertIn('/usr/bin/truncate -s "$linkeditOffset" elf64-to-m1', expression)
+        self.assertIn("source ${darwin.signingUtils}", expression)
+        self.assertIn("sign elf64-to-m1", expression)
+        self.assertNotIn("0x800000 + 0x2000000", expression)
+
+    def test_gcc46_all_gcc_normalizes_unsigned_build_tool_execution(self) -> None:
+        expression = (
+            ROOT / "nix" / "gcc-4.6" / "all-gcc.nix"
+        ).read_text(encoding="utf-8")
+        helper = (
+            ROOT / "nix" / "scripts" / "darwin" / "prepare-signed-build-tools.sh"
+        ).read_text(encoding="utf-8")
+        self.assertIn("prepare-signed-build-tools.sh", expression)
+        self.assertIn('export CONFIG_SHELL="$DARWIN_SIGNED_BUILD_TOOLS/bash"', expression)
+        self.assertIn(
+            'export CC="$DARWIN_SIGNED_BUILD_TOOLS/bash $DARWIN_SIGNED_BUILD_TOOLS/tcc-darwin-cc"',
+            expression,
+        )
+        for pinned_tool in (
+            "${darwin.sigtool}/bin/codesign",
+            "${darwin.sigtool}/bin/sigtool",
+            "${cctools}/bin/codesign_allocate",
+        ):
+            self.assertIn(pinned_tool, expression)
+        self.assertIn(
+            "prepare_signed_build_tool ranlib ${cctools}/bin/ranlib",
+            expression,
+        )
+        for requirement in (
+            "/bin/cp -L",
+            "/usr/bin/codesign --force --sign - --timestamp=none",
+            "/usr/bin/codesign --verify --strict",
+        ):
+            self.assertIn(requirement, helper)
+
+    def test_gcc46_overlay_uses_signed_platform_file_tools(self) -> None:
+        script = (
+            ROOT / "nix" / "scripts" / "gcc-4.6" / "driver.sh"
+        ).read_text(encoding="utf-8")
+        wrapper = script.split('cat > "$out/bin/gcc" <<EOF_GCC', 1)[1]
+        for invocation in (
+            "/bin/ln -s",
+            "/bin/mkdir -p",
+            "/bin/cp",
+            "/bin/rm",
+            "/usr/bin/readlink",
+            "/usr/bin/mktemp",
+        ):
+            self.assertIn(invocation, wrapper)
+        self.assertNotRegex(wrapper, r"(?m)^\s+ln -s ")
+
+    def test_gcc46_provenance_archive_returns_to_work_root(self) -> None:
+        script = (
+            ROOT / "nix" / "scripts" / "gcc-4.6" / "cxx.sh"
+        ).read_text(encoding="utf-8")
+        self.assertIn("work_root=$PWD", script)
+        archive = script.split(
+            'provenance_archive="$bootstrap_share/work-regular-files.tar.gz"',
+            1,
+        )[1]
+        self.assertIn('(\n  cd "$work_root"\n  LC_ALL=C find src/gcc build/gcc', archive)
+
+    def test_gcc46_provenance_parses_grouped_default_object(self) -> None:
+        script = ROOT / "scripts" / "collect-gcc46-provenance.py"
+        spec = importlib.util.spec_from_file_location("gcc46_provenance", script)
+        self.assertIsNotNone(spec)
+        self.assertIsNotNone(spec.loader)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as directory:
+            consumer = Path(directory)
+            share = consumer / "share" / "darwin-bootstrap"
+            share.mkdir(parents=True)
+            (share / "make.log").write_text(
+                "(SHLIB_LINK='dummy'; \\\n"
+                "/usr/bin/true -c \\\n"
+                "  ../../src/gcc/cp/g++spec.c)\n",
+                encoding="utf-8",
+            )
+            compiled, links, rows = module.compile_and_link_evidence(consumer)
+        self.assertIn("g++spec.o", compiled)
+        self.assertEqual(links, [])
+        self.assertEqual(rows[0]["source_paths"], "../../src/gcc/cp/g++spec.c")
+
+    def test_observed_redline_workers_are_background_noise(self) -> None:
+        command = r'''
+ps() {
+  printf '%s\n' \
+    '44.0 /Users/example/Git/redline/target/debug/redline-chain-worker' \
+    '3.5 /Users/example/Git/redline/target/debug/redline-indexer' \
+    '2.0 /Users/example/Git/redline/target/debug/redline-projector' \
+    '1.5 /Users/example/Git/redline/target/debug/redline-analytics-projector' \
+    '99.0 /usr/bin/unrelated-workload'
+}
+source "$1"
+benchmark_background_cpu
+'''
+        result = subprocess.run(
+            [
+                "/bin/bash",
+                "-c",
+                command,
+                "test",
+                str(ROOT / "scripts" / "benchmark-lib.sh"),
+            ],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "51.0")
+
+    def test_disk_evidence_pins_macos_df(self) -> None:
+        scripts = [
+            "benchmark-lib.sh",
+            "time-gcc46-reuse-ab.sh",
+            "time-nix-e2e.sh",
+            "time-shell-e2e.sh",
+        ]
+        for script in scripts:
+            text = (ROOT / "scripts" / script).read_text(encoding="utf-8")
+            self.assertIn("/bin/df ", text, script)
+            for number, line in enumerate(text.splitlines(), 1):
+                self.assertFalse(
+                    line.lstrip().startswith("df "),
+                    f"{script}:{number} uses PATH-dependent df",
+                )
+
+
+class TimingSummaryTests(unittest.TestCase):
+    def test_complete_metrics_are_accepted(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            fields = ["stage", "exit_code", "elapsed_seconds", "output_bytes"]
+            write_tsv(root / "01.tsv", fields, [["compiler", 0, 2.0, 100]])
+            write_tsv(root / "02.tsv", fields, [["compiler", 0, 4.0, 100]])
+            output = root / "summary.tsv"
+            result = run_tool(
+                "summarize-timings.py",
+                "--input-glob",
+                str(root / "*.tsv"),
+                "--output",
+                str(output),
+                "--expected-samples",
+                "2",
+                "--one-sample-per-input",
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            with output.open(newline="", encoding="utf-8") as stream:
+                row = next(csv.DictReader(stream, delimiter="\t"))
+            self.assertEqual(row["valid_samples"], "2")
+            self.assertEqual(row["median_seconds"], "3.000000000")
+            self.assertEqual(row["median_output_bytes"], "100.000000000")
+
+    def test_metric_column_missing_from_one_input_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            write_tsv(
+                root / "01.tsv",
+                ["stage", "exit_code", "elapsed_seconds", "output_bytes"],
+                [["compiler", 0, 2.0, 100]],
+            )
+            write_tsv(
+                root / "02.tsv",
+                ["stage", "exit_code", "elapsed_seconds"],
+                [["compiler", 0, 4.0]],
+            )
+            result = run_tool(
+                "summarize-timings.py",
+                "--input-glob",
+                str(root / "*.tsv"),
+                "--output",
+                str(root / "summary.tsv"),
+                "--expected-samples",
+                "2",
+                "--one-sample-per-input",
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("declared metric output_bytes has 1 samples", result.stderr)
+
+
+class ProcessSummaryTests(unittest.TestCase):
+    fields = [
+        "timestamp",
+        "pid",
+        "ppid",
+        "ps_cpu_percent",
+        "rss_kib",
+        "command",
+    ]
+
+    def test_nonempty_inputs_are_accepted(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            write_tsv(
+                root / "01.processes.tsv",
+                self.fields,
+                [["2026-08-09T00:00:00-07:00", 10, 1, 50.0, 1024, "/bin/gcc -c x.c"]],
+            )
+            output = root / "summary.tsv"
+            result = run_tool(
+                "summarize-process-snapshots.py",
+                "--input-glob",
+                str(root / "*.processes.tsv"),
+                "--output",
+                str(output),
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            with output.open(newline="", encoding="utf-8") as stream:
+                row = next(csv.DictReader(stream, delimiter="\t"))
+            self.assertEqual(row["process_key"], "gcc")
+            self.assertEqual(row["role_hint"], "measured-workload-likely")
+
+    def test_header_only_input_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            write_tsv(root / "01.processes.tsv", self.fields, [])
+            write_tsv(
+                root / "02.processes.tsv",
+                self.fields,
+                [["2026-08-09T00:00:00-07:00", 10, 1, 50.0, 1024, "/bin/gcc -c x.c"]],
+            )
+            result = run_tool(
+                "summarize-process-snapshots.py",
+                "--input-glob",
+                str(root / "*.processes.tsv"),
+                "--output",
+                str(root / "summary.tsv"),
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("process snapshot input is empty", result.stderr)
+
+    def test_background_roles_preserve_fsevents_for_review(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            write_tsv(
+                root / "01.processes.tsv",
+                self.fields,
+                [
+                    ["2026-08-09T00:00:00-07:00", 10, 1, 10.0, 1024, "/usr/libexec/fseventsd"],
+                    [
+                        "2026-08-09T00:00:00-07:00",
+                        11,
+                        1,
+                        20.0,
+                        2048,
+                        "/Applications/Docker.app/Contents/MacOS/com.docker.backend services",
+                    ],
+                    [
+                        "2026-08-09T00:00:00-07:00",
+                        12,
+                        1,
+                        30.0,
+                        4096,
+                        "/usr/bin/python3 /opt/borgbackup/bin/borg create archive",
+                    ],
+                    [
+                        "2026-08-09T00:00:00-07:00",
+                        13,
+                        1,
+                        40.0,
+                        8192,
+                        "/Users/example/redline-chain-worker",
+                    ],
+                ],
+            )
+            output = root / "summary.tsv"
+            result = run_tool(
+                "summarize-process-snapshots.py",
+                "--input-glob",
+                str(root / "*.processes.tsv"),
+                "--output",
+                str(output),
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            with output.open(newline="", encoding="utf-8") as stream:
+                rows = {
+                    row["process_key"]: row["role_hint"]
+                    for row in csv.DictReader(stream, delimiter="\t")
+                }
+            self.assertEqual(rows["fseventsd"], "unclassified-review-required")
+            self.assertEqual(
+                rows["com.docker.backend"],
+                "known-background-rejection-class",
+            )
+            self.assertEqual(rows["python3"], "known-background-rejection-class")
+            self.assertEqual(
+                rows["redline-chain-worker"],
+                "known-background-rejection-class",
+            )
+
+
+class SystemStateSummaryTests(unittest.TestCase):
+    def test_disk_vm_swap_and_pressure_deltas(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            profile = root / "nix-e2e"
+            profile.mkdir()
+            disk_header = (
+                "Filesystem 1024-blocks Used Available Capacity iused ifree "
+                "%iused Mounted on\n"
+            )
+            (profile / "sample.disk-before.txt").write_text(
+                disk_header + "/dev/disk 1000 400 600 40% 1 2 0% /nix\n",
+                encoding="utf-8",
+            )
+            (profile / "sample.disk-after.txt").write_text(
+                disk_header + "/dev/disk 1000 450 550 45% 1 2 0% /nix\n",
+                encoding="utf-8",
+            )
+            before_memory = """2026-08-09T00:00:00-07:00
+Mach Virtual Memory Statistics: (page size of 16384 bytes)
+Pages free: 100.
+Pages active: 200.
+Pageins: 5.
+vm.swapusage: total = 2.00G used = 512.00M free = 1.50G
+System-wide memory free percentage: 25%
+"""
+            after_memory = """2026-08-09T00:01:00-07:00
+Mach Virtual Memory Statistics: (page size of 16384 bytes)
+Pages free: 90.
+Pages active: 210.
+Pageins: 7.
+vm.swapusage: total = 2.00G used = 576.00M free = 1.44G
+System-wide memory free percentage: 20%
+"""
+            (profile / "sample.memory-before.txt").write_text(
+                before_memory, encoding="utf-8"
+            )
+            (profile / "sample.memory-after.txt").write_text(
+                after_memory, encoding="utf-8"
+            )
+            output = root / "system-state.tsv"
+            result = run_tool(
+                "summarize-system-state.py",
+                "--root",
+                str(root),
+                "--output",
+                str(output),
+                "--summary-output",
+                str(root / "system-state-summary.tsv"),
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            with output.open(newline="", encoding="utf-8") as stream:
+                rows = {
+                    row["metric"]: float(row["delta"])
+                    for row in csv.DictReader(stream, delimiter="\t")
+                }
+            self.assertEqual(rows["filesystem_available_bytes"], -50 * 1024)
+            self.assertEqual(rows["vm_pages_free_bytes"], -10 * 16384)
+            self.assertEqual(rows["vm_pageins"], 2)
+            self.assertEqual(rows["swap_used_bytes"], 64 * 1024**2)
+            self.assertEqual(rows["memory_free_percent"], -5)
+
+
+class PairedSummaryTests(unittest.TestCase):
+    fields = ["pair", "order", "stage", "exit_code", "elapsed_seconds"]
+
+    def test_balanced_complete_pairs_are_accepted(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            samples = root / "samples.tsv"
+            write_tsv(
+                samples,
+                self.fields,
+                [
+                    [1, 1, "reuse", 0, 10.0],
+                    [1, 2, "no-reuse", 0, 20.0],
+                    [2, 1, "no-reuse", 0, 18.0],
+                    [2, 2, "reuse", 0, 12.0],
+                ],
+            )
+            summary = root / "summary.tsv"
+            result = run_tool(
+                "summarize-ab.py",
+                "--input",
+                str(samples),
+                "--pairs-output",
+                str(root / "pairs.tsv"),
+                "--summary-output",
+                str(summary),
+                "--expected-pairs",
+                "2",
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            with summary.open(newline="", encoding="utf-8") as stream:
+                row = next(csv.DictReader(stream, delimiter="\t"))
+            self.assertEqual(row["accepted_pairs"], "2")
+            self.assertEqual(row["reuse_first_pairs"], "1")
+            self.assertEqual(row["no_reuse_first_pairs"], "1")
+            self.assertEqual(row["positive_pairs_reuse_faster"], "2")
+            self.assertEqual(row["two_sided_exact_sign_test_p"], "0.500000000")
+
+    def test_noncontiguous_pair_ids_are_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            samples = root / "samples.tsv"
+            write_tsv(
+                samples,
+                self.fields,
+                [
+                    [1, 1, "reuse", 0, 10.0],
+                    [1, 2, "no-reuse", 0, 20.0],
+                    [3, 1, "no-reuse", 0, 18.0],
+                    [3, 2, "reuse", 0, 12.0],
+                ],
+            )
+            result = run_tool(
+                "summarize-ab.py",
+                "--input",
+                str(samples),
+                "--pairs-output",
+                str(root / "pairs.tsv"),
+                "--summary-output",
+                str(root / "summary.tsv"),
+                "--expected-pairs",
+                "2",
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("accepted pair ids are [1, 3]", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
