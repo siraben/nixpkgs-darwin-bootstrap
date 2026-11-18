@@ -1,0 +1,71 @@
+{
+  "source_revision": "46a223376502ef7cf779dc31a5b448ccca6c32eb",
+  "upstream_base": "0d32bd4dd5df3210845f13030d23b62b54f059a7",
+  "upstream_branch": "origin/main (origin/master does not exist)",
+  "host": {
+    "model": "MacBookPro18,3",
+    "cpu": "Apple M1 Pro",
+    "memory_bytes": 34359738368,
+    "macos": "26.5.2 (25F84)",
+    "execution": "x86_64 Darwin tools under Rosetta 2"
+  },
+  "maintainer_tests": {
+    "status": "passed",
+    "count": 47,
+    "command": "for test_file in scripts/test-*.py tests/test_*.py; do PYTHONDONTWRITEBYTECODE=1 python3 \"$test_file\"; done"
+  },
+  "syntax_checks": {
+    "shell": "passed for integrated driver, benchmark and GCC scripts",
+    "nix": "passed for all modified Nix expressions",
+    "whitespace": "git diff --check passed"
+  },
+  "static_provenance_audit": {
+    "status": "passed",
+    "hard_failures": 0,
+    "shell_stages": 64,
+    "nix_stages_evaluated": 73,
+    "host_tool_candidates": 83,
+    "semantic_transform_candidates": 74,
+    "qualification": "Candidate counts are triage results, not proven violations or proof of a faithful seed-only bootstrap. Evaluation does not build the outputs."
+  },
+  "archived_source_builds": {
+    "unsigned": {"status": "passed", "successful_steps": 15, "stop_after": "14b-boot-patch"},
+    "signed": {"status": "passed", "successful_steps": 15, "stop_after": "14b-boot-patch"},
+    "strictly_verified_downstream_signatures": 14,
+    "identical_downstream_text_sections_between_variants": 14,
+    "seed_bytes_unchanged": true,
+    "qualification": "Correctness smoke builds, not quiet-host performance samples."
+  },
+  "nix_clean_git_stage0": {
+    "status": "build and deterministic rebuild passed",
+    "packages": ["hex0", "hex1", "hex2-0"],
+    "outputs": [
+      "/nix/store/z6wlcpj7gs4jwcwwpvlm4j8xhd1iz602-hex0-0-unstable-2026-05-27",
+      "/nix/store/dqj8bp3zwi6m7p42hi2iy11ymnqi0d4p-hex1-0-unstable-2026-05-27",
+      "/nix/store/wazi8g2gvqh6bdpb251pjwdnn9ynn6pf-hex2-0-0-unstable-2026-05-27"
+    ],
+    "flake_check": "nix flake check --no-build --all-systems passed; downstream builds not run"
+  },
+  "tested_source_archive": {
+    "sha256": "f9f2f62773c95e8b31f10ae9036becf7d6695f7982ded7d14e446bcf77718581",
+    "tracked_files": 1045,
+    "symlinks": 63,
+    "enclosing_directory": "darwin-bootstrap-46a223376502/",
+    "includes_upstream_tarballs": false
+  },
+  "evidence_directory": "/private/tmp/darwin-proposal-rebuild.5RwK8T",
+  "regression_log": ".pi/tasks/01a1eee1-a545-75aa-b7e3-4846f20660a4-6177/bba0897b5.output",
+  "remaining_validation": {
+    "status": "blocked on disk capacity",
+    "available_gib_after_checks": 5.8,
+    "shell_pair_minimum_gib": 25,
+    "not_run": [
+      "full reconstructed shell GCC 10 bootstrap and runtime goal",
+      "rebuilt Coreutils installed-output checks",
+      "GCC 4.6 no-reuse C++ checkpoint and artifact provenance",
+      "modern GCC bootstrap/strict and both pinned Hello baselines",
+      "five-sample controlled performance campaigns"
+    ],
+    "qualification": "Existing upstream results and historical proposal evidence do not substitute for these rebuilds. No unrelated data or Nix store outputs were deleted."
+  }
+}

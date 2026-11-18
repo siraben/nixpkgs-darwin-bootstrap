@@ -48,9 +48,34 @@ and hash-verified after extraction. The old Downloads files are left untouched.
 
 ## Verification and limits
 
-Verification is recorded below as checks complete. Full GCC rebuilds require
-additional free disk space: the APFS container had approximately 8.6 GiB free at
-integration start, below even the review harness's 10 GiB preflight minimum.
+Verified source revision: `46a223376502ef7cf779dc31a5b448ccca6c32eb`.
+The machine-readable record is
+[verification/proposal-final-2026-11-18.json](verification/proposal-final-2026-11-18.json).
+
+- All **47 maintainer regression tests** passed, including source packaging,
+  timing/signing failure propagation, target traversal and low-disk preservation.
+- Shell syntax and modified Nix expression parsing passed.
+- Static committed-source audit: **zero hard failures**, 64 shell stages and
+  73 evaluated Nix stages. The 83 host-tool and 74 semantic-transform matches
+  are triage candidates, not proof of absence of trust-boundary violations.
+- A clean source archive preserved **all 63 symlinks**. Both unsigned and signed
+  builds from its extracted source passed all **15 steps through boot-patch**.
+  Strict signatures passed on all 14 downstream tools; their `__text` sections
+  are identical between variants, and the seed bytes are unchanged.
+- `hex0`, `hex1` and `hex2-0` built from the committed Git flake and passed
+  `nix build --rebuild` determinism checks. This exercises the native Git source
+  fix without relying on materialized worktree/LFS state.
+- `nix flake check --no-build --all-systems` passed **evaluation only**.
+- Upstream shell stages, GCC 10 helpers, signing helpers and October benchmark
+  evidence were checked byte-for-byte unchanged against the upstream base.
+
+Raw build/audit/timing logs and both early output trees are retained at
+`/private/tmp/darwin-proposal-rebuild.5RwK8T/`. These are correctness smoke
+builds, not controlled performance measurements.
+
+Full GCC rebuilds require additional free disk space: the APFS container had
+approximately 8.6 GiB free at integration start and 5.8 GiB after validation,
+below even the review harness's 10 GiB preflight minimum.
 The signed/unsigned shell harness uses a stricter 25 GiB minimum. No unrelated
 build output, Nix-store path, user archive or old worktree is deleted to make
 room automatically.
@@ -61,3 +86,24 @@ this proposal does not remove those boundaries or establish a faithful
 "4 KiB plus text" bootstrap. Full C/C++ correctness and five-sample performance
 claims require the documented rebuilds and evidence review; unit tests alone
 cannot establish them.
+
+### Continue after reclaiming disk space
+
+Allow substantially more than the minimum for retained GCC checkpoints and
+linker scratch data. Then run, on the otherwise idle host:
+
+```sh
+# One correctness run with per-stage evidence and a retained target:
+RUNS=1 MAX_ATTEMPTS=3 KEEP_TARGET=1 ./scripts/time-shell-e2e.sh
+# Or a retained unsigned/signed pair (minimum 25 GiB free):
+sh scripts/bench-shell-e2e.sh /private/tmp/darwin-proposal-full-pair
+
+# Rebuild the corrected installed utilities, no-reuse C++ checkpoint and tip:
+nix build --no-link .#coreutils-boot .#gcc46-cxx .#gnu-hello-hash-comparison
+```
+
+The Nix targets above include the expensive from-seed compiler dependencies;
+these have **not** been rebuilt on this branch yet. After success, collect GCC
+provenance as described in the README, and run the five-sample suites before
+making timing claims. Host semantic transformations and runtime stubs remain
+separate implementation work, not merely missing test runs.
