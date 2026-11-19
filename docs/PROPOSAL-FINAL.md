@@ -82,7 +82,10 @@ problem, and allowing the Cryptex dyld directory alone did not resolve it.
 The verified minimal extra sandbox paths are
 `/Library/Apple/usr/libexec/oah` and `/private/var/db/oah`: Rosetta's runtime and
 AOT cache. With these per-command paths and `sandbox = true`, raw hex0, hex0,
-hex1 and hex2-0 built and passed deterministic rebuild checks. No broad
+hex1 and hex2-0 initially built and passed deterministic rebuild checks. Later
+rebuild controls exposed that the legacy runtime is a symlink into
+`/usr/libexec/rosetta`; adding that canonical directory let the known wrapper
+rebuild and the real signing smoke pass. The documented command includes all three paths. No broad
 `/Library` permission or Cryptex exception was needed. Both raw seed
 architectures now declare their existing `libSystem` dependency explicitly;
 neither seed bytes nor expected output hashes changed. Regression coverage was
@@ -91,6 +94,29 @@ compiler/Hello gate.
 
 Failed attempts and the passing sandbox startup/rebuild logs are retained in
 `/private/tmp/darwin-proposal-nix-uc31C7/`.
+
+### Explicit platform orchestration dependencies
+
+The sandboxed chain reached the seed-derived ELF converter and stopped on
+`/usr/bin/truncate`. That file-size operation now uses the stdenv's pinned
+`truncate` instead. The high-fanout GCC wrappers retain their Apple-signed file
+utilities to avoid the previously observed unsigned-execution storm; seven GCC
+derivations now declare the exact eight file/signature executables through
+`__impureHostDeps`, using `nix/scripts/darwin/orchestration-host-deps.nix`.
+The caller appends only those paths to the existing allowed-impure-host-deps
+list. No host compiler, assembler or source transformer is added. The signing
+setup also pins `CODESIGN_ALLOCATE` to the selected cctools input, avoiding host
+Xcode discovery.
+
+An actual smoke derivation ran the complete private-tool signing setup,
+executed the signed Bash copy, and checked cp/chmod/mkdir/rm/ln/readlink/mktemp
+and strict codesign verification with `sandbox = true`. The seed-derived ELF
+converter then built successfully in the same strict sandbox. A custom sandbox
+profile was tried during diagnosis but rejected by strict Nix; the final code
+uses ordinary declared host dependencies, not relaxed sandboxing. The initial
+baseline failures and the canonical-path control success are retained in the
+same evidence directory. These focused checks do not complete the remaining
+GCC 15/Hello build.
 
 ## Earlier integration verification and limits
 
@@ -147,8 +173,11 @@ RUNS=1 MAX_ATTEMPTS=3 KEEP_TARGET=1 ./scripts/time-shell-e2e.sh
 sh scripts/bench-shell-e2e.sh /private/tmp/darwin-proposal-full-pair
 
 # Rebuild the corrected installed utilities, no-reuse C++ checkpoint and tip:
-nix build --no-link --option sandbox true \
-  --extra-sandbox-paths '/Library/Apple/usr/libexec/oah /private/var/db/oah' \
+platform_tools=$(nix eval --raw --file nix/scripts/darwin/orchestration-host-deps.nix \
+  --apply 'builtins.concatStringsSep " "')
+allowed="$(nix config show allowed-impure-host-deps) $platform_tools"
+nix build --no-link --option sandbox true --option allowed-impure-host-deps "$allowed" \
+  --extra-sandbox-paths '/Library/Apple/usr/libexec/oah /usr/libexec/rosetta /private/var/db/oah' \
   .#coreutils-boot .#gcc46-cxx .#gnu-hello-hash-comparison
 ```
 

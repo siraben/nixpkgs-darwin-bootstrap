@@ -45,10 +45,28 @@ class HarnessSourceTests(unittest.TestCase):
             ROOT / "nix" / "mescc-tools" / "elf64-to-m1.nix"
         ).read_text(encoding="utf-8")
         self.assertIn('linkeditOffset="$((0x1000000))"', expression)
-        self.assertIn('/usr/bin/truncate -s "$linkeditOffset" elf64-to-m1', expression)
+        self.assertIn('truncate -s "$linkeditOffset" elf64-to-m1', expression)
+        self.assertNotIn("/usr/bin/truncate", expression)
         self.assertIn("source ${darwin.signingUtils}", expression)
         self.assertIn("sign elf64-to-m1", expression)
         self.assertNotIn("0x800000 + 0x2000000", expression)
+
+    def test_gcc_orchestration_declares_only_named_host_file_tools(self) -> None:
+        profile = (ROOT / "nix/scripts/darwin/orchestration-host-deps.nix").read_text()
+        for tool in ("/bin/cp", "/bin/chmod", "/bin/mkdir", "/bin/rm", "/bin/ln",
+                     "/usr/bin/readlink", "/usr/bin/mktemp", "/usr/bin/codesign"):
+            self.assertIn('"' + tool + '"', profile)
+        for forbidden in ('(subpath', '"/usr/bin"', '"/usr/bin/cc"',
+                          '"/usr/bin/clang"', '"/Users"'):
+            self.assertNotIn(forbidden, profile)
+        for name in ("gcc-4.6/all-gcc.nix", "gcc-4.6/bootstrap.nix", "gcc-4.6/libgcc.nix",
+                     "gcc-4.6/cxx.nix", "gcc-10/default.nix", "gcc-latest/default.nix",
+                     "gcc-latest/strict.nix"):
+            expression = (ROOT / "nix" / name).read_text()
+            self.assertIn("__impureHostDeps = import ../scripts/darwin/orchestration-host-deps.nix;",
+                          expression, name)
+            self.assertNotIn("__noChroot", expression)
+            self.assertNotIn("sandboxProfile =", expression)
 
     def test_gcc46_all_gcc_normalizes_unsigned_build_tool_execution(self) -> None:
         expression = (
@@ -58,6 +76,7 @@ class HarnessSourceTests(unittest.TestCase):
             ROOT / "nix" / "scripts" / "darwin" / "prepare-signed-build-tools.sh"
         ).read_text(encoding="utf-8")
         self.assertIn("prepare-signed-build-tools.sh", expression)
+        self.assertIn("export CODESIGN_ALLOCATE=${cctools}/bin/codesign_allocate", expression)
         self.assertIn('export CONFIG_SHELL="$DARWIN_SIGNED_BUILD_TOOLS/bash"', expression)
         self.assertIn(
             'export CC="$DARWIN_SIGNED_BUILD_TOOLS/bash $DARWIN_SIGNED_BUILD_TOOLS/tcc-darwin-cc"',

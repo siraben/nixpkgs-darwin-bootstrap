@@ -10,6 +10,7 @@
 }:
 runCommand "gcc-${gcc46Version}-libgcc" {
   nativeBuildInputs = [ perl ];
+  __impureHostDeps = import ../scripts/darwin/orchestration-host-deps.nix;
 } ''
   ${root + "/scripts/gcc-4.6/libgcc.sh"} \
     ${gcc46-all-gcc} \

@@ -20,6 +20,7 @@
 }:
 runCommand "gcc-${gccLatestVersion}-strict" {
   nativeBuildInputs = [ perl ];
+  __impureHostDeps = import ../scripts/darwin/orchestration-host-deps.nix;
 } ''
   export GCC_MODERN_SDK_PATH=${apple-sdk}/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk
   export GCC_MODERN_PREPARED_SYSROOT=${root + "/bootstrap/headers/gcc-modern-sysroot"}

@@ -10,9 +10,13 @@
   ...
 }:
       runCommand "gcc-${gcc46Version}-all-gcc" {
+        __impureHostDeps = import ../scripts/darwin/orchestration-host-deps.nix;
       } ''
         set -o pipefail
 
+        # Apple's signer must use the derivation-selected allocator, not
+        # discover a host Xcode installation through xcrun.
+        export CODESIGN_ALLOCATE=${cctools}/bin/codesign_allocate
         source ${root + "/scripts/darwin/prepare-signed-build-tools.sh"}
         prepare_signed_build_tool cctools-ar ${cctools}/bin/ar
         prepare_signed_build_tool cctools-nm ${cctools}/bin/nm

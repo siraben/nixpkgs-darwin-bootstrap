@@ -39,7 +39,7 @@ runCommand "elf64-to-m1" { } ''
   ## applying the pinned Darwin signing bridge; translation remains entirely
   ## M1+hex2-derived.
   linkeditOffset="$((0x1000000))"
-  /usr/bin/truncate -s "$linkeditOffset" elf64-to-m1
+  truncate -s "$linkeditOffset" elf64-to-m1
   chmod +x elf64-to-m1
   source ${darwin.signingUtils}
   sign elf64-to-m1

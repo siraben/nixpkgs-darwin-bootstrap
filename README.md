@@ -269,16 +269,23 @@ needs read access to Rosetta's runtime and AOT cache. If the raw seed reports
 `libSystem.B.dylib` / `no dyld cache`, use the narrow per-command platform paths:
 
 ```sh
-nix build --option sandbox true \
-  --extra-sandbox-paths '/Library/Apple/usr/libexec/oah /private/var/db/oah' \
+platform_tools=$(nix eval --raw --file nix/scripts/darwin/orchestration-host-deps.nix \
+  --apply 'builtins.concatStringsSep " "')
+allowed="$(nix config show allowed-impure-host-deps) $platform_tools"
+nix build --option sandbox true --option allowed-impure-host-deps "$allowed" \
+  --extra-sandbox-paths '/Library/Apple/usr/libexec/oah /usr/libexec/rosetta /private/var/db/oah' \
   .#gnu-hello-hash-comparison
 ```
 
-These are disclosed operating-system execution dependencies, not replacement
-compilers. The raw seed derivations explicitly declare their `libSystem` ABI
-dependency; they still execute the unchanged seed directly. No persistent Nix
-configuration change or broad `/Library` exception is required. These Rosetta
-paths are not needed on an Intel Darwin host.
+The canonical `/usr/libexec/rosetta` path matters on newer macOS: the legacy
+`/Library/Apple/.../runtime` is a symlink into it. The extra host-tool allowlist
+is exactly eight Apple-signed file/signature tools declared by the GCC phases,
+not a broad `/usr/bin` permission. The signer uses the store-pinned cctools
+allocator. These are disclosed execution/orchestration dependencies, not
+replacement compilers. The raw seed derivations explicitly declare their
+`libSystem` ABI dependency and still execute the unchanged seed directly.
+No persistent Nix configuration change or broad `/Library` exception is needed.
+The Rosetta paths are not needed on an Intel Darwin host.
 
 For the provenance audit and repeatable performance suites:
 
