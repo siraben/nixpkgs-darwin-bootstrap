@@ -163,6 +163,24 @@ Nix evidence directory. The machine-readable record is
 These are startup/reproducibility checks, not completion of the full compiler
 chain.
 
+### Selected script interpreters and the next compiler retry
+
+At `116e59d`, the full strict-sandbox attempt passed the seed reproducibility
+preflight, built Coreutils and the GCC 4.6 C compiler, then stopped before
+`libgcc.sh` ran: its `/usr/bin/env` shebang interpreter was not admitted.
+The six later GCC entry scripts now run through the builder's selected `$BASH`;
+generated Bash wrappers pin that same interpreter, while trivial POSIX guard
+scripts use the already-admitted `/bin/sh`. No new host executable is allowed.
+Five additional regression checks cover the entrypoints, generated headers and
+actual wrapper-generation functions; **55 maintainer tests passed**, along
+with shell syntax checks and evaluation of the modified libgcc derivation.
+
+The installed Coreutils output has **61 executable programs**, and its installed
+`echo` passed. The independent `md5sum` smoke **failed**: hexadecimal output
+loses zero padding. A successful derivation is therefore not yet a passing
+Coreutils functional gate. This defect and the compiler retry remain open.
+Evidence is retained in `attempt-1pw7ceg7/` under the Nix evidence directory.
+
 ## Earlier integration verification and limits
 
 Verified source revision: `46a223376502ef7cf779dc31a5b448ccca6c32eb`.

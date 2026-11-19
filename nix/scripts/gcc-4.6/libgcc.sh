@@ -84,7 +84,11 @@ SH_AS
 chmod +x work/build/gcc/as
 
 if [ -n "$xgcc_wrapper_template" ]; then
-  cp "$xgcc_wrapper_template" work/build/gcc/xgcc-bootstrap
+  # Pin the copied wrapper to this builder's selected Bash, not host env.
+  {
+    printf '#!%s\n' "$BASH"
+    tail -n +2 "$xgcc_wrapper_template"
+  } > work/build/gcc/xgcc-bootstrap
   chmod +x work/build/gcc/xgcc-bootstrap
 fi
 

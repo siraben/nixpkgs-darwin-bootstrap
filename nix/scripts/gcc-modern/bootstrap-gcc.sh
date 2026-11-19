@@ -136,7 +136,7 @@ write_input_compiler_wrapper() {
   local real_compiler="$2"
   local host_compiler="$3"
   cat > "$input_wrapper_dir/$wrapper" <<EOF
-#!/usr/bin/env bash
+#!$BASH
 set -euo pipefail
 real_compiler='$real_compiler'
 host_compiler='$host_compiler'
@@ -505,7 +505,7 @@ package_modern_compiler() {
   fi
 
   cat > "$out/bin/gcc" <<WRAPPER
-#!/usr/bin/env bash
+#!$BASH
 set -euo pipefail
 root=\$(cd "\$(dirname "\$0")/.." && pwd)
 default_sdk="$sdk"
@@ -859,7 +859,7 @@ exec $wrapper_host_ld "\${objects[@]}" "\${ld_args[@]}" -o "\$out_file"
 WRAPPER
 
   cat > "$out/bin/g++" <<WRAPPER
-#!/usr/bin/env bash
+#!$BASH
 set -euo pipefail
 root=\$(cd "\$(dirname "\$0")/.." && pwd)
 default_sdk="$sdk"
@@ -1391,7 +1391,7 @@ if [ -f Makefile ]; then
   if [ -d "build-$target" ] && [ ! -x "build-$target/fixincludes/fixinc.sh" ]; then
     mkdir -p "build-$target/fixincludes"
     cat > "build-$target/fixincludes/fixinc.sh" <<'FIXINC_SH'
-#!/usr/bin/env bash
+#!/bin/sh
 exit 0
 FIXINC_SH
     chmod +x "build-$target/fixincludes/fixinc.sh"

@@ -150,13 +150,13 @@ no_host_cxx="$PWD/.no-host-cxx"
 mkdir -p "$no_host_cxx"
 for cxx_name in c++ g++ clang++ "$target-c++" "$target-g++"; do
   cat > "$no_host_cxx/$cxx_name" <<'NO_CXX'
-#!/usr/bin/env sh
+#!/bin/sh
 exit 1
 NO_CXX
   chmod +x "$no_host_cxx/$cxx_name"
 done
 cat > "$no_host_cxx/cxx-cpp" <<NO_CXXCPP
-#!$(command -v bash)
+#!$BASH
 set -euo pipefail
 tmpdir=\$(mktemp -d "\${TMPDIR:-/tmp}/gcc46-cxx-cpp.XXXXXX")
 trap 'rm -rf "\$tmpdir"' EXIT HUP INT TERM
@@ -905,7 +905,7 @@ ensure_target_libgcc_macho() {
 write_direct_cxx_wrapper() {
   [ -f gcc/cxx-bootstrap ] && return 0
   cat > gcc/cxx-bootstrap <<'EOF'
-#!/usr/bin/env bash
+#!__DARWIN_BOOTSTRAP_BASH__
 set -euo pipefail
 
 self_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -1109,6 +1109,7 @@ if [ "$installed" = 1 ]; then
 fi
 exec "$xgcc" -B"$xgcc_prefix" "${installed_start_args[@]}" "${objects[@]}" "${link_args[@]}" "${installed_lib_args[@]}"
 EOF
+  perl -0pi -e "s#__DARWIN_BOOTSTRAP_BASH__#$BASH#g" gcc/cxx-bootstrap
   perl -0pi -e "s#__DARWIN_BOOTSTRAP_AS__#${GCC46_BOOTSTRAP_AS}#g" gcc/cxx-bootstrap
   perl -0pi -e "s#__DARWIN_BOOTSTRAP_SDK__#${GCC46_CXX_SDK_PATH:-}#g" gcc/cxx-bootstrap
   perl -0pi -e "s#__DARWIN_BOOTSTRAP_CSU_LIB__#${GCC46_CXX_CSU_LIB:-}#g" gcc/cxx-bootstrap

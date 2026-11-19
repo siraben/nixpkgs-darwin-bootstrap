@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import csv
 import importlib.util
+import os
 import subprocess
 import sys
 import tempfile
@@ -67,6 +68,98 @@ class HarnessSourceTests(unittest.TestCase):
                           expression, name)
             self.assertNotIn("__noChroot", expression)
             self.assertNotIn("sandboxProfile =", expression)
+
+    def test_gcc_entry_scripts_use_the_builders_selected_bash(self) -> None:
+        scripts = {
+            "gcc-4.6/libgcc.nix": "gcc-4.6/libgcc.sh",
+            "gcc-4.6/bootstrap.nix": "gcc-4.6/driver.sh",
+            "gcc-4.6/cxx.nix": "gcc-4.6/cxx.sh",
+            "gcc-10/default.nix": "gcc-modern/bootstrap-gcc.sh",
+            "gcc-latest/default.nix": "gcc-modern/bootstrap-gcc.sh",
+            "gcc-latest/strict.nix": "gcc-modern/bootstrap-gcc.sh",
+        }
+        for expression, script in scripts.items():
+            self.assertIn('"$BASH" ${root + "/scripts/' + script + '"}',
+                          (ROOT / "nix" / expression).read_text(), expression)
+        self.assertNotIn('"/usr/bin/env"',
+                         (ROOT / "nix/scripts/darwin/orchestration-host-deps.nix").read_text())
+
+    def test_generated_compiler_scripts_do_not_require_host_env(self) -> None:
+        for script in ("gcc-4.6/cxx.sh", "gcc-modern/bootstrap-gcc.sh"):
+            # The operator-facing source header may use env. Generated scripts
+            # in the remainder must use a pinned Bash or the admitted /bin/sh.
+            body = (ROOT / "nix/scripts" / script).read_text().split("\n", 1)[1]
+            self.assertNotIn("#!/usr/bin/env", body, script)
+        modern = (ROOT / "nix/scripts/gcc-modern/bootstrap-gcc.sh").read_text()
+        self.assertEqual(modern.count("\n#!$BASH\n"), 3)
+        self.assertIn("<<'FIXINC_SH'\n#!/bin/sh\nexit 0", modern)
+
+    def test_libgcc_wrapper_pins_interpreter_without_changing_body(self) -> None:
+        script = (ROOT / "nix/scripts/gcc-4.6/libgcc.sh").read_text()
+        copy_body = script.split('if [ -n "$xgcc_wrapper_template" ]; then\n', 1)[1].split("\nfi", 1)[0]
+        template = ROOT / "nix/scripts/gcc-4.6/xgcc-wrapper.sh"
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            (work / "work/build/gcc").mkdir(parents=True)
+            result = subprocess.run(
+                ["bash", "-ec", copy_body + "\nwork/build/gcc/xgcc-bootstrap --version"],
+                cwd=work, text=True, capture_output=True,
+                env={**os.environ, "xgcc_wrapper_template": str(template),
+                     "GCC46_PHASE36_CC1": "/must-not-run",
+                     "GCC46_PHASE36_AS": "/must-not-run", "GCC46_PHASE36_VERSION": "4.6.4"},
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout, "xgcc (GCC) 4.6.4\n")
+            generated = (work / "work/build/gcc/xgcc-bootstrap").read_text().splitlines()
+            self.assertTrue(generated[0].startswith("#!/"))
+            self.assertNotIn("/usr/bin/env", generated[0])
+            self.assertEqual(generated[1:], template.read_text().splitlines()[1:])
+
+    def test_direct_cxx_wrapper_pins_interpreter_and_keeps_chain_driver(self) -> None:
+        script = (ROOT / "nix/scripts/gcc-4.6/cxx.sh").read_text()
+        function = script.split("write_direct_cxx_wrapper() {", 1)[1].split(
+            "\nwrite_deployment_target_wrapper() {", 1)[0]
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            (work / "gcc").mkdir()
+            driver = work / "gcc/xgcc"
+            driver.write_text("#!/bin/sh\nprintf 'chain-xgcc\\n'\n")
+            driver.chmod(0o755)
+            result = subprocess.run(
+                ["bash", "-ec", "write_direct_cxx_wrapper() {" + function +
+                 "\nwrite_direct_cxx_wrapper\n./gcc/cxx-bootstrap --version"],
+                cwd=work, text=True, capture_output=True,
+                env={**os.environ, "GCC46_BOOTSTRAP_AS": "/must-not-run"},
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout, "chain-xgcc\n")
+            header = (work / "gcc/cxx-bootstrap").read_text().splitlines()[0]
+            self.assertTrue(header.startswith("#!/"), header)
+            self.assertNotIn("/usr/bin/env", header)
+            self.assertNotIn("__DARWIN_BOOTSTRAP_BASH__", header)
+
+    def test_modern_input_wrapper_pins_interpreter_and_keeps_chain_compiler(self) -> None:
+        script = (ROOT / "nix/scripts/gcc-modern/bootstrap-gcc.sh").read_text()
+        function = script.split("write_input_compiler_wrapper() {", 1)[1].split(
+            "\nwrite_input_compiler_wrapper gcc", 1)[0]
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            driver = work / "chain-compiler"
+            driver.write_text("#!/bin/sh\nprintf 'chain-compiler\\n'\n")
+            driver.chmod(0o755)
+            result = subprocess.run(
+                ["bash", "-ec", "write_input_compiler_wrapper() {" + function +
+                 '\ninput_wrapper_dir="$PWD"\nwrite_input_compiler_wrapper gcc ' +
+                 '"$PWD/chain-compiler" /must-not-run\n./gcc --version'],
+                cwd=work, text=True, capture_output=True,
+                env={**os.environ, "GCC_MODERN_INPUT_HOST_SHORTCUTS": "0",
+                     "GCC_MODERN_INPUT_HOST_LINK_SHORTCUTS": "0"},
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout, "chain-compiler\n")
+            header = (work / "gcc").read_text().splitlines()[0]
+            self.assertTrue(header.startswith("#!/"), header)
+            self.assertNotIn("/usr/bin/env", header)
 
     def test_gcc46_all_gcc_normalizes_unsigned_build_tool_execution(self) -> None:
         expression = (

@@ -52,7 +52,7 @@ runCommand "gcc-${gcc46Version}-cxx" {
     GCC46_CXX_SDK_PATH=${apple-sdk}/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk \
     GCC46_CXX_CSU_LIB=${darwin.Csu}/lib \
     GCC46_CXX_REBUILD_MACHO_PREREQS=1 \
-    ${root + "/scripts/gcc-4.6/cxx.sh"} \
+    "$BASH" ${root + "/scripts/gcc-4.6/cxx.sh"} \
     ${gcc46-all-gcc} \
     ${gcc46} \
     ${bootstrap-gnumake} \
