@@ -186,7 +186,7 @@ static long next_va_long(__va_list_struct *ap) { return *(long *)__va_arg(ap, __
 static double next_va_double(__va_list_struct *ap) { return *(double *)__va_arg(ap, __va_float_reg, 8, 8); }
 static int append_formatted(char *b, size_t n, size_t *pos, int left, int zero, int alt, int width, int precision, int spec, long value, double dbl)
 {
-    char tmp[256]; size_t tmp_pos = 0; int len, pad, sign = 0;
+    char tmp[256]; size_t tmp_pos = 0; int len, pad, sign = 0, prefix = 0;
     if (spec == 's') {
         const char *s = (char *)value;
         int count = 0;
@@ -207,12 +207,14 @@ static int append_formatted(char *b, size_t n, size_t *pos, int left, int zero, 
     /* Read the final length only after append_num_raw updates tmp_pos.
        Combining both in one addition makes padding depend on operand order. */
     else if (spec == 'o') { if (alt && value != 0) append_char(tmp, sizeof(tmp), &tmp_pos, '0'); append_num_raw(tmp, sizeof(tmp), &tmp_pos, (unsigned long)value, 8, 0); len = tmp_pos; }
-    else if (spec == 'X') { if (alt) { append_str(tmp, sizeof(tmp), &tmp_pos, "0X"); } append_num_raw(tmp, sizeof(tmp), &tmp_pos, (unsigned long)value, 16, 1); len = tmp_pos; }
-    else { if (alt || spec == 'p') { append_str(tmp, sizeof(tmp), &tmp_pos, "0x"); } append_num_raw(tmp, sizeof(tmp), &tmp_pos, (unsigned long)value, 16, 0); len = tmp_pos; }
+    else if (spec == 'X') { if (alt && value != 0) { append_str(tmp, sizeof(tmp), &tmp_pos, "0X"); prefix = 2; } append_num_raw(tmp, sizeof(tmp), &tmp_pos, (unsigned long)value, 16, 1); len = tmp_pos; }
+    else { if ((alt && value != 0) || spec == 'p') { append_str(tmp, sizeof(tmp), &tmp_pos, "0x"); prefix = 2; } append_num_raw(tmp, sizeof(tmp), &tmp_pos, (unsigned long)value, 16, 0); len = tmp_pos; }
     tmp[tmp_pos < sizeof(tmp) ? tmp_pos : sizeof(tmp) - 1] = 0;
     if (width < 0) { left = 1; width = -width; }
     pad = width > len ? width - len : 0;
-    if (!left && zero && sign) { append_char(b, n, pos, sign); append_repeat(b, n, pos, '0', pad); append_strn(b, n, pos, tmp + 1, len - 1); return len + pad; }
+    /* A sign or 0x/0X prefix precedes zero padding, never the reverse. */
+    if (sign) prefix = 1;
+    if (!left && zero && prefix) { append_strn(b, n, pos, tmp, prefix); append_repeat(b, n, pos, '0', pad); append_strn(b, n, pos, tmp + prefix, len - prefix); return len + pad; }
     if (!left) append_repeat(b, n, pos, zero ? '0' : ' ', pad);
     append_strn(b, n, pos, tmp, len);
     if (left) append_repeat(b, n, pos, ' ', pad);

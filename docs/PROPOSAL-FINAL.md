@@ -235,9 +235,37 @@ The producer now places its private signed tools under
 paths. This retains the same selected orchestration tools and signed TinyCC
 wrapper, not an alternative source compiler. Basenames and sibling layout stay
 unchanged. Other helper callers retain their build-local default unless they
-explicitly select an output path. The isolated producer/consumer smoke and full
-C++ retry remain pending. This Nix-only change does not alter the separate
-running shell archive at `df66334`.
+explicitly select an output path. At `4ab19e6`, **60 maintainer tests passed**;
+the isolated producer/consumer build and deterministic consumer rebuild also
+passed after confirming the producer directory was removed. The full retry got
+past the prerequisite archive rebuilds into the C++ compiler build, but was
+intentionally cancelled after the separate shell run exposed the shared formatter
+regression below. Neither the C++ checkpoint nor the later Hello gates completed.
+
+### Prefix-padding regression and generator replay
+
+The fresh shell archive at `df66334` passed **63 of 64 steps**, then stopped in
+step 55 compiling GCC 10's generated `insn-opinit.c`. The earlier length fix
+exposed a second formatter defect: `%#08x` put padding **before** `0x`, emitting
+invalid literals such as `00x10f10`. The archived source had no content, mode or
+symlink drift. This is a failed fresh verification, not a replacement for the
+older full success recorded above.
+
+The formatter now emits any sign or `0x`/`0X` prefix before zero padding, and
+suppresses the alternate hexadecimal prefix for zero as required. The expanded
+runtime fixture exercises `printf`, `fprintf`, `vfprintf` and `snprintf`, including
+GCC `genopinit`'s exact `%#08x` case. Both old and fixed helpers were compiled by
+the existing seed compiler and compared with a native runtime reference across
+**640 cases**: the old helper differed in **46**, the fixed helper in **zero**.
+The actual failing `genopinit` was then relinked against the corrected library;
+its regenerated source compiled successfully with the existing seed-built GCC
+4.6 C++ compiler. Original failed-build objects were not modified. **61 maintainer
+tests passed**. These are focused replay checks, not a full clean bootstrap.
+
+See [verification/formatter-prefix-controls-2026-11-19.json](verification/formatter-prefix-controls-2026-11-19.json).
+Both full tracks require fresh reruns with this shared-library change. The
+formatter checks do not establish general libc conformance: integer precision,
+plus/space sign flags and floating-point formatting remain outside this matrix.
 
 ## Earlier integration verification and limits
 

@@ -78,7 +78,18 @@ class HarnessSourceTests(unittest.TestCase):
         self.assertIn('$out/bin/tcc-darwin-cc format.c -o format', expression)
         self.assertIn('cmp format.stdout ${root + "/scripts/tinycc/selftest/format.expected"}', expression)
         expected = (ROOT / "nix/scripts/tinycc/selftest/format.expected").read_text()
-        self.assertEqual(expected, "00 0c 000c 000C 0014 014 0XC\n")
+        self.assertEqual(expected.splitlines()[0], "00 0c 000c 000C 0014 014 0XC")
+        self.assertIn("0x010f10 0X010F10 00000000 00000000\n", expected)
+        self.assertNotIn("00x", expected)
+
+    def test_formatter_fixture_covers_gcc_generator_prefix_and_varargs_paths(self) -> None:
+        fixture = (ROOT / "nix/scripts/tinycc/selftest/format.c").read_text()
+        for fragment in ('%#08x', '0x10f10', 'fprintf(stdout,', 'vfprintf(stdout,',
+                         'snprintf(buffer,', '%-#8x', '%08d'):
+            self.assertIn(fragment, fixture)
+        library = (ROOT / "nix/bootstrap/tinycc-sysv-libc.c").read_text()
+        self.assertIn("tmp + prefix, len - prefix", library)
+        self.assertIn("alt && value != 0", library)
 
     def test_coreutils_installed_md5_gate_uses_known_digest_vectors(self) -> None:
         expression = (ROOT / "nix/coreutils/default.nix").read_text()

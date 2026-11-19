@@ -1,0 +1,43 @@
+{
+  "status": "focused controls passed; fresh full-track reruns pending",
+  "candidate_parent_revision": "4ab19e60cf0e75350a9113893c3c8fb0ee3487b0",
+  "fixed_library_path": "nix/bootstrap/tinycc-sysv-libc.c",
+  "fixed_library_sha256": "6f64cb5bff6d97b7279256127d7e070fc78d21c71282327afcd6bf423376060d",
+  "failed_fresh_shell": {
+    "source_revision": "df66334f6b5b2bb71d69012ad8daa2769fc08854",
+    "successful_steps": 63,
+    "failed_stage": "55-gcc10-all-gcc",
+    "cause": "GCC genopinit's %#08x output put zero padding before the hexadecimal prefix, producing invalid C literals such as 00x10f10",
+    "committed_source_drift": [],
+    "evidence_directory": "/private/tmp/darwin-proposal-full-fixed-hvcuj6v0"
+  },
+  "runtime_fixture": {
+    "apis": ["printf", "fprintf", "vfprintf", "snprintf"],
+    "old_runtime": "failed expanded fixture as expected",
+    "fixed_runtime": "passed expanded fixture",
+    "fixed_runtime_compiler": "existing seed-built tcc-self; library converted by the seed-built elf64-to-m1"
+  },
+  "helper_matrix": {
+    "cases": 640,
+    "old_helper_mismatches": 46,
+    "fixed_helper_mismatches": 0,
+    "compiler": "existing seed-built TinyCC for both helper versions",
+    "reference": "native runtime snprintf, called via ctypes for comparison only",
+    "coverage": "x/X/o/d/u; zero, ordinary and large values; alternate form where defined; widths 0/2/8/12; left and zero flags",
+    "exclusions": ["integer precision", "plus/space sign flags", "floating-point formatting", "general stdio conformance"]
+  },
+  "actual_gcc10_generator_replay": {
+    "input_objects": "unchanged objects from the retained failed shell build",
+    "genopinit_relinked_with_fixed_runtime": "passed",
+    "regenerated_c_contains_correct_0x010f10_literal": true,
+    "regenerated_c_compiled_by_existing_seed_gcc46_cxx": "passed",
+    "generated_object_magic": "ELF",
+    "original_failed_target_objects_modified": false,
+    "qualification": "Incremental diagnostic replay, not a fresh full bootstrap or a GCC 10 runtime-goal result."
+  },
+  "maintainer_tests_passed": 61,
+  "evidence_directory": "/private/tmp/darwin-proposal-nix-uc31C7/prefix-format-controls-fty4rvuq",
+  "nix_attempt_at_4ab19e6": "intentionally cancelled before completion because the shared formatter change requires a new source build",
+  "full_shell_verified_for_fixed_library": false,
+  "full_nix_verified_for_fixed_library": false
+}

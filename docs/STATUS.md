@@ -51,6 +51,13 @@ the existing from-seed TinyCC, and new runtime/digest gates were added. Because
 this changes a shell input too, the result above applies to its recorded source;
 a fresh full shell run of the changed tip is pending. See `PROPOSAL-FINAL.md`.
 
+The first fresh rerun (`df66334`) passed 63/64 steps, then exposed incorrect
+`%#08x` prefix/padding order in GCC 10's generated `insn-opinit.c`. The subsequent
+prefix fix passed 640 seed-compiled formatter/reference comparisons and a replay
+of the actual generator whose output compiled with the seed-built GCC 4.6 C++
+compiler. Both full tracks still need fresh verification of that shared change;
+the failed run and original objects are retained without alteration.
+
 ## Shell bootstrap refresh verification (2026-10-05)
 
 A scratch build at `TARGET=/tmp/darwin-refresh-baseline` ran from the seed
