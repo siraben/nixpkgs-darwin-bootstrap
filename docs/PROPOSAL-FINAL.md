@@ -79,14 +79,15 @@ could not load `libSystem.B.dylib` for the raw seed under Rosetta. Adding only
 an explicit `libSystem` dependency did not resolve the host sandbox startup
 problem, and allowing the Cryptex dyld directory alone did not resolve it.
 
-The verified minimal extra sandbox paths are
+The first passing startup tests used the extra sandbox paths
 `/Library/Apple/usr/libexec/oah` and `/private/var/db/oah`: Rosetta's runtime and
 AOT cache. With these per-command paths and `sandbox = true`, raw hex0, hex0,
 hex1 and hex2-0 initially built and passed deterministic rebuild checks. Later
 rebuild controls exposed that the legacy runtime is a symlink into
 `/usr/libexec/rosetta`; adding that canonical directory let the known wrapper
-rebuild and the real signing smoke pass. The documented command includes all three paths. No broad
-`/Library` permission or Cryptex exception was needed. Both raw seed
+rebuild and the real signing smoke pass. Those checks initially passed with the three Rosetta paths; later cold startup
+controls required the additional logical/canonical dyld-cache aliases described
+below. No broad `/Library` permission is needed. Both raw seed
 architectures now declare their existing `libSystem` dependency explicitly;
 neither seed bytes nor expected output hashes changed. Regression coverage was
 added for this declaration. These startup checks do not complete the full Nix
@@ -139,6 +140,28 @@ a program through that archive. The ELF archive's empty native Mach-O table of
 contents is expected; the TinyCC link path scans the ELF members itself. This
 focused test passed; the full GCC 4.6 and GCC 15/Hello rebuild is still pending.
 The smoke and failed full-attempt logs remain in the Nix evidence directory.
+
+### Logical dyld-cache alias metadata
+
+The next attempt's raw-seed reproducibility preflight failed before the compiler
+retry. Three controls with the canonical Rosetta paths and three controls with
+the canonical dyld-cache directory additionally allowed all failed. Nix's
+`--debug` profile showed that `/System/Cryptexes` and its logical-path ancestors
+were absent, despite data access to the cache under `/System/Volumes/Preboot`.
+A direct sandbox-profile control reproduced the abort; permitting metadata for
+those logical ancestors let the seed execute.
+
+The invocation now includes **both**
+`/System/Volumes/Preboot/Cryptexes/OS/System/Library/dyld` and
+`/System/Cryptexes/OS/System/Library/dyld`. This makes Nix generate the needed
+ancestor metadata rules without a custom profile or relaxed sandbox. With
+these paths, **three consecutive raw-seed and hex0 wrapper deterministic
+rebuild controls passed**. The generated rules and every pass/failure are
+retained in `logical-dyld-alias-*.log` and the matching JSON results under the
+Nix evidence directory. The machine-readable record is
+[verification/nix-sandbox-runtime-2026-11-19.json](verification/nix-sandbox-runtime-2026-11-19.json).
+These are startup/reproducibility checks, not completion of the full compiler
+chain.
 
 ## Earlier integration verification and limits
 
@@ -199,7 +222,7 @@ platform_tools=$(nix eval --raw --file nix/scripts/darwin/orchestration-host-dep
   --apply 'builtins.concatStringsSep " "')
 allowed="$(nix config show allowed-impure-host-deps) $platform_tools"
 nix build --no-link --option sandbox true --option allowed-impure-host-deps "$allowed" \
-  --extra-sandbox-paths '/Library/Apple/usr/libexec/oah /usr/libexec/rosetta /private/var/db/oah' \
+  --extra-sandbox-paths '/Library/Apple/usr/libexec/oah /usr/libexec/rosetta /private/var/db/oah /System/Volumes/Preboot/Cryptexes/OS/System/Library/dyld /System/Cryptexes/OS/System/Library/dyld' \
   .#coreutils-boot .#gcc46-cxx .#gnu-hello-hash-comparison
 ```
 

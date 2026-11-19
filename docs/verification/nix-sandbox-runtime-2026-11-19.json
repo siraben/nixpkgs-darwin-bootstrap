@@ -1,0 +1,60 @@
+{
+  "tested_source_revision": "baa01d18b5bd75013be7f4a5256dd2a616565593",
+  "purpose": "Darwin sandbox startup controls; not a full compiler build",
+  "sandbox": true,
+  "seed": {
+    "builder": "unchanged 4096-byte committed amd64 hex0",
+    "expected_raw_output_hash": "sha256-mhpjdYIVBewf7qpZf3cyrJm6wmv2TRNYJ+e7oQ0eIZ0=",
+    "host_runtime_dependency": "/usr/lib/libSystem.B.dylib"
+  },
+  "controls": [
+    {
+      "paths": ["/Library/Apple/usr/libexec/oah", "/usr/libexec/rosetta", "/private/var/db/oah"],
+      "repeated_raw_seed_and_wrapper_rebuilds": 3,
+      "passed": 0,
+      "failed": 3
+    },
+    {
+      "paths": ["/Library/Apple/usr/libexec/oah", "/usr/libexec/rosetta", "/private/var/db/oah", "/System/Volumes/Preboot/Cryptexes/OS/System/Library/dyld"],
+      "repeated_raw_seed_and_wrapper_rebuilds": 3,
+      "passed": 0,
+      "failed": 3
+    },
+    {
+      "paths": ["/Library/Apple/usr/libexec/oah", "/usr/libexec/rosetta", "/private/var/db/oah", "/System/Volumes/Preboot/Cryptexes/OS/System/Library/dyld", "/System/Cryptexes/OS/System/Library/dyld"],
+      "repeated_raw_seed_and_wrapper_rebuilds": 3,
+      "passed": 3,
+      "failed": 0
+    }
+  ],
+  "profile_evidence": {
+    "generated_profile_missing_logical_ancestors_reproduced_abort": true,
+    "direct_profile_with_logical_ancestor_metadata_allowed_seed_to_run": true,
+    "passing_nix_profile_contains": [
+      "subpath /System/Cryptexes/OS/System/Library/dyld",
+      "literal /System/Cryptexes",
+      "literal /System/Cryptexes/OS",
+      "literal /System/Cryptexes/OS/System",
+      "literal /System/Cryptexes/OS/System/Library"
+    ],
+    "qualification": "The early narrower path sets had passed before the later failing controls. Record both outcomes; the final set passed three consecutive controlled rebuilds, not an unlimited reliability guarantee."
+  },
+  "orchestration_and_relocation_checks": {
+    "declared_apple_tools": ["/bin/cp", "/bin/chmod", "/bin/mkdir", "/bin/rm", "/bin/ln", "/usr/bin/readlink", "/usr/bin/mktemp", "/usr/bin/codesign"],
+    "private_tool_signing_and_strict_verification": "passed in strict sandbox",
+    "cctools_and_signing_tool_basenames_preserved": true,
+    "seed_built_elf_object_archive_index_link_execution": "passed in strict sandbox",
+    "elf_converter_with_stdenv_truncate": "sandboxed build and independent strict signature verification passed",
+    "maintainer_tests_passed": 50,
+    "qualification": "These focused checks do not establish full GCC 4.6/GCC 15 or GNU Hello gate success."
+  },
+  "evidence_directory": "/private/tmp/darwin-proposal-nix-uc31C7",
+  "artifacts": [
+    "cold-loader-results.json", "cold-loader-*.log", "seed-sandbox-debug.log",
+    "seed-generated-sandbox.sb", "profile-controls-62lrli48/",
+    "logical-dyld-alias-results.json", "logical-dyld-alias-*.log",
+    "canonical-orchestration.log", "canonical-elf64.log", "basename-smoke.log"
+  ],
+  "persistent_host_configuration_changed": false,
+  "custom_sandbox_profile_or_relaxed_sandbox_used_for_passing_nix_checks": false
+}

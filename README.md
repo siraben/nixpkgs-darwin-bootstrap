@@ -273,12 +273,15 @@ platform_tools=$(nix eval --raw --file nix/scripts/darwin/orchestration-host-dep
   --apply 'builtins.concatStringsSep " "')
 allowed="$(nix config show allowed-impure-host-deps) $platform_tools"
 nix build --option sandbox true --option allowed-impure-host-deps "$allowed" \
-  --extra-sandbox-paths '/Library/Apple/usr/libexec/oah /usr/libexec/rosetta /private/var/db/oah' \
+  --extra-sandbox-paths '/Library/Apple/usr/libexec/oah /usr/libexec/rosetta /private/var/db/oah /System/Volumes/Preboot/Cryptexes/OS/System/Library/dyld /System/Cryptexes/OS/System/Library/dyld' \
   .#gnu-hello-hash-comparison
 ```
 
 The canonical `/usr/libexec/rosetta` path matters on newer macOS: the legacy
-`/Library/Apple/.../runtime` is a symlink into it. The extra host-tool allowlist
+`/Library/Apple/.../runtime` is a symlink into it. Both dyld-cache aliases are
+listed intentionally: Nix also needs to admit metadata reads of the logical
+`/System/Cryptexes` symlink ancestors before the canonical cache can be reached.
+The extra host-tool allowlist
 is exactly eight Apple-signed file/signature tools declared by the GCC phases,
 not a broad `/usr/bin` permission. The signer uses the store-pinned cctools
 allocator. These are disclosed execution/orchestration dependencies, not
