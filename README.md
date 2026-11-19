@@ -264,6 +264,22 @@ nix build .#gnu-hello-hash-comparison     # verify against baseline hash
 nix flake check
 ```
 
+For **sandboxed x86_64 builds under Rosetta on Apple Silicon**, the sandbox also
+needs read access to Rosetta's runtime and AOT cache. If the raw seed reports
+`libSystem.B.dylib` / `no dyld cache`, use the narrow per-command platform paths:
+
+```sh
+nix build --option sandbox true \
+  --extra-sandbox-paths '/Library/Apple/usr/libexec/oah /private/var/db/oah' \
+  .#gnu-hello-hash-comparison
+```
+
+These are disclosed operating-system execution dependencies, not replacement
+compilers. The raw seed derivations explicitly declare their `libSystem` ABI
+dependency; they still execute the unchanged seed directly. No persistent Nix
+configuration change or broad `/Library` exception is required. These Rosetta
+paths are not needed on an Intel Darwin host.
+
 For the provenance audit and repeatable performance suites:
 
 ```sh

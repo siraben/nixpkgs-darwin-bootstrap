@@ -71,6 +71,27 @@ Full logs, per-stage timings, source archive, manifests and the target remain at
 **The Nix Coreutils/GCC 4.6 C++/GCC 15/Hello gates are still pending.** A passing
 shell GCC 10 build does not validate those separately wired derivations.
 
+### Nix sandbox startup correction (2026-11-19)
+
+The first full Nix attempt at `0c86746` enabled sandboxing explicitly (the
+host's default was `sandbox = false`). It stopped before translation: dyld
+could not load `libSystem.B.dylib` for the raw seed under Rosetta. Adding only
+an explicit `libSystem` dependency did not resolve the host sandbox startup
+problem, and allowing the Cryptex dyld directory alone did not resolve it.
+
+The verified minimal extra sandbox paths are
+`/Library/Apple/usr/libexec/oah` and `/private/var/db/oah`: Rosetta's runtime and
+AOT cache. With these per-command paths and `sandbox = true`, raw hex0, hex0,
+hex1 and hex2-0 built and passed deterministic rebuild checks. No broad
+`/Library` permission or Cryptex exception was needed. Both raw seed
+architectures now declare their existing `libSystem` dependency explicitly;
+neither seed bytes nor expected output hashes changed. Regression coverage was
+added for this declaration. These startup checks do not complete the full Nix
+compiler/Hello gate.
+
+Failed attempts and the passing sandbox startup/rebuild logs are retained in
+`/private/tmp/darwin-proposal-nix-uc31C7/`.
+
 ## Earlier integration verification and limits
 
 Verified source revision: `46a223376502ef7cf779dc31a5b448ccca6c32eb`.
@@ -126,7 +147,9 @@ RUNS=1 MAX_ATTEMPTS=3 KEEP_TARGET=1 ./scripts/time-shell-e2e.sh
 sh scripts/bench-shell-e2e.sh /private/tmp/darwin-proposal-full-pair
 
 # Rebuild the corrected installed utilities, no-reuse C++ checkpoint and tip:
-nix build --no-link .#coreutils-boot .#gcc46-cxx .#gnu-hello-hash-comparison
+nix build --no-link --option sandbox true \
+  --extra-sandbox-paths '/Library/Apple/usr/libexec/oah /private/var/db/oah' \
+  .#coreutils-boot .#gcc46-cxx .#gnu-hello-hash-comparison
 ```
 
 The Nix targets above include the expensive from-seed compiler dependencies;

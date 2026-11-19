@@ -30,12 +30,19 @@ let
   seedArch = if hostPlatform.isx86_64 then "amd64" else "aarch64";
   otherArch = if hostPlatform.isx86_64 then "aarch64" else "amd64";
 
+  ## The raw builder bypasses stdenv's Darwin runtime dependency plumbing.
+  ## Both seeds load libSystem even though they translate through direct
+  ## syscalls. Declare that existing platform ABI boundary explicitly so dyld
+  ## can load it in a sandbox; this adds no compiler or shell to the builder.
+  seedRuntimeDeps = [ "/usr/lib/libSystem.B.dylib" ];
+
   ## --- raw seed-as-builder hex0 (no stdenv) ---
   hex0-raw =
     if hostPlatform.isx86_64 then
       derivation {
         name = "hex0-raw";
         system = "x86_64-darwin";
+        __impureHostDeps = seedRuntimeDeps;
         builder = root + "/../seed/hex0-amd64-darwin";
         args = [
           (root + "/hex0/hex0-amd64-darwin.hex0")
@@ -52,6 +59,7 @@ let
       derivation {
         name = "hex0-raw";
         system = "aarch64-darwin";
+        __impureHostDeps = seedRuntimeDeps;
         builder = root + "/../seed/hex0-aarch64-darwin";
         args = [
           (root + "/hex0/hex0-aarch64-darwin.hex0")
