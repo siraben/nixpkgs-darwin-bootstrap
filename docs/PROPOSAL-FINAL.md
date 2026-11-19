@@ -118,6 +118,28 @@ baseline failures and the canonical-path control success are retained in the
 same evidence directory. These focused checks do not complete the remaining
 GCC 15/Hello build.
 
+### Preserve multi-call tool basenames
+
+The sandboxed chain at `cd712c9` reached GCC 4.6's GMP build. Relocating
+cctools `ranlib` to `cctools-ranlib` made it select libtool mode through
+`argv[0]`, so GMP's archive-indexing command failed with "no output file
+specified". A direct control on the preserved chain-built GMP archive
+reproduced the failure for the prefixed name and succeeded for `ranlib`.
+
+Signed tool copies now live under private `cctools/` and `signing/` directories
+with their original basenames. This also preserves the codesign/sigtool
+multi-call entry points. `ar` and its internally discovered `ranlib` are exact
+siblings, `CODESIGN_ALLOCATE` points to the signed allocator, and the private
+cctools directory is on PATH for configure probes using bare tool names.
+
+All **50 maintainer tests** passed. An actual strict-sandbox smoke signed and
+verified the copied tools, compiled an ELF member with the already seed-built
+TinyCC, archived/indexed it with the relocated tools, then linked and executed
+a program through that archive. The ELF archive's empty native Mach-O table of
+contents is expected; the TinyCC link path scans the ELF members itself. This
+focused test passed; the full GCC 4.6 and GCC 15/Hello rebuild is still pending.
+The smoke and failed full-attempt logs remain in the Nix evidence directory.
+
 ## Earlier integration verification and limits
 
 Verified source revision: `46a223376502ef7cf779dc31a5b448ccca6c32eb`.

@@ -18,19 +18,10 @@
         # discover a host Xcode installation through xcrun.
         export CODESIGN_ALLOCATE=${cctools}/bin/codesign_allocate
         source ${root + "/scripts/darwin/prepare-signed-build-tools.sh"}
-        prepare_signed_build_tool cctools-ar ${cctools}/bin/ar
-        prepare_signed_build_tool cctools-nm ${cctools}/bin/nm
-        prepare_signed_build_tool cctools-ranlib ${cctools}/bin/ranlib
-        # cctools ar locates this exact sibling name through argv[0] when
-        # refreshing an archive index, independently of Make's RANLIB setting.
-        prepare_signed_build_tool ranlib ${cctools}/bin/ranlib
-        prepare_signed_build_tool cctools-strip ${cctools}/bin/strip
-        prepare_signed_build_tool cctools-lipo ${cctools}/bin/lipo
-        prepare_signed_build_tool cctools-otool ${cctools}/bin/otool
-        prepare_signed_build_tool cctools-codesign-allocate ${cctools}/bin/codesign_allocate
-        prepare_signed_build_tool tinycc-codesign ${darwin.sigtool}/bin/codesign
-        prepare_signed_build_tool tinycc-sigtool ${darwin.sigtool}/bin/sigtool
-        export PATH="$DARWIN_SIGNED_BUILD_TOOLS:$PATH"
+        # Preserve argv[0] for ranlib/libtool and codesign/sigtool, and keep
+        # ar's internally located ranlib sibling beside ar.
+        prepare_signed_cctools ${cctools} ${darwin.sigtool}
+        export PATH="$DARWIN_SIGNED_CCTOOLS:$DARWIN_SIGNED_BUILD_TOOLS:$PATH"
         export CONFIG_SHELL="$DARWIN_SIGNED_BUILD_TOOLS/bash"
         export SHELL="$DARWIN_SIGNED_BUILD_TOOLS/bash"
 
@@ -41,13 +32,13 @@
         /bin/chmod u+w "$DARWIN_SIGNED_BUILD_TOOLS/tinycc-signing-utils" \
           "$DARWIN_SIGNED_BUILD_TOOLS/tcc-darwin-cc"
         substituteInPlace "$DARWIN_SIGNED_BUILD_TOOLS/tinycc-signing-utils" \
-          --replace-fail ${cctools}/bin/codesign_allocate "$DARWIN_SIGNED_BUILD_TOOLS/cctools-codesign-allocate" \
-          --replace-fail ${darwin.sigtool}/bin/codesign "$DARWIN_SIGNED_BUILD_TOOLS/tinycc-codesign" \
-          --replace-fail ${darwin.sigtool}/bin/sigtool "$DARWIN_SIGNED_BUILD_TOOLS/tinycc-sigtool"
+          --replace-fail ${cctools}/bin/codesign_allocate "$DARWIN_SIGNED_CCTOOLS/codesign_allocate" \
+          --replace-fail ${darwin.sigtool}/bin/codesign "$DARWIN_SIGNED_SIGNING_TOOLS/codesign" \
+          --replace-fail ${darwin.sigtool}/bin/sigtool "$DARWIN_SIGNED_SIGNING_TOOLS/sigtool"
         substituteInPlace "$DARWIN_SIGNED_BUILD_TOOLS/tcc-darwin-cc" \
-          --replace-fail ${cctools}/bin/ar "$DARWIN_SIGNED_BUILD_TOOLS/cctools-ar" \
+          --replace-fail ${cctools}/bin/ar "$DARWIN_SIGNED_CCTOOLS/ar" \
           --replace-fail ${darwin.signingUtils} "$DARWIN_SIGNED_BUILD_TOOLS/tinycc-signing-utils" \
-          --replace-fail ${darwin.sigtool}/bin/sigtool "$DARWIN_SIGNED_BUILD_TOOLS/tinycc-sigtool"
+          --replace-fail ${darwin.sigtool}/bin/sigtool "$DARWIN_SIGNED_SIGNING_TOOLS/sigtool"
 
         mkdir -p src build $out/bin $out/share/darwin-bootstrap
         cp -R ${gcc46DarwinBootstrapSrc}/. src/
@@ -64,12 +55,12 @@
         export CC="$DARWIN_SIGNED_BUILD_TOOLS/bash $DARWIN_SIGNED_BUILD_TOOLS/tcc-darwin-cc"
         export CPP="$CC -E"
         export CC_FOR_BUILD="$CC"
-        export AR="$DARWIN_SIGNED_BUILD_TOOLS/cctools-ar"
-        export NM="$DARWIN_SIGNED_BUILD_TOOLS/cctools-nm"
-        export RANLIB="$DARWIN_SIGNED_BUILD_TOOLS/cctools-ranlib"
-        export STRIP="$DARWIN_SIGNED_BUILD_TOOLS/cctools-strip"
-        export LIPO="$DARWIN_SIGNED_BUILD_TOOLS/cctools-lipo"
-        export OTOOL="$DARWIN_SIGNED_BUILD_TOOLS/cctools-otool"
+        export AR="$DARWIN_SIGNED_CCTOOLS/ar"
+        export NM="$DARWIN_SIGNED_CCTOOLS/nm"
+        export RANLIB="$DARWIN_SIGNED_CCTOOLS/ranlib"
+        export STRIP="$DARWIN_SIGNED_CCTOOLS/strip"
+        export LIPO="$DARWIN_SIGNED_CCTOOLS/lipo"
+        export OTOOL="$DARWIN_SIGNED_CCTOOLS/otool"
         export CFLAGS="-g"
         export CFLAGS_FOR_BUILD="-g"
         export CXX="$CC"

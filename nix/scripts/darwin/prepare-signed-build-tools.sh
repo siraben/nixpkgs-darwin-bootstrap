@@ -21,6 +21,27 @@ prepare_signed_build_tool() {
   /usr/bin/codesign --verify --strict "$target_tool"
 }
 
+# Some cctools executables are multi-call programs: ranlib is libtool with
+# a different argv[0]. Namespace copies by directory, never by renaming them.
+prepare_signed_cctools() {
+  cctools_source="$1"
+  signing_tools_source="$2"
+  DARWIN_SIGNED_CCTOOLS="$DARWIN_SIGNED_BUILD_TOOLS/cctools"
+  DARWIN_SIGNED_SIGNING_TOOLS="$DARWIN_SIGNED_BUILD_TOOLS/signing"
+  export DARWIN_SIGNED_CCTOOLS DARWIN_SIGNED_SIGNING_TOOLS
+  /bin/mkdir -p "$DARWIN_SIGNED_CCTOOLS" "$DARWIN_SIGNED_SIGNING_TOOLS"
+
+  for cctools_tool_name in ar nm ranlib strip lipo otool codesign_allocate; do
+    prepare_signed_build_tool "cctools/$cctools_tool_name" \
+      "$cctools_source/bin/$cctools_tool_name"
+  done
+  export CODESIGN_ALLOCATE="$DARWIN_SIGNED_CCTOOLS/codesign_allocate"
+  for signing_tool_name in codesign sigtool; do
+    prepare_signed_build_tool "signing/$signing_tool_name" \
+      "$signing_tools_source/bin/$signing_tool_name"
+  done
+}
+
 prepare_signed_path_tool() {
   path_tool_name="$1"
   source_path_tool="$(command -v "$path_tool_name")"

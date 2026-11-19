@@ -88,16 +88,30 @@ class HarnessSourceTests(unittest.TestCase):
             "${cctools}/bin/codesign_allocate",
         ):
             self.assertIn(pinned_tool, expression)
-        self.assertIn(
-            "prepare_signed_build_tool ranlib ${cctools}/bin/ranlib",
-            expression,
-        )
+        self.assertIn("prepare_signed_cctools ${cctools} ${darwin.sigtool}", expression)
+        self.assertIn('export RANLIB="$DARWIN_SIGNED_CCTOOLS/ranlib"', expression)
         for requirement in (
             "/bin/cp -L",
             "/usr/bin/codesign --force --sign - --timestamp=none",
             "/usr/bin/codesign --verify --strict",
         ):
             self.assertIn(requirement, helper)
+
+    def test_signed_multicall_tools_keep_original_basenames_and_siblings(self) -> None:
+        helper = (ROOT / "nix/scripts/darwin/prepare-signed-build-tools.sh").read_text()
+        expression = (ROOT / "nix/gcc-4.6/all-gcc.nix").read_text()
+        self.assertIn('DARWIN_SIGNED_CCTOOLS="$DARWIN_SIGNED_BUILD_TOOLS/cctools"', helper)
+        self.assertIn('ar nm ranlib strip lipo otool codesign_allocate', helper)
+        self.assertIn('prepare_signed_build_tool "cctools/$cctools_tool_name"', helper)
+        self.assertIn('for signing_tool_name in codesign sigtool;', helper)
+        self.assertIn('prepare_signed_build_tool "signing/$signing_tool_name"', helper)
+        self.assertIn('export CODESIGN_ALLOCATE="$DARWIN_SIGNED_CCTOOLS/codesign_allocate"', helper)
+        self.assertIn('export PATH="$DARWIN_SIGNED_CCTOOLS:$DARWIN_SIGNED_BUILD_TOOLS:$PATH"', expression)
+        for variable, tool in (("AR", "ar"), ("NM", "nm"), ("RANLIB", "ranlib"),
+                               ("STRIP", "strip"), ("LIPO", "lipo"), ("OTOOL", "otool")):
+            self.assertIn(f'export {variable}="$DARWIN_SIGNED_CCTOOLS/{tool}"', expression)
+        self.assertNotIn("cctools-ranlib", expression)
+        self.assertNotIn("tinycc-codesign", expression)
 
     def test_gcc46_overlay_uses_signed_platform_file_tools(self) -> None:
         script = (
