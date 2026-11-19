@@ -1,0 +1,44 @@
+{
+  "source_revision": "76d70781136978829da5f6b41ce0333c55cb7292",
+  "scope": "Nix TinyCC formatting and installed Coreutils functional gates",
+  "sandbox": true,
+  "full_compiler_bootstrap_verified": false,
+  "tinycc": {
+    "output": "/nix/store/fyq1lg9jm5hr0by2cp87rrg3yi7gf5lw-tinycc-darwin-cc",
+    "compiled_runtime_fixture": "format.c",
+    "actual_matches_expected": true,
+    "actual_stdout": "00 0c 000c 000C 0014 014 0XC\n"
+  },
+  "coreutils": {
+    "output": "/nix/store/6cx9w35fcdavsgkay9ykbxqgil4ndrxa-coreutils-5.0",
+    "installed_programs": 61,
+    "all_installed_programs_executable": true,
+    "installed_echo": "passed",
+    "installed_md5_rfc1321_empty_and_abc_vectors": "passed",
+    "independent_installed_md5_python_reference_fixture": "passed",
+    "qualification": "Executable modes and these specific functional cases were checked, not exhaustive conformance of all 61 utilities."
+  },
+  "formatter_source_control": {
+    "compiler": "existing from-seed TinyCC, not a host source compiler",
+    "old_runtime_new_fixture": "failed as expected",
+    "old_formatter_isolated_helper": "failed as expected",
+    "fixed_formatter_isolated_helper": "passed",
+    "maintainer_tests_passed_before_rebuild": 57,
+    "evidence_directory": "/private/tmp/darwin-proposal-nix-uc31C7/formatter-controls-8xwj9zvv"
+  },
+  "rebuild": {
+    "started_local": "2026-11-19T07:04:48.240340",
+    "ended_local": "2026-11-19T07:47:09.401347",
+    "evidence_directory": "/private/tmp/darwin-proposal-nix-uc31C7/formatter-rebuild-z1e4vt_8",
+    "overall_exit_code": 1,
+    "failure_stage": "GCC 4.6 libgcc configure",
+    "failure": "cc1 attempted ambient /usr/local/include and /Library/Frameworks; those directories are not admitted by the strict sandbox",
+    "classification": "Correctness observation, not controlled performance timing"
+  },
+  "remaining": [
+    "GCC 4.6 libgcc retry with prepared-header-only search",
+    "No-backend-reuse GCC 4.6 C++ and provenance",
+    "GCC 15 bootstrap, strict rebuild and both GNU Hello baselines",
+    "Fresh full shell rebuild after the shared formatter and wrapper changes"
+  ]
+}

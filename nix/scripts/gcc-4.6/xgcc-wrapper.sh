@@ -89,8 +89,11 @@ case "$input" in
     ;;
 esac
 
+# The caller supplies the prepared headers with -isystem. Do not consult
+# ambient Darwin include/framework paths, even for configure's empty probes.
 common_args=(
   -quiet
+  -nostdinc
   -D__DYNAMIC__
   -fPIC
   -mmacosx-version-min=10.6

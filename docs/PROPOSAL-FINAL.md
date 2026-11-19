@@ -195,14 +195,28 @@ matched `00 0c 000c 000C 0014 014 0XC`. The new runtime fixture also failed
 against the old installed runtime, showing the gate detects the defect.
 **57 maintainer tests passed**. The TinyCC derivation now compiles/runs that
 fixture; the Coreutils derivation now compares installed `md5sum` output with
-RFC 1321 empty-input and `abc` vectors. These rebuilt derivation gates have not
-yet passed; focused helper tests do not substitute for them.
+RFC 1321 empty-input and `abc` vectors. **Both rebuilt runtime gates passed**
+in the strict-sandbox run at `76d7078`. Its 61 installed Coreutils programs are
+executable; installed `echo` and an independent Python-reference `md5sum`
+fixture also passed. See
+[verification/nix-coreutils-2026-11-19.json](verification/nix-coreutils-2026-11-19.json).
 
 The formatter is shared through `sources/bootstrap-c/tinycc-sysv-libc.c`.
 The full shell success above remains evidence for its recorded `132ae81b`
 source, **not** a full-shell verification of this changed tip. A fresh shell
 rebuild is also required. Focused logs and binaries are retained in
 `formatter-controls-8xwj9zvv/` under the Nix evidence directory.
+
+### Libgcc's prepared-header boundary
+
+The same `76d7078` attempt reached the real libgcc configure probes, confirming
+the entry-script interpreter fix. It then failed because raw `cc1` consulted
+ambient `/usr/local/include` and `/Library/Frameworks`, which the strict sandbox
+does not admit. The libgcc wrapper now defaults to `-nostdinc` while preserving
+the caller's explicit `-isystem` prepared-header directories. No ambient host
+header directory is added to the sandbox. Regression coverage exercises both
+preprocessing and assembly modes and checks the forwarded include arguments.
+The actual libgcc retry and the downstream compiler/Hello gates remain pending.
 
 ## Earlier integration verification and limits
 
