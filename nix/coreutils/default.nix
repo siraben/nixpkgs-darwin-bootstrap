@@ -64,9 +64,22 @@ runCommand "coreutils-${coreutilsVersion}" { inherit coreutilsPatches; } ''
     2> coreutils-installed-smoke.stderr
   grep -q "Hello installed coreutils!" coreutils-installed-smoke.stdout
 
+  # RFC 1321 vectors exercise the installed formatter as well as the digest.
+  # An echo-only smoke cannot detect lost leading zeroes in hexadecimal bytes.
+  : > coreutils-md5-empty.input
+  printf abc > coreutils-md5-abc.input
+  "$out/bin/md5sum" coreutils-md5-empty.input coreutils-md5-abc.input \
+    > coreutils-installed-md5.stdout
+  cat > coreutils-installed-md5.expected <<'MD5_EXPECTED'
+d41d8cd98f00b204e9800998ecf8427e  coreutils-md5-empty.input
+900150983cd24fb0d6963f7d28e17f72  coreutils-md5-abc.input
+MD5_EXPECTED
+  cmp coreutils-installed-md5.stdout coreutils-installed-md5.expected
+
   cp coreutils-build.stdout coreutils-build.stderr \
     coreutils-smoke.stdout coreutils-smoke.stderr \
     coreutils-install.stdout coreutils-install.stderr \
     coreutils-installed-smoke.stdout coreutils-installed-smoke.stderr \
+    coreutils-installed-md5.stdout coreutils-installed-md5.expected \
     $out/share/darwin-bootstrap/
 ''

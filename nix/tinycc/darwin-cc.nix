@@ -104,11 +104,16 @@ runCommand "tinycc-darwin-cc" { } ''
   $out/bin/tcc-darwin-cc string-reloc.c -o string-reloc
   test "$(./string-reloc)" = FIRSTSECOND
 
+  cp ${root + "/scripts/tinycc/selftest/format.c"} format.c
+  $out/bin/tcc-darwin-cc format.c -o format
+  ./format > format.stdout
+  cmp format.stdout ${root + "/scripts/tinycc/selftest/format.expected"}
+
   $out/bin/tcc-darwin-cc -c hello.c -o hello.o
   test "$(od -An -tx1 -N4 hello.o | tr -d ' \n')" = "7f454c46"
 
   cp tinycc-sysv-libc.o tinycc-sysv-libc.stdout tinycc-sysv-libc.stderr \
     hello.c hello data-reloc.c data-reloc function-reloc.c function-reloc \
-    string-reloc.c string-reloc hello.o \
+    string-reloc.c string-reloc format.c format format.stdout hello.o \
     $out/share/darwin-bootstrap/
 ''

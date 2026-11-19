@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import importlib.util
 import os
 import subprocess
@@ -68,6 +69,26 @@ class HarnessSourceTests(unittest.TestCase):
                           expression, name)
             self.assertNotIn("__noChroot", expression)
             self.assertNotIn("sandboxProfile =", expression)
+
+    def test_bootstrap_formatter_and_chain_selftest_cover_zero_padding(self) -> None:
+        library = (ROOT / "nix/bootstrap/tinycc-sysv-libc.c").read_text()
+        self.assertNotIn("tmp_pos + append_num_raw", library)
+        self.assertEqual(library.count("len = tmp_pos;"), 3)
+        expression = (ROOT / "nix/tinycc/darwin-cc.nix").read_text()
+        self.assertIn('$out/bin/tcc-darwin-cc format.c -o format', expression)
+        self.assertIn('cmp format.stdout ${root + "/scripts/tinycc/selftest/format.expected"}', expression)
+        expected = (ROOT / "nix/scripts/tinycc/selftest/format.expected").read_text()
+        self.assertEqual(expected, "00 0c 000c 000C 0014 014 0XC\n")
+
+    def test_coreutils_installed_md5_gate_uses_known_digest_vectors(self) -> None:
+        expression = (ROOT / "nix/coreutils/default.nix").read_text()
+        self.assertIn('"$out/bin/md5sum" coreutils-md5-empty.input coreutils-md5-abc.input', expression)
+        self.assertIn("cmp coreutils-installed-md5.stdout coreutils-installed-md5.expected", expression)
+        expected = expression.split("<<'MD5_EXPECTED'\n", 1)[1].split("\nMD5_EXPECTED", 1)[0]
+        self.assertEqual(expected.splitlines(), [
+            hashlib.md5(b"").hexdigest() + "  coreutils-md5-empty.input",
+            hashlib.md5(b"abc").hexdigest() + "  coreutils-md5-abc.input",
+        ])
 
     def test_gcc_entry_scripts_use_the_builders_selected_bash(self) -> None:
         scripts = {

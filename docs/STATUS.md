@@ -45,6 +45,12 @@ checks and host-tool trust boundaries are separate from this result. See
 [full shell verification record](verification/proposal-final-shell-2026-11-19.json).
 Logs and outputs: `/private/tmp/darwin-proposal-full-3_h8zbbz/`.
 
+Subsequent Nix installed-output checks exposed a padding defect in the **shared**
+bootstrap formatter. The radix-length fix passed before/after tests compiled by
+the existing from-seed TinyCC, and new runtime/digest gates were added. Because
+this changes a shell input too, the result above applies to its recorded source;
+a fresh full shell run of the changed tip is pending. See `PROPOSAL-FINAL.md`.
+
 ## Shell bootstrap refresh verification (2026-10-05)
 
 A scratch build at `TARGET=/tmp/darwin-refresh-baseline` ran from the seed

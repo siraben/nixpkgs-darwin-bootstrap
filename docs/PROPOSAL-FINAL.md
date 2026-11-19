@@ -181,6 +181,29 @@ loses zero padding. A successful derivation is therefore not yet a passing
 Coreutils functional gate. This defect and the compiler retry remain open.
 Evidence is retained in `attempt-1pw7ceg7/` under the Nix evidence directory.
 
+### Radix-format padding and installed digest gates
+
+The padding defect was in the shared `tinycc-sysv-libc.c`, not the MD5
+algorithm. Its octal/hexadecimal branches added `tmp_pos` to a function result
+while that function also updated `tmp_pos`; the calculated length depended on
+operand-evaluation order. Reading the final `tmp_pos` after the append fixes the
+length without changing the digest algorithm or adding a host implementation.
+
+The existing from-seed TinyCC compiled isolated copies of **both** the old and
+fixed formatter: the old copy reproduced the bad padding, and the fixed copy
+matched `00 0c 000c 000C 0014 014 0XC`. The new runtime fixture also failed
+against the old installed runtime, showing the gate detects the defect.
+**57 maintainer tests passed**. The TinyCC derivation now compiles/runs that
+fixture; the Coreutils derivation now compares installed `md5sum` output with
+RFC 1321 empty-input and `abc` vectors. These rebuilt derivation gates have not
+yet passed; focused helper tests do not substitute for them.
+
+The formatter is shared through `sources/bootstrap-c/tinycc-sysv-libc.c`.
+The full shell success above remains evidence for its recorded `132ae81b`
+source, **not** a full-shell verification of this changed tip. A fresh shell
+rebuild is also required. Focused logs and binaries are retained in
+`formatter-controls-8xwj9zvv/` under the Nix evidence directory.
+
 ## Earlier integration verification and limits
 
 Verified source revision: `46a223376502ef7cf779dc31a5b448ccca6c32eb`.

@@ -204,9 +204,11 @@ static int append_formatted(char *b, size_t n, size_t *pos, int left, int zero, 
     else if (spec == 'f') len = append_double(tmp, sizeof(tmp), &tmp_pos, dbl, precision);
     else if (spec == 'd' || spec == 'i') { unsigned long x; if (value < 0) { sign = '-'; x = -value; } else x = value; if (sign) append_char(tmp, sizeof(tmp), &tmp_pos, sign); len = (sign ? 1 : 0) + append_num_raw(tmp, sizeof(tmp), &tmp_pos, x, 10, 0); }
     else if (spec == 'u') len = append_num_raw(tmp, sizeof(tmp), &tmp_pos, (unsigned long)value, 10, 0);
-    else if (spec == 'o') { if (alt && value != 0) append_char(tmp, sizeof(tmp), &tmp_pos, '0'); len = tmp_pos + append_num_raw(tmp, sizeof(tmp), &tmp_pos, (unsigned long)value, 8, 0); }
-    else if (spec == 'X') { if (alt) { append_str(tmp, sizeof(tmp), &tmp_pos, "0X"); } len = tmp_pos + append_num_raw(tmp, sizeof(tmp), &tmp_pos, (unsigned long)value, 16, 1); }
-    else { if (alt || spec == 'p') { append_str(tmp, sizeof(tmp), &tmp_pos, "0x"); } len = tmp_pos + append_num_raw(tmp, sizeof(tmp), &tmp_pos, (unsigned long)value, 16, 0); }
+    /* Read the final length only after append_num_raw updates tmp_pos.
+       Combining both in one addition makes padding depend on operand order. */
+    else if (spec == 'o') { if (alt && value != 0) append_char(tmp, sizeof(tmp), &tmp_pos, '0'); append_num_raw(tmp, sizeof(tmp), &tmp_pos, (unsigned long)value, 8, 0); len = tmp_pos; }
+    else if (spec == 'X') { if (alt) { append_str(tmp, sizeof(tmp), &tmp_pos, "0X"); } append_num_raw(tmp, sizeof(tmp), &tmp_pos, (unsigned long)value, 16, 1); len = tmp_pos; }
+    else { if (alt || spec == 'p') { append_str(tmp, sizeof(tmp), &tmp_pos, "0x"); } append_num_raw(tmp, sizeof(tmp), &tmp_pos, (unsigned long)value, 16, 0); len = tmp_pos; }
     tmp[tmp_pos < sizeof(tmp) ? tmp_pos : sizeof(tmp) - 1] = 0;
     if (width < 0) { left = 1; width = -width; }
     pad = width > len ? width - len : 0;
