@@ -1,0 +1,30 @@
+{
+  "source_revision": "b5274c87ffc048b86c29b3933f832ec10448a24a",
+  "scope": "Nix Coreutils and GCC 4.6 libgcc focused rebuild",
+  "sandbox": true,
+  "build_exit": 0,
+  "started_local": "2026-11-19T07:53:03.227128",
+  "ended_local": "2026-11-19T07:57:36.906502",
+  "maintainer_tests_passed_before_rebuild": 58,
+  "libgcc": {
+    "output": "/nix/store/0giwbqbkl687yikd2j6my1vhjn0fbz7y-gcc-4.6.4-libgcc",
+    "archive_members": 78,
+    "observed_sha256": "aaf60b1075614adea32bf17cba1898a111b7b547ccef9bea1f679e32c38bd471",
+    "prepared_headers_only": true,
+    "derivation_required_member_and_elf_checks": "passed"
+  },
+  "coreutils_independent_installed_checks": {
+    "installed_executable_programs": 61,
+    "echo": "passed",
+    "md5sum_python_reference": "passed"
+  },
+  "evidence_directory": "/private/tmp/darwin-proposal-nix-uc31C7/prepared-header-rebuild-4eap6zmi",
+  "classification": "Focused correctness run, not controlled performance timing",
+  "full_compiler_bootstrap_verified": false,
+  "qualification": "This verifies the focused build and its existing member/format gates, not exhaustive runtime conformance or removal of the documented host-tool and runtime-stub boundaries.",
+  "remaining": [
+    "Fresh full shell rebuild after shared formatter and wrapper changes",
+    "No-backend-reuse GCC 4.6 C++ and provenance",
+    "GCC 15 bootstrap, strict rebuild and both GNU Hello baselines"
+  ]
+}

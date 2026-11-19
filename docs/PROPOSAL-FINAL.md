@@ -216,7 +216,12 @@ does not admit. The libgcc wrapper now defaults to `-nostdinc` while preserving
 the caller's explicit `-isystem` prepared-header directories. No ambient host
 header directory is added to the sandbox. Regression coverage exercises both
 preprocessing and assembly modes and checks the forwarded include arguments.
-The actual libgcc retry and the downstream compiler/Hello gates remain pending.
+The strict-sandbox retry at `b5274c8` **passed**: the 78-member libgcc archive
+built, and the independent installed Coreutils checks passed again. All **58
+maintainer tests passed** before that retry. See
+[verification/nix-libgcc-2026-11-19.json](verification/nix-libgcc-2026-11-19.json).
+The fresh full shell rebuild and downstream Nix C++/GCC 15/Hello gates remain
+pending; this focused archive build does not establish them.
 
 ## Earlier integration verification and limits
 
