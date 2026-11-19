@@ -30,6 +30,21 @@ hex0 → hex1 → hex2 → catm → M0 → macho-patcher → cc-arch → M2
   (`xgcc hello.c` compiles & runs, returns 7)
 ```
 
+## Reconstructed proposal full shell verification (2026-11-19)
+
+A fresh source archive at `132ae81b92565dfefc2a328eb8fcd952589dcd7d` passed
+all **64 shell steps**, followed by GCC 10 recursion and signed/unsigned
+128-bit division tests. Link maps confirmed the division helpers came from
+the from-seed 134-member core `libgcc.a`. Strict signatures passed for `cc1`
+and `xgcc`; committed contents, modes and source symlinks were unchanged.
+
+This signed correctness run took 33,811.79 seconds (9h23m32s), with no
+claim of controlled benchmark conditions. The remaining Nix compiler/Hello
+checks and host-tool trust boundaries are separate from this result. See
+[PROPOSAL-FINAL.md](PROPOSAL-FINAL.md) and its
+[full shell verification record](verification/proposal-final-shell-2026-11-19.json).
+Logs and outputs: `/private/tmp/darwin-proposal-full-3_h8zbbz/`.
+
 ## Shell bootstrap refresh verification (2026-10-05)
 
 A scratch build at `TARGET=/tmp/darwin-refresh-baseline` ran from the seed

@@ -46,7 +46,32 @@ SHA-256, file count and symlink count. It never overwrites an existing release.
 It is a source release, not an offline bundle: upstream tarballs must be fetched
 and hash-verified after extraction. The old Downloads files are left untouched.
 
-## Verification and limits
+## Latest full shell result (2026-11-19)
+
+The reconstructed **shell track passed all 64 steps** from a fresh exported
+source tree at `132ae81b92565dfefc2a328eb8fcd952589dcd7d`. The from-seed GCC 10
+compiled and ran both the recursion and signed/unsigned 128-bit division goals
+(return code 7). Link maps proved the division helpers came from the bootstrap
+core `libgcc.a`, which contains 134 members. GCC 10 `cc1` and `xgcc` passed strict
+signature verification. All committed file contents, modes and symlink targets
+were unchanged after the build.
+
+The run used `BOOT_SIGN_EXECUTABLES=1`, `BOOT_ALLOW_STUB_LIBGCC=0`, a fresh target,
+and a restricted tool PATH. Wall time was 33,811.79 seconds (9h23m32s); this is a
+correctness observation, **not** a controlled performance sample. Target
+assembler/linker and runtime-stub boundaries remain as documented. The goal
+links emitted deployment-version warnings, but both executions and archive
+provenance checks passed.
+
+Machine-readable evidence:
+[verification/proposal-final-shell-2026-11-19.json](verification/proposal-final-shell-2026-11-19.json).
+Full logs, per-stage timings, source archive, manifests and the target remain at
+`/private/tmp/darwin-proposal-full-3_h8zbbz/`.
+
+**The Nix Coreutils/GCC 4.6 C++/GCC 15/Hello gates are still pending.** A passing
+shell GCC 10 build does not validate those separately wired derivations.
+
+## Earlier integration verification and limits
 
 Verified source revision: `46a223376502ef7cf779dc31a5b448ccca6c32eb`.
 The machine-readable record is
@@ -73,12 +98,12 @@ Raw build/audit/timing logs and both early output trees are retained at
 `/private/tmp/darwin-proposal-rebuild.5RwK8T/`. These are correctness smoke
 builds, not controlled performance measurements.
 
-Full GCC rebuilds require additional free disk space: the APFS container had
-approximately 8.6 GiB free at integration start and 5.8 GiB after validation,
-below even the review harness's 10 GiB preflight minimum.
-The signed/unsigned shell harness uses a stricter 25 GiB minimum. No unrelated
-build output, Nix-store path, user archive or old worktree is deleted to make
-room automatically.
+Disk space initially blocked full rebuilds: the APFS container had approximately
+8.6 GiB free at integration start and 5.8 GiB after early validation. Subsequent
+operator-authorized model-cache cleanup and removal of ZHF evidence GC roots
+made 101 GiB available before the full shell run; approximately 84 GiB remained
+after it. The signed/unsigned shell harness requires at least 25 GiB free. No
+unrelated data is deleted automatically to make room for builds.
 
 The project still has the host semantic-transformation and runtime-stub trust
 boundaries catalogued in [BOOTSTRAP-REVIEW.md](BOOTSTRAP-REVIEW.md). Integrating
@@ -87,10 +112,12 @@ this proposal does not remove those boundaries or establish a faithful
 claims require the documented rebuilds and evidence review; unit tests alone
 cannot establish them.
 
-### Continue after reclaiming disk space
+### Remaining validation
 
-Allow substantially more than the minimum for retained GCC checkpoints and
-linker scratch data. Then run, on the otherwise idle host:
+Allow substantial space for retained GCC checkpoints and linker scratch data.
+The single signed shell correctness run above is complete. To repeat it under
+the controlled harness or add a signed/unsigned comparison, use an otherwise
+idle host:
 
 ```sh
 # One correctness run with per-stage evidence and a retained target:

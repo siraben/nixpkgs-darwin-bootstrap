@@ -1,0 +1,58 @@
+{
+  "source_revision": "132ae81b92565dfefc2a328eb8fcd952589dcd7d",
+  "track": "shell",
+  "status": "full bootstrap and runtime goals passed",
+  "classification": "fresh committed-source correctness run, not a controlled performance sample",
+  "started_local": "2026-11-18T18:22:55.090649",
+  "build_ended_local": "2026-11-19T03:46:26.845811",
+  "verification_ended_local": "2026-11-19T03:46:37.377122",
+  "source": "validated Git source archive exported at the pinned commit, extracted into a new temporary tree; upstream tarballs copied from the local mirror and SHA-256 checked",
+  "controls": {
+    "fresh_target": true,
+    "resume_controls_inherited": false,
+    "path": "/usr/bin:/bin (driver prepends chain tools)",
+    "boot_sign_executables": 1,
+    "boot_allow_stub_libgcc": 0,
+    "boot_metrics": 1,
+    "review_timings": true
+  },
+  "build": {
+    "exit_code": 0,
+    "successful_steps": 64,
+    "failed_steps": [],
+    "wall_seconds": 33811.79,
+    "user_seconds": 15058.20,
+    "system_seconds": 17120.54,
+    "maximum_single_process_rss_bytes": 2870734848
+  },
+  "runtime_goals": {
+    "exit_code": 0,
+    "recursion_program_returned": 7,
+    "signed_and_unsigned_128_bit_division_program_returned": 7,
+    "link_map_proved_helpers_from_bootstrap_archive": true,
+    "archive_members_required_by_map": ["_divdi3.o", "_udivdi3.o"],
+    "core_libgcc_members": 134,
+    "core_libgcc_sha256": "759c800acb261000fa7f16f290d8fb52b720268e16ee382a32229ebe238cfecc",
+    "strict_signature_verification": {"cc1": "passed", "xgcc": "passed"},
+    "qualification": "Apple target assembler/linker and the documented EH/unwind/emutls stub boundary remain. Deployment-target warnings were emitted; both programs nevertheless passed."
+  },
+  "committed_input_integrity": {
+    "checked": ["file SHA-256", "permission mode", "symlink target"],
+    "drift": []
+  },
+  "evidence_directory": "/private/tmp/darwin-proposal-full-3_h8zbbz",
+  "artifacts": [
+    "source.tar.gz", "source.tar.gz.json", "committed-inputs.json", "fetch.log",
+    "build.log", "build.time", "stages.tsv", "stage-times/", "goal.log",
+    "goal.time", "libgcc-members.txt", "run.json", "df-before.txt", "df-after.txt"
+  ],
+  "retained_target": "/private/tmp/darwin-proposal-full-3_h8zbbz/target",
+  "free_gib_after_build_approximately": 84,
+  "remaining": [
+    "Nix Coreutils installed-output verification",
+    "Nix no-backend-reuse GCC 4.6 C++ checkpoint and provenance collection",
+    "Nix GCC 15 bootstrap/strict outputs and both pinned GNU Hello baselines",
+    "controlled multi-sample performance campaigns",
+    "separate implementation work to remove documented host semantic transformations and runtime stubs"
+  ]
+}
