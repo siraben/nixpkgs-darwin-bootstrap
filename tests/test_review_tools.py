@@ -235,6 +235,31 @@ class HarnessSourceTests(unittest.TestCase):
         ):
             self.assertIn(requirement, helper)
 
+    def test_retained_all_gcc_configs_use_persistent_signed_tool_paths(self) -> None:
+        expression = (ROOT / "nix/gcc-4.6/all-gcc.nix").read_text()
+        assignment = 'export DARWIN_SIGNED_BUILD_TOOLS="$out/share/darwin-bootstrap/signed-build-tools"'
+        self.assertIn(assignment, expression)
+        self.assertLess(expression.index(assignment), expression.index('source ${root + "/scripts/darwin/prepare-signed-build-tools.sh"}'))
+
+    def test_signed_tool_directory_accepts_persistent_override_and_keeps_default(self) -> None:
+        helper = (ROOT / "nix/scripts/darwin/prepare-signed-build-tools.sh").read_text()
+        setup = "DARWIN_SIGNED_BUILD_TOOLS=" + helper.split("\nDARWIN_SIGNED_BUILD_TOOLS=", 1)[1].split("\n# These are", 1)[0]
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory).resolve()
+            for selected in (None, work / "output/signed-build-tools"):
+                env = dict(os.environ)
+                env.pop("DARWIN_SIGNED_BUILD_TOOLS", None)
+                if selected is not None:
+                    env["DARWIN_SIGNED_BUILD_TOOLS"] = str(selected)
+                result = subprocess.run(
+                    ["bash", "-ec", setup + '\nprintf "%s\\n" "$DARWIN_SIGNED_BUILD_TOOLS"'],
+                    cwd=work, env=env, capture_output=True, text=True,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                expected = selected or work / ".darwin-signed-build-tools"
+                self.assertEqual(result.stdout.strip(), str(expected))
+                self.assertTrue(expected.is_dir())
+
     def test_signed_multicall_tools_keep_original_basenames_and_siblings(self) -> None:
         helper = (ROOT / "nix/scripts/darwin/prepare-signed-build-tools.sh").read_text()
         expression = (ROOT / "nix/gcc-4.6/all-gcc.nix").read_text()

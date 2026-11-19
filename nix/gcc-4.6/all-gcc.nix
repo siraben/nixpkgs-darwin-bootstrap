@@ -17,6 +17,9 @@
         # Apple's signer must use the derivation-selected allocator, not
         # discover a host Xcode installation through xcrun.
         export CODESIGN_ALLOCATE=${cctools}/bin/codesign_allocate
+        # Retained Makefiles/config.status record these executable paths and
+        # downstream stages run them after this build directory is removed.
+        export DARWIN_SIGNED_BUILD_TOOLS="$out/share/darwin-bootstrap/signed-build-tools"
         source ${root + "/scripts/darwin/prepare-signed-build-tools.sh"}
         # Preserve argv[0] for ranlib/libtool and codesign/sigtool, and keep
         # ar's internally located ranlib sibling beside ar.

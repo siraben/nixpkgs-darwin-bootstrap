@@ -68,8 +68,9 @@ Machine-readable evidence:
 Full logs, per-stage timings, source archive, manifests and the target remain at
 `/private/tmp/darwin-proposal-full-3_h8zbbz/`.
 
-**The Nix Coreutils/GCC 4.6 C++/GCC 15/Hello gates are still pending.** A passing
-shell GCC 10 build does not validate those separately wired derivations.
+**Nix Coreutils and GCC 4.6 libgcc now pass their focused gates; GCC 4.6 C++,
+GCC 15 and Hello remain pending.** A passing shell GCC 10 build does not validate
+those separately wired derivations.
 
 ### Nix sandbox startup correction (2026-11-19)
 
@@ -222,6 +223,21 @@ maintainer tests passed** before that retry. See
 [verification/nix-libgcc-2026-11-19.json](verification/nix-libgcc-2026-11-19.json).
 The fresh full shell rebuild and downstream Nix C++/GCC 15/Hello gates remain
 pending; this focused archive build does not establish them.
+
+### Retained signed-tool paths
+
+The full Nix retry at `df66334` built the GCC 4.6 bootstrap driver and reached
+the C++ checkpoint. Its first prerequisite Makefile still recorded
+`SHELL = /nix/var/nix/builds/.../.darwin-signed-build-tools/bash` from the
+already-deleted all-gcc producer directory, so GNU Make stopped with error 127.
+The producer now places its private signed tools under
+`$out/share/darwin-bootstrap/signed-build-tools` before configure records their
+paths. This retains the same selected orchestration tools and signed TinyCC
+wrapper, not an alternative source compiler. Basenames and sibling layout stay
+unchanged. Other helper callers retain their build-local default unless they
+explicitly select an output path. The isolated producer/consumer smoke and full
+C++ retry remain pending. This Nix-only change does not alter the separate
+running shell archive at `df66334`.
 
 ## Earlier integration verification and limits
 

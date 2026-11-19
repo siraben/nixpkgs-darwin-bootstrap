@@ -55,7 +55,9 @@ prepare_signed_path_tool() {
   prepare_signed_build_tool "$path_tool_name" "$source_path_tool"
 }
 
-DARWIN_SIGNED_BUILD_TOOLS="$PWD/.darwin-signed-build-tools"
+# Callers retaining generated Makefiles must choose a persistent output path.
+# Other callers can keep copies private to this build directory.
+DARWIN_SIGNED_BUILD_TOOLS="${DARWIN_SIGNED_BUILD_TOOLS:-$PWD/.darwin-signed-build-tools}"
 export DARWIN_SIGNED_BUILD_TOOLS
 /bin/mkdir -p "$DARWIN_SIGNED_BUILD_TOOLS"
 
