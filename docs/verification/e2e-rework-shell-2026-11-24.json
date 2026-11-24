@@ -1,0 +1,47 @@
+{
+  "revision": "7720f06d61d3f212f20b8dbe2d93e77c72bdf44f",
+  "completed_at": "2026-11-24T03:44:12-05:00",
+  "classification": "fresh signed stock-macOS shell correctness run, not a controlled performance measurement",
+  "host": {
+    "hardware": "MacBookPro18,3 (Apple M1 Pro, 32 GiB RAM)",
+    "macos": "26.5.2 (25F84)",
+    "bootstrap_execution": "x86_64 Darwin via Rosetta"
+  },
+  "source_archive": {
+    "sha256": "37939925a6e6254ffafd1e37c5345b5af9b2f9d2021ea7e4c1af14be06666466",
+    "tracked_entries": 1054,
+    "symlinks": 63,
+    "includes_upstream_tarballs": false,
+    "committed_source_drift": []
+  },
+  "build": {
+    "fresh_target": true,
+    "path": "/usr/bin:/bin",
+    "BOOT_SIGN_EXECUTABLES": 1,
+    "BOOT_ALLOW_STUB_LIBGCC": 0,
+    "successful_steps": 64,
+    "total_steps": 64,
+    "wall_seconds": 29507.15
+  },
+  "checks": {
+    "gcc10_recursion_exit": 7,
+    "gcc10_signed_unsigned_int128_division_exit": 7,
+    "gcc10_libgcc_link_map_provenance": "passed",
+    "strict_signature_cc1": "passed",
+    "strict_signature_xgcc": "passed",
+    "seed_built_tinycc_formatter_fixture": "byte-for-byte match",
+    "core_libgcc_members": 134,
+    "core_libgcc_sha256": "281b8bcf6ac04aa56c5303bdb4444087ae87cd56a291b7ef4d532248937580da"
+  },
+  "evidence": {
+    "retained_directory_at_verification": "/private/tmp/darwin-vm-e2e.KRNuXN76/stock-e2e",
+    "stages_tsv_sha256": "d3de494ed4c42cc977b6a585ae634cf4658ce7d336675796d8e280592dbabd19",
+    "goal_log_sha256": "52682c8dcd549eccffb79a4760151a6d500592fd3ee9a9eeb82be772abbdb994",
+    "formatter_log_sha256": "5e0252caf2fe3ff765f925a0e0101d07fcd4db2671bc669978b55d4d20c96572"
+  },
+  "not_verified_by_this_run": [
+    "full strict-sandbox Nix GCC 4.6 C++, GCC 15, and GNU Hello",
+    "full Darwin GCC bootstrap under xnulinux",
+    "full native ARM64 Darwin bootstrap"
+  ]
+}

@@ -46,7 +46,22 @@ SHA-256, file count and symlink count. It never overwrites an existing release.
 It is a source release, not an offline bundle: upstream tarballs must be fetched
 and hash-verified after extraction. The old Downloads files are left untouched.
 
-## Latest full shell result (2026-11-19)
+## Full shell result at `e2e-rework` (2026-11-24)
+
+A fresh export of `7720f06d61d3f212f20b8dbe2d93e77c72bdf44f` ran on stock
+macOS 26.5.2 with Rosetta, signing enabled, and stub libgcc forbidden. All
+**64 steps passed**, including GCC 10 `all-gcc`, which had failed before the
+formatter prefix fix. Recursion and signed/unsigned 128-bit division returned
+7, with link-map provenance from the 134-member core `libgcc.a`. Both GCC 10
+binaries passed strict signature checks. The seed-built TinyCC formatter
+matched its fixture byte for byte, and the archived source did not drift.
+
+Build wall time was 29,507.15 seconds (8h11m47s), a correctness observation,
+not a benchmark. See the [verification record](verification/e2e-rework-shell-2026-11-24.json).
+This does not verify the strict Nix GCC 4.6 C++/GCC 15/Hello path or a full
+GCC bootstrap under xnulinux.
+
+## Earlier full shell result (2026-11-19)
 
 The reconstructed **shell track passed all 64 steps** from a fresh exported
 source tree at `132ae81b92565dfefc2a328eb8fcd952589dcd7d`. The from-seed GCC 10
@@ -203,9 +218,9 @@ fixture also passed. See
 [verification/nix-coreutils-2026-11-19.json](verification/nix-coreutils-2026-11-19.json).
 
 The formatter is shared through `sources/bootstrap-c/tinycc-sysv-libc.c`.
-The full shell success above remains evidence for its recorded `132ae81b`
-source, **not** a full-shell verification of this changed tip. A fresh shell
-rebuild is also required. Focused logs and binaries are retained in
+The original `132ae81b` shell success did not cover that change. The later
+full shell run at `7720f06` covers both formatter fixes. Focused logs and
+binaries are retained in
 `formatter-controls-8xwj9zvv/` under the Nix evidence directory.
 
 ### Libgcc's prepared-header boundary
@@ -221,8 +236,8 @@ The strict-sandbox retry at `b5274c8` **passed**: the 78-member libgcc archive
 built, and the independent installed Coreutils checks passed again. All **58
 maintainer tests passed** before that retry. See
 [verification/nix-libgcc-2026-11-19.json](verification/nix-libgcc-2026-11-19.json).
-The fresh full shell rebuild and downstream Nix C++/GCC 15/Hello gates remain
-pending; this focused archive build does not establish them.
+This focused archive build does not establish the downstream Nix C++/GCC
+15/Hello gates, which remain pending.
 
 ### Retained signed-tool paths
 
@@ -263,8 +278,9 @@ its regenerated source compiled successfully with the existing seed-built GCC
 tests passed**. These are focused replay checks, not a full clean bootstrap.
 
 See [verification/formatter-prefix-controls-2026-11-19.json](verification/formatter-prefix-controls-2026-11-19.json).
-Both full tracks require fresh reruns with this shared-library change. The
-formatter checks do not establish general libc conformance: integer precision,
+The fresh shell rerun at `7720f06` passed after this fix; the full strict Nix
+rerun is still pending. The formatter checks do not establish general libc
+conformance: integer precision,
 plus/space sign flags and floating-point formatting remain outside this matrix.
 
 ## Earlier integration verification and limits

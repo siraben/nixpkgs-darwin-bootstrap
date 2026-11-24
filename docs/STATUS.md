@@ -30,7 +30,19 @@ hex0 → hex1 → hex2 → catm → M0 → macho-patcher → cc-arch → M2
   (`xgcc hello.c` compiles & runs, returns 7)
 ```
 
-## Reconstructed proposal full shell verification (2026-11-19)
+## Fresh `e2e-rework` full shell verification (2026-11-24)
+
+All **64 steps passed** from a clean source export of
+`7720f06d61d3f212f20b8dbe2d93e77c72bdf44f` on stock macOS with Rosetta,
+signing enabled, and stub libgcc forbidden. GCC 10 recursion and signed/unsigned
+128-bit division returned 7 and the link maps identified the bootstrap core
+`libgcc.a`. Strict `cc1` and `xgcc` signatures, the seed-built formatter
+fixture, and committed source integrity also passed. Build wall time was
+29,507.15 seconds (8h11m47s), not a benchmark. See the
+[verification record](verification/e2e-rework-shell-2026-11-24.json).
+The strict Nix compiler/Hello gates are not covered by this result.
+
+## Earlier reconstructed proposal full shell verification (2026-11-19)
 
 A fresh source archive at `132ae81b92565dfefc2a328eb8fcd952589dcd7d` passed
 all **64 shell steps**, followed by GCC 10 recursion and signed/unsigned
@@ -48,15 +60,16 @@ Logs and outputs: `/private/tmp/darwin-proposal-full-3_h8zbbz/`.
 Subsequent Nix installed-output checks exposed a padding defect in the **shared**
 bootstrap formatter. The radix-length fix passed before/after tests compiled by
 the existing from-seed TinyCC, and new runtime/digest gates were added. Because
-this changes a shell input too, the result above applies to its recorded source;
-a fresh full shell run of the changed tip is pending. See `PROPOSAL-FINAL.md`.
+this changes a shell input too, the November 19 success did not cover it.
+See `PROPOSAL-FINAL.md` for the focused verification.
 
 The first fresh rerun (`df66334`) passed 63/64 steps, then exposed incorrect
 `%#08x` prefix/padding order in GCC 10's generated `insn-opinit.c`. The subsequent
 prefix fix passed 640 seed-compiled formatter/reference comparisons and a replay
 of the actual generator whose output compiled with the seed-built GCC 4.6 C++
-compiler. Both full tracks still need fresh verification of that shared change;
-the failed run and original objects are retained without alteration.
+compiler. The November 24 shell rerun verified the fix end to end. The strict
+Nix end-to-end rerun remains pending; the failed run and original objects were
+retained without alteration.
 
 ## Shell bootstrap refresh verification (2026-10-05)
 
