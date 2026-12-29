@@ -12,48 +12,45 @@ let
   compile = name: builder: input: run name builder [ input out ];
   join = name: files: run name tools.catm ([ out ] ++ files);
 
-  # A Darwin arm64 code page is 16 KiB. Pad the body to __LINKEDIT
-  # and attach the CodeDirectory with its expected page hashes. Darwin
-  # verifies the executable pages against these hashes at run time.
-  trailer = bytes: hashes:
+  # Before the Mach-O writer exists, pad a single page to __LINKEDIT.
+  # The expected SHA-256 covers the header, code and all padding. The
+  # kernel verifies that page when launching the builder.
+  trailer = words: hash:
     let
-      count = builtins.length hashes;
-      remaining = count * 16384 - 712 - bytes;
+      remaining = 16384 - 712 - words * 4;
       zeros = n: builtins.concatStringsSep "" (builtins.genList (_: "00") n);
       padding = builtins.genList (_: zeros 32) (remaining / 32);
-      prefix = if count == 1 then ./signature.hex0 else ./signature32.hex0;
     in
-    assert count == 1 || count == 2;
-    assert builtins.all (hash: builtins.match "[0-9a-f]{64}" hash != null) hashes;
-    assert bytes > 0 && remaining >= 0;
+    assert words > 0 && remaining >= 0;
+    assert builtins.match "[0-9a-f]{64}" hash != null;
     builtins.concatStringsSep "\n" (padding ++ [
       (zeros (remaining - (remaining / 32) * 32))
-      (builtins.readFile prefix)
-    ] ++ hashes ++ [
+      (builtins.readFile ./signature.hex0)
+      hash
       # Empty requirements, empty CMS slot and trailing alignment.
       "fa de 0c 01 00 00 00 0c 00 00 00 00"
       "fa de 0b 01 00 00 00 08 00 00 00 00 00 00 00 00 00 00 00"
       ""
     ]);
 
-  # Before catm exists, join the three literal inputs at evaluation.
+  # Join literal listings at evaluation. No generated machine code here.
   image = name: builder: listing: words: hash:
     compile name builder (builtins.toFile (baseNameOf listing) (
       builtins.concatStringsSep "\n" [
         (builtins.readFile ./header.hex0)
         (builtins.readFile listing)
-        (trailer (words * 4) [ hash ])
+        (trailer words hash)
       ]
     ));
 
-  # Offset references are resolved after prepending the Mach-O header.
-  link = name: body: bytes: hashes:
+  # hex2 resolves offsets relative to the header. The native writer
+  # sizes the segments and computes all page hashes from the result.
+  link = name: body:
     let
-      header = if builtins.length hashes == 1 then ./header.hex0 else ./header32.hex0;
-      tail = builtins.toFile "${name}-tail.hex0" (trailer bytes hashes);
-      listing = join "${name}-image" [ header body tail ];
+      listing = join "${name}-image" [ ./header.hex0 body ];
+      unsigned = compile "${name}-unsigned" tools.hex2 listing;
     in
-    compile name tools.hex2 listing;
+    compile name tools.macho unsigned;
 
   tools = rec {
     hex1 = image "hex1" raw ./hex1.hex0 137
@@ -65,20 +62,16 @@ let
     catm = image "catm" hex2 ./catm.hex2 61
       "714cb1432a978a20ccec7b31929ebb191fe56d38c8c44534eeacb89139f27080";
 
-    cc = link "cc" (compile "cc-body" m0 ./cc.M1) 25521 [
-      "73b9d49dae4a6c44878d6243f332c29fa65adc2a8776e2e6783da5f5c8f8a318"
-      "9f378ecfb027d82e08b937c7238d1c6f6cfd3bd59e5001c143d82b1e180276a3"
-    ];
-
+    macho = image "macho" hex2 ./macho.hex2 258
+      "e9edb9c7dde9f6d9a3ee71494905a43e8722d426e119d7429ed89a38cb8dfff6";
+    cc = link "cc" (compile "cc-body" m0 ./cc.M1);
     return42 =
       let
         generated = compile "return42-m1" cc ./return42.c;
         source = join "return42-source" [ ./runtime.M1 generated ];
         body = compile "return42-body" m0 source;
       in
-      link "return42" body 640 [
-        "df034cbcf9b2847087192c6d6c9ede5697f9bc15f06a7c04ac924bfaca2a3c93"
-      ];
+      link "return42" body;
   };
 in
 tools

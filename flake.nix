@@ -151,6 +151,7 @@
           native-hex2 = native.hex2;
           native-m0 = native.m0;
           native-catm = native.catm;
+          native-macho = native.macho;
           native-cc = native.cc;
           native-return42 = native.return42;
         }

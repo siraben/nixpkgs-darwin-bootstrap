@@ -27,14 +27,17 @@ NATIVE = {
     native("hex2"): ("hex1", "image:hex2.hex1", "out"),
     native("m0"): ("hex2", "image:m0.hex2", "out"),
     native("catm"): ("hex2", "image:catm.hex2", "out"),
+    native("macho"): ("hex2", "image:macho.hex2", "out"),
     native("cc-body"): ("m0", "cc.M1", "out"),
-    native("cc-image"): ("catm", "out", "header32.hex0", "@cc-body", "tail:32"),
-    native("cc"): ("hex2", "@cc-image", "out"),
+    native("cc-image"): ("catm", "out", "header.hex0", "@cc-body"),
+    native("cc-unsigned"): ("hex2", "@cc-image", "out"),
+    native("cc"): ("macho", "@cc-unsigned", "out"),
     native("return42-m1"): ("cc", "return42.c", "out"),
     native("return42-source"): ("catm", "out", "runtime.M1", "@return42-m1"),
     native("return42-body"): ("m0", "@return42-source", "out"),
-    native("return42-image"): ("catm", "out", "header.hex0", "@return42-body", "tail:16"),
-    native("return42"): ("hex2", "@return42-image", "out"),
+    native("return42-image"): ("catm", "out", "header.hex0", "@return42-body"),
+    native("return42-unsigned"): ("hex2", "@return42-image", "out"),
+    native("return42"): ("macho", "@return42-unsigned", "out"),
 }
 EDGES = {
     **{name: {native(builder)} | {native(a[1:]) for a in args if a.startswith("@")}
@@ -94,19 +97,17 @@ def native_text(spec, text):
         prefix = (root / "header.hex0").read_text() + "\n" + body + "\n"
         check(text.startswith(prefix), f"unexpected assembly for {spec}")
         text = text[len(prefix):]
-    elif not spec.startswith("tail:"):
+    else:
         check(text == (root / spec).read_text(), f"unexpected source for {spec}")
         return
-    two_pages = spec == "tail:32"
-    signature = (root / ("signature32.hex0" if two_pages else "signature.hex0")).read_text()
+    signature = (root / "signature.hex0").read_text()
     zeros, separator, trailer = text.partition(signature)
     check(separator and set(zeros) <= set("0\n") and zeros.count("0") % 2 == 0,
           f"unexpected padding or CodeDirectory for {spec}")
     hashes = trailer.strip("\n").splitlines()
-    pages = 2 if two_pages else 1
-    check(len(hashes) == pages + 2 and all(len(v) == 64 and set(v) <= set("0123456789abcdef")
-                                          for v in hashes[:pages]), f"invalid page hash for {spec}")
-    check(bytes.fromhex("".join(hashes[pages:])) ==
+    check(len(hashes) == 3 and len(hashes[0]) == 64 and set(hashes[0]) <= set("0123456789abcdef"),
+          f"invalid page hash for {spec}")
+    check(bytes.fromhex("".join(hashes[1:])) ==
           bytes.fromhex("fade0c010000000c00000000fade0b0100000008") + bytes(11),
           f"unexpected signature slots for {spec}")
 
