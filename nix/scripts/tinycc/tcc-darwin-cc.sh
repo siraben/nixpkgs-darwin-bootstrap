@@ -213,9 +213,8 @@ split_object() {
   # Publish complete files only. Concurrent jobs may compute the same
   # member, but none can consume partially written M1.
   if [ ! -f "$stem.code" ] || [ ! -f "$stem.data" ]; then
-    "$tools/elf64-to-m1" --prefix "$prefix" "$object" "$tmp/unit.M1"
-    "$tools/m1-split" --code < "$tmp/unit.M1" > "$stem.code.$$"
-    "$tools/m1-split" --data < "$tmp/unit.M1" > "$stem.data.$$"
+    "$tools/elf64-to-m1" --prefix "$prefix" --split "$object" \
+      "$stem.code.$$" "$stem.data.$$"
     mv "$stem.code.$$" "$stem.code"
     mv "$stem.data.$$" "$stem.data"
   fi
@@ -363,10 +362,10 @@ done
 
 {
   cat "$share/crt1-tcc-sysv.M1" "$share/syscalls.M1"
-  for file in "${code_files[@]}"; do cat "$file"; done
+  if ((${#code_files[@]})); then cat "${code_files[@]}"; fi
   "$tools/m1-split" --code < "$share/tinycc-sysv-libc.M1"
   printf ':ELF_data\n:HEX2_data\n'
-  for file in "${data_files[@]}"; do cat "$file"; done
+  if ((${#data_files[@]})); then cat "${data_files[@]}"; fi
   "$tools/m1-split" --data < "$share/tinycc-sysv-libc.M1"
   echo ':__boot_init_start'
   "$tools/ctor-table" "${code_files[@]}"

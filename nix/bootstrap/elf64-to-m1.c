@@ -1,6 +1,7 @@
 /* Turn TinyCC's ELF64 objects into the M1 that our linker understands.
  *
  *   elf64-to-m1 [--prefix NAME] input.o [output.M1]
+ *   elf64-to-m1 [--prefix NAME] --split input.o code.M1 data.M1
  *   elf64-to-m1 --symbols input.o
  *
  * The link is a concatenation of text fragments followed by data fragments.
@@ -479,17 +480,12 @@ void drain()
 void emit(int c)
 {
     if (used == CHUNK) drain();
-    buffer[used] = c;
-    used = used + 1;
+    buffer[used++] = c;
 }
 
 void string(char* s)
 {
-    while (s[0] != 0)
-    {
-        emit(s[0]);
-        s = s + 1;
-    }
+    while (*s) emit(*s++);
 }
 
 void literal(int value)
@@ -665,19 +661,41 @@ void emit_region(struct region* r)
     }
 }
 
-void convert(char* path)
+void open_output(char* path)
 {
-    index_object();
     output_fd = 1;
     if (path != NULL)
     {
         output_fd = open(path, O_CREAT | O_WRONLY | O_TRUNC, 420);
         if (output_fd < 0) fail("cannot create output");
     }
+}
+
+void close_output()
+{
+    drain();
+    if (close(output_fd) != 0) fail("cannot close output");
+}
+
+/* The final link places all code before any data. Write the two
+ * fragments directly, or separate them with markers for a single
+ * M1 file. Both forms have identical bytes around the markers. */
+void convert(char* path, char* data_path)
+{
+    index_object();
     digits = "0123456789abcdef";
     buffer = allocate(CHUNK, 1);
+    open_output(path);
     emit_region(text);
-    string("\n:ELF_data\n:HEX2_data\n\n");
+    emit('\n');
+    if (data_path)
+    {
+        close_output();
+        open_output(data_path);
+    }
+    else
+        string(":ELF_data\n:HEX2_data\n");
+    emit('\n');
     emit_region(data);
     if (bss->size != 0)
     {
@@ -692,42 +710,50 @@ void convert(char* path)
         }
         emit_region(bss);
     }
-    drain();
-    if (close(output_fd) != 0) fail("cannot close output");
+    /* As in m1-split, end the last record before the next object. */
+    if (data_path)
+        if (buffer[used - 1] != '\n') emit('\n');
+    close_output();
 }
 
 int main(int argc, char** argv)
 {
     int arg = 1;
     int listing = 0;
+    int split = 0;
     prefix = "";
     while (arg < argc)
     {
-        if (strcmp(argv[arg], "--prefix") == 0)
+        if (!strcmp(argv[arg], "--prefix"))
         {
-            arg = arg + 1;
-            if (arg == argc) fail("missing prefix");
+            if (++arg == argc) fail("missing prefix");
             prefix = argv[arg];
         }
-        else if (strcmp(argv[arg], "--symbols") == 0)
+        else if (!strcmp(argv[arg], "--symbols"))
             listing = 1;
+        else if (!strcmp(argv[arg], "--split"))
+            split = 1;
         else
             break;
-        arg = arg + 1;
+        arg++;
     }
-    if (arg >= argc) fail("expected an object file");
-    load(argv[arg]);
+    if (arg == argc) fail("expected an object file");
+    load(argv[arg++]);
     parse_object();
-    arg = arg + 1;
     if (listing)
     {
-        if (arg != argc) fail("--symbols writes to stdout");
+        if (split || arg != argc) fail("--symbols writes to stdout");
         list_symbols();
+    }
+    else if (split)
+    {
+        if (argc - arg != 2) fail("--split needs code and data paths");
+        convert(argv[arg], argv[arg + 1]);
     }
     else
     {
         if (argc - arg > 1) fail("unexpected argument");
-        convert(argv[arg]);
+        convert(argv[arg], NULL);
     }
     return 0;
 }
