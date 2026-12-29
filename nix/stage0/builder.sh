@@ -44,8 +44,13 @@ for parent in $parents; do
         fi
     done
 done
-export BOOT_GCC46_JOBS="${NIX_BUILD_CORES:-1}"
-case "$BOOT_GCC46_JOBS" in 1 | 2) ;; *) BOOT_GCC46_JOBS=2 ;; esac
+# GCC's generated files are large. Respect smaller Nix allocations and
+# limit the number of simultaneous compiler processes on larger machines.
+case "${NIX_BUILD_CORES:-1}" in
+    1 | 2 | 3) BOOT_GCC46_JOBS=${NIX_BUILD_CORES:-1} ;;
+    *) BOOT_GCC46_JOBS=4 ;;
+esac
+export BOOT_GCC46_JOBS
 export BOOT_SIGN_EXECUTABLES=1
 while read -r step outputs; do
     echo "== $step =="
