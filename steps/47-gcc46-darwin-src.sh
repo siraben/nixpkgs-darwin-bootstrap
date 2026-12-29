@@ -1,8 +1,7 @@
 #!/bin/sh
 ## 47-gcc46-darwin-src — apply Darwin-bootstrap patches to gcc-4.6 source.
 ##
-## Mirrors nix/gcc-4.6/darwin-bootstrap-src.nix: copy gcc46-source and
-## apply 3 committed patches from sources/gcc46-patches:
+## Copy the released source and apply the three Darwin patches.
 ##   - gcc46-genconditions-tcc-safe.patch: genconditions.c drops the
 ##     __builtin_constant_p probe in its generated table (tcc-compiled
 ##     genconditions handles the plain constant form);
