@@ -4,6 +4,7 @@
 {
   runCommand,
   lib,
+  cctools-ar,
   gccTools,
   gcc-latest,
   gccModernGmpTarball,
@@ -37,7 +38,8 @@ let
     runCommand "${name}-${version}" { } ''
       ${gccTools}
       export CC=${gcc-latest}/bin/gcc CXX=${gcc-latest}/bin/g++
-      export AR="$cctools/ar" RANLIB="$cctools/ranlib" NM="$cctools/nm"
+      ${import ../cctools/use.nix "${cctools-ar}/bin"}
+      export NM="$cctools/nm"
       export CFLAGS="-O2 -g0 -std=gnu99" CXXFLAGS="-O2 -g0"
 
       tar -xf ${tarball}

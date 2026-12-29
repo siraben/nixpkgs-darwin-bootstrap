@@ -42,6 +42,7 @@ let
     inherit darwinBuildTools gccTools lib;
     inherit (pkgs) apple-sdk;
     boot-patch = chain.boot-patch;
+    cctools-ar = input "AR_OUT" chain.cctools-ar;
     root = ../..;
     runCommand = writeRecipe;
   };
@@ -58,7 +59,6 @@ let
         ;
       inherit (versions) gnuHelloTarball gnuHelloVersion;
       bootstrap-gnumake = input "MAKE_OUT" chain.bootstrap-gnumake;
-      cctools-ar = input "AR_OUT" chain.cctools-ar;
       gcc-latest = input "GCC_PREFIX" chain.gcc-latest;
       gcc-latest-strict = input "GCC_PREFIX" chain.gcc-latest-strict;
       runCommand =

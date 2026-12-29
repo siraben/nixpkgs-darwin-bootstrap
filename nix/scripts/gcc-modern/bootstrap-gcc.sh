@@ -56,11 +56,11 @@ cd build
 sysroot="$PWD/bootstrap-sysroot"
 includes="-isystem $sysroot/include"
 
-export AR="$cctools_bin/ar" NM="$cctools_bin/nm" RANLIB="$cctools_bin/ranlib"
+export NM="$cctools_bin/nm"
 export STRIP="$cctools_bin/strip" LIPO="$cctools_bin/lipo" OTOOL="$cctools_bin/otool"
 export AS="${GCC_MODERN_AS:?provide the target assembler}"
 export LD="${GCC_MODERN_LD:?provide the target linker}"
-export PATH="$compiler/bin:${AS%/*}:${LD%/*}:$cctools_bin:$PATH"
+export PATH="$compiler/bin:${AS%/*}:${LD%/*}:$PATH"
 export MACOSX_DEPLOYMENT_TARGET=10.8
 export CC="$compiler/bin/gcc" CXX="$compiler/bin/g++"
 if [ "$label" = gcc10 ]; then

@@ -2,6 +2,7 @@
 # as an independent consumer of the first modern GCC and GNU Make.
 {
   bootstrap-gnumake,
+  cctools-ar,
   darwinBuildTools,
   gcc10,
   gnupatchVersion,
@@ -16,8 +17,7 @@ runCommand "gnupatch-${gnupatchVersion}" { } ''
 
   # Debug links would run dsymutil, outside the bootstrap.
   export CC=${gcc10}/bin/gcc CFLAGS="-O2 -g0"
-  export AR=${darwinBuildTools.tools}/cctools/ar
-  export RANLIB=${darwinBuildTools.tools}/cctools/ranlib
+  ${import ../cctools/use.nix "${cctools-ar}/bin"}
   export MAKE=${bootstrap-gnumake}/bin/make
   ./configure --prefix="$out"
   "$MAKE" -j"$NIX_BUILD_CORES"

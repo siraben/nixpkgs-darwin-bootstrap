@@ -3,6 +3,7 @@
 {
   apple-sdk,
   boot-patch,
+  cctools-ar,
   darwinBuildTools,
   gccTools,
   lib,
@@ -19,6 +20,7 @@
 }:
 let
   strict = libraries != null;
+  archive = if label == "gcc10" then "${darwinBuildTools.tools}/cctools" else "${cctools-ar}/bin";
   patches = builtins.path {
     path = root + "/patches/gcc-modern";
     name = "gcc-${version}-patches";
@@ -41,6 +43,7 @@ runCommand "gcc-${version}${lib.optionalString strict "-strict"}"
   }
   ''
     ${gccTools}
+    ${import ../cctools/use.nix archive}
     export SDKROOT=$GCC_MODERN_SDK_PATH
     export BOOTSTRAP_JOBS=$NIX_BUILD_CORES
     ${lib.optionalString strict ''
