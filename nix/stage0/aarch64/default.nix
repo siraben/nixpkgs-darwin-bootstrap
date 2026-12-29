@@ -54,7 +54,7 @@ let
 
   libc = ../../M2libc/aarch64;
   sources = ../../../sources/stage0-posix;
-  bootstrap = libc + "/Darwin/bootstrap.c";
+  bootstrap = ../../M2libc/Darwin/bootstrap.c;
   runtime = [ ./runtime.M1 (libc + "/libc-core-Darwin.M1") ];
   assemble = name: files:
     let source = join "${name}-source" files;

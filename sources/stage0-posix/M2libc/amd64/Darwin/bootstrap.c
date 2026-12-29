@@ -1,1 +1,1 @@
-../../../../../nix/M2libc/amd64/Darwin/bootstrap.c
+../../../../../nix/M2libc/Darwin/bootstrap.c

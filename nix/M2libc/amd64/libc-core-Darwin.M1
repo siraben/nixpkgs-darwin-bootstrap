@@ -14,23 +14,143 @@
 ## You should have received a copy of the GNU General Public License
 ## along with M2-Planet.  If not, see <http://www.gnu.org/licenses/>.
 
+# M2 pushes arguments from left to right. The last argument is at
+# [rsp+8], immediately above the return address. Reserve r8 and r9
+# for the next free byte and the end of the zero-filled arena.
 :_start
+	mov_rbp,rsp
+	push_rdi                    ; LC_MAIN argc
+	push_rsi                    ; argv
+	push_rdx                    ; envp
 
-	mov_rbp,rsp                 ; Protect rsp
-	push_rdi                    ; Darwin LC_MAIN argc
-	push_rsi                    ; Darwin LC_MAIN argv
-	push_rdx                    ; Darwin LC_MAIN envp
-	mov_rdi,rbp                 ; Current frame for generated call convention
+	mov_rdi, %0
+	mov_rsi, %134217728         ; 128 MiB
+	mov_rdx, %3                 ; PROT_READ | PROT_WRITE
+	mov_r10, %4098              ; MAP_PRIVATE | MAP_ANON
+	mov_r8, %-1
+	mov_r9, %0
+	mov_rax, %0x20000C5         ; mmap
+	syscall
+	jc %io_fail
+	mov_r8,rax
+	add_rax, %134217728
+	mov_r9,rax
 
-	;; Perform the main loop
+	mov_rdi,rbp
 	call %FUNCTION_main
+	mov_rdi,rax
+	jmp %io_exit
 
-	push_rax                    ; Put return value on the stack
-	push_rax                    ; So that _exit gets it
-
-## bootstrap.c supplies exit. This is the startup return path.
+:FUNCTION_exit
 :FUNCTION__exit
-	pop_rbx
-	pop_rdi
+	mov_rdi,[rsp+DWORD] %8
+	jmp %io_exit
+:io_fail
+	mov_rdi, %1
+:io_exit
 	mov_rax, %0x2000001
 	syscall
+
+:FUNCTION_malloc
+	mov_rax,[rsp+DWORD] %8
+	cmp_rax, %134217728
+	ja %io_fail
+	add_rax,BYTE !7
+	and_rax,BYTE !-8
+	add_rax,r8
+	cmp_rax,r9
+	ja %io_fail
+	mov_rbx,rax
+	mov_rax,r8
+	mov_r8,rbx
+	ret
+
+# Darwin sets carry and returns a positive errno on failure. A FILE*
+# is the file descriptor plus one, with zero reserved for a failed open.
+:FUNCTION_open
+	mov_rdi,[rsp+DWORD] %24
+	mov_rsi,[rsp+DWORD] %16
+	mov_rdx,[rsp+DWORD] %8
+	mov_rax, %0x2000005
+	syscall
+	jnc %io_opened
+	mov_rax, %0
+	ret
+:io_opened
+	inc_rax
+	ret
+
+:FUNCTION_fclose
+	mov_rdi,[rsp+DWORD] %8
+	sub_rdi,BYTE !1
+	mov_rax, %0x2000006
+	syscall
+	jc %io_fail
+	ret
+
+# Use a stack slot for the byte. Only a zero-length read means EOF.
+:FUNCTION_fgetc
+	mov_rdi,[rsp+DWORD] %8
+	push_rax
+	lea_rsi,[rsp+DWORD] %0
+	mov_rdx, %1
+	call %io_read
+	pop_rbx
+	test_rax,rax
+	je %io_eof
+	mov_rax,rbx
+	movzx_rax,al
+	ret
+:io_eof
+	mov_rax, %-1
+	ret
+
+:FUNCTION_read
+	mov_rdi,[rsp+DWORD] %24
+	mov_rsi,[rsp+DWORD] %16
+	mov_rdx,[rsp+DWORD] %8
+:io_read
+	sub_rdi,BYTE !1
+:io_read_again
+	push_rdx                    ; Darwin can return a second result in rdx
+	mov_rax, %0x2000003
+	syscall
+	pop_rdx
+	jnc %io_return
+	cmp_rax,BYTE !4             ; EINTR
+	je %io_read_again
+	jmp %io_fail
+
+:FUNCTION_fputc
+	mov_rdi,[rsp+DWORD] %8
+	lea_rsi,[rsp+DWORD] %16
+	mov_rdx, %1
+	jmp %io_write
+:FUNCTION_write
+	mov_rdi,[rsp+DWORD] %24
+	mov_rsi,[rsp+DWORD] %16
+	mov_rdx,[rsp+DWORD] %8
+:io_write
+	sub_rdi,BYTE !1
+	mov_rbx,rdx
+	cmp_rdx,BYTE !0
+	je %io_complete
+:io_write_again
+	push_rdx                    ; Darwin can return a second result in rdx
+	mov_rax, %0x2000004
+	syscall
+	pop_rdx
+	jnc %io_written
+	cmp_rax,BYTE !4             ; EINTR
+	je %io_write_again
+	jmp %io_fail
+:io_written
+	test_rax,rax
+	je %io_fail
+	add_rsi,rax
+	sub_rdx,rax
+	jne %io_write_again
+:io_complete
+	mov_rax,rbx
+:io_return
+	ret

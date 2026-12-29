@@ -28,6 +28,7 @@ DEFINE add_rax,rdi 4801F8
 DEFINE add_rax,rbp 4801E8
 DEFINE add_rax,rdx 4801D0
 DEFINE add_rax,r13 4C01E8
+DEFINE add_rax,r8 4C01C0
 DEFINE add_rax,r14 4C01F0
 DEFINE add_rax,r15 4C01F8
 DEFINE add_rbx, 4881C3
@@ -37,10 +38,12 @@ DEFINE add_rbx,rcx 4801CB
 DEFINE add_rbx,rdx 4801D3
 DEFINE add_rbx,rdi 4801FB
 DEFINE add_rdx,BYTE 4883C2
+DEFINE add_rsi,rax 4801C6
 DEFINE add_rsp,rbx 4801DC
 DEFINE add_rsp,rdi 4801FC
 DEFINE add_rsp,r14 4C01F4
 DEFINE add_rsp,r15 4C01FC
+DEFINE and_rax,BYTE 4883E0
 DEFINE and_rax,rbx 4821D8
 DEFINE and_rbx,rcx 4821CB
 DEFINE and_rsp, 4881E4
@@ -49,6 +52,7 @@ DEFINE call_rax FFD0
 DEFINE cmp_rax, 483D
 DEFINE cmp_rax,BYTE 4883F8
 DEFINE cmp_al,BYTE 3C
+DEFINE cmp_rax,r9 4C39C8
 DEFINE cmp_rax,rcx 4839C8
 DEFINE cmp_rax,rdx 4839D0
 DEFINE cmp_rbx,rax 4839C3
@@ -73,6 +77,8 @@ DEFINE jmp E9
 DEFINE jmp_rcx FFE1
 DEFINE je 0F84
 DEFINE jne 0F85
+DEFINE ja 0F87
+DEFINE jc 0F82
 DEFINE jnc 0F83
 DEFINE jl 0F8C
 DEFINE jge 0F8D
@@ -113,6 +119,8 @@ DEFINE mov_rcx, 48C7C1
 DEFINE mov_rdi, 48C7C7
 DEFINE mov_rdx, 48C7C2
 DEFINE mov_rsi, 48C7C6
+DEFINE mov_r8, 49C7C0
+DEFINE mov_r9, 49C7C1
 DEFINE mov_r10, 49C7C2
 DEFINE mov_r13, 49C7C5
 DEFINE mov_r14, 49C7C6
@@ -127,10 +135,12 @@ DEFINE mov_rax,rdi 4889F8
 DEFINE mov_rax,rsi 4889F0
 DEFINE mov_rax,r10 4C89D0
 DEFINE mov_rax,r11 4C89D8
+DEFINE mov_rax,r8 4C89C0
 DEFINE mov_rax,r14 4C89F0
 DEFINE mov_rax,r15 4C89F8
 DEFINE mov_rbx,rax 4889C3
 DEFINE mov_rbx,rcx 4889CB
+DEFINE mov_rbx,rdx 4889D3
 DEFINE mov_rbx,rsp 4889E3
 DEFINE mov_rbx,rdi 4889FB
 DEFINE mov_rbx,r10 4C89D3
@@ -158,6 +168,8 @@ DEFINE mov_rdx,rsp 4889E2
 DEFINE mov_rsp,rax 4889C4
 DEFINE mov_rsp,rbp 4889EC
 DEFINE mov_rsp,r13 4C89EC
+DEFINE mov_r8,rbx 4989D8
+DEFINE mov_r9,rax 4989C1
 DEFINE mov_r8,rsp 4989E0
 DEFINE mov_r8,rax 4989C0
 DEFINE mov_r10,rax 4989C2
@@ -207,6 +219,9 @@ DEFINE mov_rdx,[rdx] 488B12
 DEFINE mov_rdx,rdi 4889FA
 DEFINE mov_rsi,[rsi] 488B36
 DEFINE mov_rax,[rsp+DWORD] 488B8424
+DEFINE mov_rdi,[rsp+DWORD] 488BBC24
+DEFINE mov_rdx,[rsp+DWORD] 488B9424
+DEFINE mov_rsi,[rsp+DWORD] 488BB424
 DEFINE mov_rax,[rip+DWORD] 488B05
 DEFINE mov_rbp,[rip+DWORD] 488B2D
 DEFINE mov_rsp,[rip+DWORD] 488B25
@@ -310,6 +325,7 @@ DEFINE sub_rax,r13 4C29E8
 DEFINE sub_rax,r14 4C29F0
 DEFINE sub_rax,r15 4C29F8
 DEFINE sub_rbx,rax 4829C3
+DEFINE sub_rdx,rax 4829C2
 DEFINE sub_rdi,BYTE 4883EF
 DEFINE sub_rdi,rdx 4829D7
 DEFINE sub_rsp,rdi 4829FC

@@ -37,7 +37,7 @@ def native(name):
 
 
 ARM_LIBC = "../../M2libc/aarch64"
-ARM_C = f"{ARM_LIBC}/Darwin/bootstrap.c"
+ARM_C = "../../M2libc/Darwin/bootstrap.c"
 ARM_RUNTIME = ("runtime.M1", f"{ARM_LIBC}/libc-core-Darwin.M1")
 UPSTREAM = "../../../sources/stage0-posix"
 M2_FILES = (

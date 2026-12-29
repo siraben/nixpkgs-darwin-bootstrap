@@ -16,7 +16,7 @@
  * along with M2-Planet.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/* Darwin arm64 stage0. Descriptors are offset by one so that zero is
+/* Darwin stage0. Descriptors are offset by one so that zero is
  * always an invalid FILE*. The libc-core entry points use the same calling
  * convention as the bootstrap C compiler. */
 enum { stdin = 1, stdout = 2, stderr = 3, };

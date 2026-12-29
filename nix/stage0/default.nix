@@ -81,6 +81,7 @@ let
     "scripts/build-m2-tool.sh"
     "sources/stage0-posix"
     "nix/M2libc/amd64"
+    "nix/M2libc/Darwin/bootstrap.c"
     "scripts/pad-macho.sh"
     "scripts/link-hex2.sh"
   ];
