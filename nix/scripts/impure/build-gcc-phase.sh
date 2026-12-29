@@ -74,6 +74,7 @@ binutils=$(nixpkgs_path darwin.binutils-unwrapped)
 export SDKROOT=${SDKROOT:-"$(nixpkgs_path apple-sdk)/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk"}
 
 if [ "$phase" = phase44 ]; then
+  export GCC46_SIGN_TOOLS="$flake_root/scripts/sign-bootstrap-tools.sh"
   export GCC46_CXX_MPC_PATCH="$nix_root/patches/gcc-4.6.4-mpc-assume-mpfr.patch"
   export GCC46_BOOTSTRAP_OBJECT_FORMAT=macho
   export GCC46_BOOTSTRAP_AS="$binutils/bin/as"

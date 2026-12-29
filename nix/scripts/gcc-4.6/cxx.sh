@@ -1311,70 +1311,63 @@ prepare_gcc_headers_for_reuse() {
     2>&1 | tee "$bootstrap_share/prepare-gcc-reuse.log"
 }
 
+# Sign by replacement before any subsequent target executes the compiler.
+# Reuse the shell track's verified signer, including its idempotence check.
+sign_compilers() {
+  [ "${GCC46_BOOTSTRAP_OBJECT_FORMAT:-elf}" = macho ] || return 0
+  local exe digest cdhash
+  BOOT_SIGN_EXECUTABLES=1 "$BASH" "${GCC46_SIGN_TOOLS:?}" "$@"
+  for exe in "$@"; do
+    [ -f "$exe" ] || continue
+    /usr/bin/codesign --verify --strict "$exe"
+    if command -v sha256sum >/dev/null; then
+      digest=$(sha256sum "$exe")
+    else
+      digest=$(shasum -a 256 "$exe")
+    fi
+    cdhash=$(/usr/bin/codesign -dv --verbose=4 "$exe" 2>&1 | sed -n 's/^CDHash=//p')
+    test -n "$cdhash"
+    printf '%s\t%s\t%s\n' "$exe" "${digest%% *}" "$cdhash" \
+      >> "$bootstrap_share/signed-fresh-gcc-executables.tsv"
+  done
+}
+
+main_make() {
+  MAKEFLAGS= "$make_tool" MAKEINFO=true CC="$CC" CPP="$CPP" \
+    CFLAGS="$CFLAGS" CFLAGS_FOR_BUILD="$CFLAGS_FOR_BUILD" \
+    CFLAGS_FOR_TARGET="$CFLAGS_FOR_TARGET" CXXFLAGS_FOR_TARGET="$CXXFLAGS_FOR_TARGET" \
+    AR="$AR" NM="$NM" RANLIB="$RANLIB" STRIP="$STRIP" LIPO="$LIPO" OTOOL="$OTOOL" "$@"
+}
+
+make_frontend() {
+  GCC46_BOOTSTRAP_OBJECT_FORMAT="$main_object_format" \
+    main_make -C gcc -j"$main_build_cores" \
+      -o cc1 -o cc1-checksum.c -o cc1-checksum.o "$@"
+}
+
+: > "$bootstrap_share/signed-fresh-gcc-executables.tsv"
 if [ "${GCC46_CXX_SKIP_MAIN_MAKE:-0}" != 1 ]; then
   if [ "$make_dir" = . ] && [ "$make_targets" = "all-gcc" ] && [ "${GCC46_CXX_DIRECT_GCC_MAKE:-1}" = 1 ]; then
     if [ ! -f gcc/Makefile ]; then
-      MAKEFLAGS= "$make_tool" -j1 \
-        MAKEINFO=true \
-        CC="$CC" \
-        CPP="$CPP" \
-        CFLAGS="$CFLAGS" \
-        CFLAGS_FOR_BUILD="$CFLAGS_FOR_BUILD" \
-        CFLAGS_FOR_TARGET="$CFLAGS_FOR_TARGET" \
-        CXXFLAGS_FOR_TARGET="$CXXFLAGS_FOR_TARGET" \
-        AR="$AR" \
-        NM="$NM" \
-        RANLIB="$RANLIB" \
-        STRIP="$STRIP" \
-        LIPO="$LIPO" \
-        OTOOL="$OTOOL" \
-        configure-gcc \
-        2>&1 | tee "$bootstrap_share/configure-gcc.log"
+      main_make -j1 configure-gcc 2>&1 | tee "$bootstrap_share/configure-gcc.log"
     fi
     prepare_gcc_headers_for_reuse
     reuse_all_gcc_backend
-    GCC46_BOOTSTRAP_OBJECT_FORMAT="$main_object_format" \
-    MAKEFLAGS= "$make_tool" -C gcc -j"$main_build_cores" \
-      -o cc1 \
-      -o cc1-checksum.c \
-      -o cc1-checksum.o \
-      MAKEINFO=true \
-      CC="$CC" \
-      CPP="$CPP" \
-      CFLAGS="$CFLAGS" \
-      CFLAGS_FOR_BUILD="$CFLAGS_FOR_BUILD" \
-      CFLAGS_FOR_TARGET="$CFLAGS_FOR_TARGET" \
-      CXXFLAGS_FOR_TARGET="$CXXFLAGS_FOR_TARGET" \
-      AR="$AR" \
-      NM="$NM" \
-      RANLIB="$RANLIB" \
-      STRIP="$STRIP" \
-      LIPO="$LIPO" \
-      OTOOL="$OTOOL" \
-      $gcc_make_targets \
-      2>&1 | tee "$bootstrap_share/make.log"
+    if [ "$main_object_format" = macho ] && [ "$gcc_make_targets" = "xgcc c++ g++" ]; then
+      make_frontend xgcc 2>&1 | tee "$bootstrap_share/make.log"
+      sign_compilers gcc/xgcc
+      make_frontend -o xgcc c++ g++ 2>&1 | tee -a "$bootstrap_share/make.log"
+    else
+      make_frontend $gcc_make_targets 2>&1 | tee "$bootstrap_share/make.log"
+    fi
   else
-    MAKEFLAGS= "$make_tool" -C "$make_dir" -j"$main_build_cores" \
-      MAKEINFO=true \
-      CC="$CC" \
-      CPP="$CPP" \
-      CFLAGS="$CFLAGS" \
-      CFLAGS_FOR_BUILD="$CFLAGS_FOR_BUILD" \
-      CFLAGS_FOR_TARGET="$CFLAGS_FOR_TARGET" \
-      CXXFLAGS_FOR_TARGET="$CXXFLAGS_FOR_TARGET" \
-      AR="$AR" \
-      NM="$NM" \
-      RANLIB="$RANLIB" \
-      STRIP="$STRIP" \
-      LIPO="$LIPO" \
-      OTOOL="$OTOOL" \
-      $make_targets \
-      2>&1 | tee "$bootstrap_share/make.log"
+    main_make -C "$make_dir" -j"$main_build_cores" $make_targets 2>&1 | tee "$bootstrap_share/make.log"
   fi
 else
   printf 'Skipped main make in resumed gcc-4.6 cxx tree\n' > "$bootstrap_share/make.skipped"
 fi
 
+sign_compilers gcc/xgcc gcc/g++ gcc/c++ gcc/cc1plus
 install_macho_tool_wrappers
 postprocess_macho_specs
 ensure_gcc_internal_headers

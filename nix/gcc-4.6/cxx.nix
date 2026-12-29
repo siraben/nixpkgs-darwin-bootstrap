@@ -25,7 +25,8 @@ runCommand "gcc-${gcc46Version}-cxx" {
 } ''
   ${import ../scripts/darwin/gcc-tools.nix gcc46-all-gcc}
   GNUPATCH=${gnupatch}/bin/patch \
-  GCC46_CXX_MPC_PATCH=${root + "/patches/gcc-4.6.4-mpc-assume-mpfr.patch"} \
+    GCC46_SIGN_TOOLS=${../../scripts/sign-bootstrap-tools.sh} \
+    GCC46_CXX_MPC_PATCH=${root + "/patches/gcc-4.6.4-mpc-assume-mpfr.patch"} \
     GCC46_BOOTSTRAP_OBJECT_FORMAT=macho \
     BOOTSTRAP_JOBS=$NIX_BUILD_CORES \
     GCC46_CXX_MAIN_JOBS=$NIX_BUILD_CORES \
