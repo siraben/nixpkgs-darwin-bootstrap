@@ -70,6 +70,8 @@ static int check_pipe(void)
 static int check_streams(void)
 {
     char data[4];
+    if (!stdin || fileno(stdin) != 0 || fileno(stdout) != 1 || fileno(stderr) != 2)
+        return 48;
     FILE *out = fopen("test-data", "w");
     if (!out || fwrite("abc", 1, 3, out) != 3) return 14;
     if (getc(out) != EOF || !ferror(out) || feof(out)) return 15;

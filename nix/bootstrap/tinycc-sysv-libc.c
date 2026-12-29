@@ -6,12 +6,15 @@ int sys_nerr;
 char *sys_errlist[1];
 char *empty_environ[1];
 char **environ = empty_environ;
-FILE *stdin = (FILE *)0;
+/* A null FILE means no open file to sed and all streams to fflush.
+ * Give stdin a distinct address, even though its descriptor is zero. */
+static FILE input_stream;
+FILE *stdin = &input_stream;
 FILE *stdout = (FILE *)1;
 FILE *stderr = (FILE *)2;
 /* Darwin's <stdio.h> maps stdin/stdout/stderr to these; libstdc++ references
  * them (debug.o, ios_init.o, vterminate.o).  Same FILE* sentinels. */
-FILE *__stdinp = (FILE *)0;
+FILE *__stdinp = &input_stream;
 FILE *__stdoutp = (FILE *)1;
 FILE *__stderrp = (FILE *)2;
 
@@ -76,9 +79,13 @@ unsigned long __fixunsdfdi(double x);
 long __fixdfdi(double x);
 unsigned long __fixunsxfdi(long double x);
 
+/* Mes headers use the descriptor itself for the three standard streams.
+ * The installed headers use Darwin's __stdinp, __stdoutp and __stderrp. */
+static long file_handle(FILE *f) { return f == &input_stream ? 0 : (long)f; }
+
 static long file_fd(FILE *f)
 {
-    long v = (long)f;
+    long v = file_handle(f);
     return v <= 2 ? v : v - 3;
 }
 
@@ -968,7 +975,7 @@ static size_t capacity;
 
 static struct stream_state *state(FILE *f)
 {
-    long handle = (long)f;
+    long handle = file_handle(f);
     if (handle < 3) return standard + handle;
     return opened + file_fd(f);
 }

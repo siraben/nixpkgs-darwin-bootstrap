@@ -26,18 +26,12 @@ typedef unsigned long size_t;
 #endif
 #endif
 #include <stdarg.h>
-#if defined(__TINYC__) && !defined(TCC_DARWIN_REAL_STDIO_GLOBALS)
-#define stdin ((FILE *)0)
-#define stdout ((FILE *)1)
-#define stderr ((FILE *)2)
-#else
 extern FILE *__stdinp;
 extern FILE *__stdoutp;
 extern FILE *__stderrp;
 #define stdin __stdinp
 #define stdout __stdoutp
 #define stderr __stderrp
-#endif
 #ifdef __cplusplus
 extern "C" {
 #endif
