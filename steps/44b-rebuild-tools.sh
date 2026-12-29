@@ -17,7 +17,8 @@ cp "$src/M2libc/bootstrappable.h" include/M2libc/
     "$src/mescc-tools/hex2.c" -o hex2
 mv -f hex2 "$TARGET/bin/hex2"
 
-for tool in boot-ar boot-sha256 m1-split select-members ctor-table macho-layout m1-to-hex2; do
+for tool in elf64-to-m1 macho-sign boot-ar boot-sha256 m1-split \
+    select-members ctor-table macho-layout m1-to-hex2; do
     source="$SOURCES/tools/$tool.c"
     if [ "$tool" = m1-split ]; then source="$SOURCES/tools/m1-split-tcc.c"; fi
     "$cc" "$source" -o "$tool"

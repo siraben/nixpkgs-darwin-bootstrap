@@ -10,8 +10,8 @@
  * Index the few interesting offsets first. Then walk each section once,
  * printing the labels, replacing relocation fields and copying plain bytes.
  *
- * This is the M2-Planet subset of C. Its int is a machine word on AMD64.
- * Spell out the file layout instead of depending on a host ELF header.
+ * M2-Planet uses a machine word for int. TinyCC uses 32 bits. Decode
+ * the file fields explicitly and use long for sums of signed offsets.
  */
 #include <fcntl.h>
 #include <stdio.h>
@@ -30,7 +30,7 @@ struct symbol
     int index;
     int local;
     int section;
-    int value;
+    long value;
 };
 
 /* A byte can define several labels, but can start only one relocation.
@@ -39,7 +39,7 @@ struct event
 {
     struct event *next;
     struct symbol *sym;
-    int addend;
+    long addend;
     int type;
 };
 
@@ -53,7 +53,7 @@ struct region
 };
 
 char *image;
-int image_size;
+long image_size;
 int capacity;
 char *sections;
 int section_count;
@@ -105,7 +105,7 @@ void *record(int size)
 int u16(char *p) { return (p[0] & 255) + ((p[1] & 255) << 8); }
 
 /* Signed fields, including the displacement beside a trailing immediate. */
-int i32(char *p)
+long i32(char *p)
 {
     int high = u16(p + 2);
     if (high >= 32768) high = high - 65536;
@@ -276,7 +276,7 @@ struct region *region(char *name, int zero_fill)
     return r;
 }
 
-void mark(struct region *r, int pos, struct symbol *sym, int delta, int type)
+void mark(struct region *r, int pos, struct symbol *sym, long delta, int type)
 {
     struct event **marks = r->marks;
     struct event *entry = record(sizeof(struct event));
@@ -287,9 +287,9 @@ void mark(struct region *r, int pos, struct symbol *sym, int delta, int type)
     marks[pos] = entry;
 }
 
-void label(struct region *r, struct symbol *sym, int delta)
+void label(struct region *r, struct symbol *sym, long delta)
 {
-    int pos = sym->value + delta;
+    long pos = sym->value + delta;
     if (pos < 0) return;
     if (pos > r->size) return;
     mark(r, pos, sym, delta, 0);
@@ -319,7 +319,7 @@ void relocate(struct region *r, char *entry)
     int pos = word(entry);
     int type = i32(entry + 8);
     int index = i32(entry + 12);
-    int addend = word(entry + 16);
+    long addend = word(entry + 16);
     if (index < 0) fail("negative relocation symbol");
     if (index >= symbol_count) fail("invalid relocation symbol");
     if (pos < 0) fail("negative relocation offset");
@@ -376,7 +376,7 @@ void map_relocations(struct region *r, char *name, int definitions)
         else
         {
             struct symbol *sym = table[i32(entry + 12)];
-            int delta = word(entry + 16);
+            long delta = word(entry + 16);
             if (r == text)
             {
                 if (!absolute(i32(entry + 8))) delta = delta + 4;
@@ -470,7 +470,7 @@ void literal(int value)
     used = used + 6;
 }
 
-void number(int n, int base)
+void number(long n, int base)
 {
     if (n < 0) fail("negative label offset");
     if (n >= base) number(n / base, base);
@@ -485,7 +485,7 @@ int name_byte(int c)
     return c == '_';
 }
 
-void name_of(struct symbol *sym, int addend)
+void name_of(struct symbol *sym, long addend)
 {
     if (sym->local) string(prefix);
     char *name = sym->name;
@@ -551,7 +551,7 @@ int emit_relocation(struct region *r, int pos, struct event *e)
         return pos + 4;
     }
 
-    int trailing = 0;
+    long trailing = 0;
     if (r == text)
     {
         if ((e->type == PC32) || (e->type == PLT32))
@@ -559,7 +559,9 @@ int emit_relocation(struct region *r, int pos, struct event *e)
             /* Both ends in this fragment move by the same amount. */
             if (sym->section == text->index)
             {
-                int disp = (sym->value + e->addend) - (pos + 4);
+                long disp = (sym->value + e->addend) - (pos + 4);
+                if ((disp > 2147483647) || (disp < (-2147483647 - 1)))
+                    fail("displacement out of range");
                 literal(disp);
                 literal(disp >> 8);
                 literal(disp >> 16);

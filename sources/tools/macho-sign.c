@@ -206,7 +206,7 @@ int main(int argc, char **argv)
     if (argc != 3) fail("usage: macho-sign INPUT OUTPUT");
     int input = open(argv[1], O_RDONLY, 0);
     if (input < 0) fail("cannot open input");
-    int limit = lseek(input, 0, SEEK_END);
+    long limit = lseek(input, 0, SEEK_END);
     if ((limit < PAGE) || (limit > 536870912)) fail("invalid file size");
     if ((limit % PAGE) != 0) fail("incomplete page");
     if (lseek(input, 0, SEEK_SET) != 0) fail("cannot rewind");
