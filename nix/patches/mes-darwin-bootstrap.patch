@@ -267,9 +267,32 @@
 +  long dist = (char *) src - (char *) dest;
    long t;
    long a;
+--- a/module/mescc/compile.scm
++++ b/module/mescc/compile.scm
+@@ -1120,3 +1120,6 @@
+          (let* ((info (append-text info (ast->comment `(cond-expr ,test (ellipsis) (ellipsis)))))
+-                (here (number->string (length text)))
++                ;; Reserve a label number even when comments are disabled.
++                ;; An enclosing if may have just used the current text length.
++                (info (append-text info '(())))
++                (here (number->string (length (.text info))))
+                 (label (string-append "_" (.function info) "_" here "_"))
+@@ -2132 +2135,7 @@
++    ;; A function-pointer typedef names a type. Falling through to
++    ;; init-declr->info would allocate storage in every including file.
++    (((decl-spec-list (stor-spec (typedef)) (type-spec ,type))
++      (init-declr-list (init-declr (ftn-declr (ptr-declr ,pointer (ident ,name)) ,params))))
++     (decl->info info `((decl-spec-list (stor-spec (typedef)) (type-spec ,type))
++                        (init-declr-list (init-declr (ptr-declr ,pointer (ident ,name)))))))
+     (((decl-spec-list (stor-spec (typedef)) (type-spec ,type)) (init-declr-list (init-declr (ptr-declr ,pointer (ident ,name)))))
 --- a/module/mescc/M1.scm
 +++ b/module/mescc/M1.scm
-@@ -332,5 +332,5 @@
+@@ -129,3 +129,3 @@
+          (strings (filter global-string? globals))
+-         (strings (map car strings))
++         (strings (delete-duplicates (map car strings)))
+          (reg-size (type:size (assoc-ref (.types o) "*")))
+@@ -332,8 +332,9 @@
      (for-each write-function (filter cdr functions))
 -    (when (assoc-ref functions "main")
 -      (display "\n\n:ELF_data\n") ;; FIXME
@@ -278,3 +301,8 @@
 +    ;; Mark the boundary in every object, including libraries without main.
 +    (display "\n\n:ELF_data\n:HEX2_data\n")
      (when verbose?
+       (display "M1: globals\n" (current-error-port)))
+-    (for-each write-global (filter global-string? globals))
++    ;; Static initializers can share the same string label.
++    (for-each (lambda (key) (write-global (assoc key globals))) strings)
+     (for-each write-global (filter (negate global-string?) globals))))
