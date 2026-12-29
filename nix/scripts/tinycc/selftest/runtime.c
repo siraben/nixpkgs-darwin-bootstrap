@@ -209,6 +209,10 @@ int main(void)
     memcpy(items + 5, items, 5);
     if (strcmp(items + 5, "abcd")) return 39;
     free(items);
+    /* The next allocation can reuse those nonzero bytes. */
+    items = calloc(64, 1);
+    if (!items || items[0] || items[5]) return 58;
+    free(items);
 
     int result = check_signals();
     if (result) return result;

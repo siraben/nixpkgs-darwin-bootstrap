@@ -165,19 +165,26 @@ void *__va_arg(__va_list_struct *ap, enum __va_arg_type arg_type, int size, int 
     return ap->overflow_arg_area - size;
 }
 
-/* These are short-lived build programs. Hand out each byte once from
- * an anonymous, zero-filled mapping and release it at process exit.
- * A two-word header keeps the following payload aligned to 16 bytes. */
+/* Most allocations are tokens and small strings. The shell and Make
+ * reuse the same sizes throughout a build. A free list for each multiple
+ * of 16 keeps the common case constant-time. Larger objects live until
+ * process exit, as do the pages backing the free lists. */
 struct allocation
 {
-    size_t size;
+    union
+    {
+        size_t size;
+        struct allocation *next;
+    } payload;
     size_t capacity;
 };
 
 enum
 {
-    CHUNK_SIZE = 16 * 1024 * 1024
+    CHUNK_SIZE = 16 * 1024 * 1024,
+    RECYCLE_LIMIT = 4096
 };
+static struct allocation *available[1 + RECYCLE_LIMIT / 16];
 static char *next_free;
 static size_t remaining;
 
@@ -195,35 +202,53 @@ static size_t aligned_size(size_t n)
     return (n + 15) & ~(size_t)15;
 }
 
-void *malloc(size_t n)
+static void *allocate(size_t n, int zero)
 {
     size_t capacity = aligned_size(n);
     if (n && !capacity) return out_of_memory();
-    size_t need = sizeof(struct allocation) + capacity;
-    if (need > remaining)
+    struct allocation *block;
+    if (capacity <= RECYCLE_LIMIT && (block = available[capacity / 16]))
     {
-        size_t chunk = need > CHUNK_SIZE ? need : CHUNK_SIZE;
-        /* PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON */
-        char *base = mmap(0, chunk, 3, 0x1002, -1, 0);
-        if ((long)base < 0) return out_of_memory();
-        next_free = base;
-        remaining = chunk;
+        available[capacity / 16] = block->payload.next;
+        if (zero) memset(block + 1, 0, n);
     }
-    struct allocation *block = (struct allocation *)next_free;
-    next_free += need;
-    remaining -= need;
-    block->size = n;
-    block->capacity = capacity;
+    else
+    {
+        size_t need = sizeof(struct allocation) + capacity;
+        if (need > remaining)
+        {
+            size_t chunk = need > CHUNK_SIZE ? need : CHUNK_SIZE;
+            /* Anonymous mappings already contain zeroes. */
+            char *base = mmap(0, chunk, 3, 0x1002, -1, 0);
+            if ((long)base < 0) return out_of_memory();
+            next_free = base;
+            remaining = chunk;
+        }
+        block = (struct allocation *)next_free;
+        next_free += need;
+        remaining -= need;
+        block->capacity = capacity;
+    }
+    block->payload.size = n;
     return block + 1;
 }
 
-void free(void *p) {}
+void *malloc(size_t n) { return allocate(n, 0); }
+
+void free(void *p)
+{
+    if (!p) return;
+    struct allocation *block = (struct allocation *)p - 1;
+    if (block->capacity > RECYCLE_LIMIT) return;
+    size_t index = block->capacity / 16;
+    block->payload.next = available[index];
+    available[index] = block;
+}
 
 void *calloc(size_t count, size_t size)
 {
     if (size && count > (size_t)-1 / size) return out_of_memory();
-    /* No storage is recycled, so malloc already returns zeroed bytes. */
-    return malloc(count * size);
+    return allocate(count * size, 1);
 }
 
 void *realloc(void *p, size_t n)
@@ -239,14 +264,18 @@ void *realloc(void *p, size_t n)
         if ((char *)p + block->capacity != next_free || extra > remaining)
         {
             void *copy = malloc(n);
-            if (copy) memcpy(copy, p, block->size);
+            if (copy)
+            {
+                memcpy(copy, p, block->payload.size);
+                free(p);
+            }
             return copy;
         }
         next_free += extra;
         remaining -= extra;
         block->capacity = capacity;
     }
-    block->size = n;
+    block->payload.size = n;
     return p;
 }
 
