@@ -1,4 +1,7 @@
-{ nixpkgs ? <nixpkgs>, system ? builtins.currentSystem }:
+{
+  nixpkgs ? <nixpkgs>,
+  system ? builtins.currentSystem,
+}:
 
 let
   chainSystem = if system == "aarch64-darwin" then "x86_64-darwin" else system;
