@@ -59,12 +59,7 @@
 # Install the Darwin compiler driver. It signs its own links from here on.
 43-tinycc-tools               cc               m1-split boot-ar select-members ctor-table macho-layout m1-to-hex2
 44-tinycc-darwin-cc           cc
-44b-boot-ar                   cc
-44c-m1-split                  cc
-44d-select-members            cc
-44e-ctor-table                cc
-44f-macho-layout              cc
-44g-m1-to-hex2                cc
+44b-rebuild-tools             cc
 
 # Build make, then the last GCC that can be built with a C compiler.
 45-gnumake                    make
