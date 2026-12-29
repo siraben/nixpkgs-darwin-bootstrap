@@ -1,7 +1,7 @@
 #!/bin/sh
 # Configure the C front end of GCC 10. TinyCC builds the C support code,
 # GCC 4.6 builds the compiler in C++, and both use the bootstrap headers.
-# The source tree includes GMP, MPFR and MPC. Skip Graphite to avoid ISL.
+# Skip the static analyzer and Graphite. Building C needs no ISL.
 # Step 55 builds the compiler and the arithmetic part of target libgcc.
 set -eu
 
@@ -19,7 +19,7 @@ cd "$GCC10_BUILD"
   --with-native-system-header-dir="$GCC10_SYS" \
   --with-build-sysroot="$GCC10_SYS" \
   --disable-bootstrap --disable-shared --disable-multilib --disable-nls \
-  --disable-plugin --disable-lto \
+  --disable-plugin --disable-lto --disable-analyzer \
   --disable-libsanitizer --disable-libssp --disable-libquadmath --disable-libgomp \
   --disable-dependency-tracking --without-isl \
   --enable-languages=c \
