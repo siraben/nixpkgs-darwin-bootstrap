@@ -26,3 +26,27 @@ To test a change, build `scripts/nix-stage0.sh --native m2`. The seed
 compiler builds M2-Planet, which compiles itself twice. The last two
 executables must be byte-identical. The Intel path also has to compile
 Mes, where pointer arithmetic and declaration order matter.
+
+## Writing tools for M2-Planet
+
+Use ordinary array indexing, pointer arithmetic, conditional expressions
+and prefix or postfix updates. Pointer subtraction counts elements.
+Cast both operands to byte pointers when you need a distance in bytes.
+An `extern` declaration reserves no storage. Give each shared object one
+definition, as in the [Mes port](../mes-darwin).
+
+Three differences matter when reading the early tools.
+
+* Logical operators evaluate both operands and use bitwise instructions.
+  Test a pointer first, then inspect its contents in the body of the test.
+  The [ELF converter](../../nix/bootstrap/elf64-to-m1.c) uses this rule
+  when finishing a data fragment.
+* On AMD64 an M2 integer occupies a machine word. Read object-file fields
+  at their on-disk widths. TinyCC will use a 32-bit `int` later.
+* The constant-expression parser accepts fewer expressions than the
+  runtime parser. In TinyCC's `elf.h` the array bound `EI_NIDENT` expands to
+  `(16)`. Removing those parentheses still leaves `LDOUBLE_SIZE/4` in `tcc.h`.
+  This is one reason we compile TinyCC with Mes.
+
+The [patcher](../tools/boot-patch.c) is a short example of this dialect.
+It uses a structure for each hunk and indexes arrays of line pointers.

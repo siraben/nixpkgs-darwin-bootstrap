@@ -264,8 +264,6 @@ let
     cctools-ar = callPhase ./cctools/ar.nix;
   };
 
-  tinycc-m2-negative-probe = import ./tinycc/m2-negative-probe.nix (phaseContext // phaseDefs);
-
   gnuHello = import ./gnu-hello.nix (
     phaseContext
     // phaseDefs
@@ -287,7 +285,6 @@ let
       hex0
       raw-syscall-hello
       raw-syscall-hello-unsigned
-      tinycc-m2-negative-probe
       gnu-hello-hash-comparison
       ;
   });
@@ -303,7 +300,6 @@ phaseDefs // gnuHello // {
     supportedSystems
     raw-syscall-hello
     raw-syscall-hello-unsigned
-    tinycc-m2-negative-probe
     tinyccBootstrappableSrc
     tinyccMesSrc
     tests

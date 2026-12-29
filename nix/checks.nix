@@ -13,7 +13,6 @@
   stage0-posix,
   stage0Sources,
   stdenv,
-  tinycc-m2-negative-probe,
   ...
 }:
 let
@@ -113,8 +112,6 @@ in
   '';
 } // lib.optionalAttrs (gcc46 != null) {
   gcc46-bootstrap-smoke = gcc46;
-} // lib.optionalAttrs (tinycc-m2-negative-probe != null) {
-  tinycc-m2-negative-probe = tinycc-m2-negative-probe;
 } // lib.optionalAttrs (gnu-hello-hash-comparison != null) {
   gnu-hello-hash-comparison = gnu-hello-hash-comparison;
 }
