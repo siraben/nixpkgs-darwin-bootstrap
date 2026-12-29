@@ -6,11 +6,10 @@
 -blood_elf_flag=${blood_elf_flag:---little-endian}
  
  mkdir -p m2
-@@ -37,20 +36,20 @@
+@@ -37,20 +36,19 @@
      -f ${srcdest}include/mes/lib-mini.h                 \
      -f ${srcdest}include/mes/lib.h                      \
 -    -f ${srcdest}lib/linux/${mes_cpu}-mes-m2/crt1.c     \
-+    -f ${srcdest}lib/darwin/${mes_cpu}-mes-m2/crt1.c    \
      -f ${srcdest}lib/mes/__init_io.c                    \
 -    -f ${srcdest}lib/linux/${mes_cpu}-mes-m2/_exit.c    \
 -    -f ${srcdest}lib/linux/${mes_cpu}-mes-m2/_write.c   \
@@ -36,22 +35,28 @@
 +    -f ${srcdest}lib/darwin/fdgetc.c                    \
      -f ${srcdest}lib/stdio/getchar.c                    \
      -f ${srcdest}lib/stdio/putchar.c                    \
-@@ -58,6 +57,6 @@
+@@ -58,6 +56,6 @@
      -f ${srcdest}include/errno.h                        \
      -f ${srcdest}include/fcntl.h                        \
 -    -f ${srcdest}lib/linux/_open3.c                     \
 -    -f ${srcdest}lib/linux/open.c                       \
 +    -f ${srcdest}lib/darwin/_open3.c                    \
-+    -f ${srcdest}lib/darwin/open.c                      \
++    -f ${srcdest}lib/posix/open.c                       \
      -f ${srcdest}lib/mes/mes_open.c                     \
      -f ${srcdest}lib/string/strlen.c                    \
-@@ -72,4 +71,5 @@
+@@ -72,4 +70,5 @@
      -f ${srcdest}include/sys/utsname.h                  \
      -f ${srcdest}include/mes/constants.h                \
 +    -f ${srcdest}src/globals.c                          \
      -f ${srcdest}include/mes/mes.h                      \
      -f ${srcdest}include/mes/builtins.h                 \
-@@ -96,32 +96,31 @@
+@@ -79,5 +78,4 @@
+     -f ${srcdest}lib/mes/assert_msg.c                   \
+                                                         \
+-    -f ${srcdest}lib/mes/fdputc.c                       \
+     -f ${srcdest}lib/string/strncmp.c                   \
+     -f ${srcdest}lib/posix/getenv.c                     \
+@@ -96,32 +94,31 @@
      -f ${srcdest}lib/mes/itoa.c                         \
      -f ${srcdest}lib/mes/ltoa.c                         \
 -    -f ${srcdest}lib/mes/fdungetc.c                     \
@@ -98,7 +103,7 @@
 +    -f ${srcdest}lib/darwin/unlink.c                    \
      -f ${srcdest}src/builtins.c                         \
      -f ${srcdest}src/core.c                             \
-@@ -143,29 +142,2 @@
+@@ -143,29 +140,2 @@
      -f ${srcdest}src/vector.c                           \
      -o m2/mes.M1
 -
