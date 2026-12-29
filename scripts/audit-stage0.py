@@ -72,7 +72,9 @@ for name, compiler, source in (
     NATIVE[native(f"{name}-m1")] = (
         compiler, "=-A", "=aarch64-darwin", "=--bootstrap-mode", "=-f", f"@{source}", "=-o", "out",
     )
-    NATIVE.update(linked(name, *ARM_RUNTIME, f"{ARM_LIBC}/aarch64_defs.M1", f"@{name}-m1"))
+    NATIVE.update(linked(name, *ARM_RUNTIME,
+                         f"{UPSTREAM}/M2libc/aarch64/aarch64_defs.M1",
+                         f"{ARM_LIBC}/aarch64_defs.M1", f"@{name}-m1"))
 
 EDGES = {
     **{name: {native(builder)} | {native(a[1:]) for a in args if a.startswith("@")}

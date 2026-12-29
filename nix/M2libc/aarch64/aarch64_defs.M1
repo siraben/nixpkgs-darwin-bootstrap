@@ -15,27 +15,63 @@
 ## You should have received a copy of the GNU General Public License
 ## along with M2-Planet.  If not, see <http://www.gnu.org/licenses/>.
 
-# M2-Planet uses x13 for locals and x14 to compute stack offsets.
-DEFINE LOAD_W14_AHEAD 4e000018 # ldr w14, .+8
-DEFINE SUB_X0_X0_X14 00000ecb # sub x0, x0, x14
-DEFINE PUSH_X13 2d8f1ff8 # str x13, [x25, #-8]!
-DEFINE POP_X13 2d8740f8 # ldr x13, [x25], #8
-DEFINE SET_SP_FROM_BP f90311aa # mov x25, x17
-DEFINE SET_X0_FROM_X13 e0030daa # mov x0, x13
-DEFINE ADD_X0_X14_X0 c001008b # add x0, x14, x0
-DEFINE SET_X1_FROM_X13 e1030daa # mov x1, x13
-DEFINE SUB_X1_X1_X14 21000ecb # sub x1, x1, x14
-DEFINE SET_SP_FROM_X13 f9030daa # mov x25, x13
-DEFINE LDRSB_X0_[X0] 00008039 # ldrsb x0, [x0]
-DEFINE SET_X13_FROM_SP ed0319aa # mov x13, x25
-DEFINE SUB_SP_SP_X14 39030ecb # sub x25, x25, x14
-DEFINE MUL_X0_X14_X0 c07d009b # mul x0, x14, x0
-DEFINE SET_X15_FROM_X0 ef0300aa # mov x15, x0
-DEFINE SET_X0_FROM_X15 e0030faa # mov x0, x15
-DEFINE LDRSH_X0_[X0] 00008079 # ldrsh x0, [x0]
-DEFINE LDR_W0_[X0] 000040b9 # ldr w0, [x0]
-DEFINE LDRH_W0_[X0] 00004079 # ldrh w0, [x0]
-DEFINE STRH_W0_[X1] 20000079 # strh w0, [x1]
-DEFINE STR_W0_[X1] 200000b9 # str w0, [x1]
-DEFINE LD_DATA_X1 610000186103018b02000014 # ldr w1, .+12 / add x1, x27, x1 / b .+8
-DEFINE LD_CODE_X1 610000188103018b02000014 # ldr w1, .+12 / add x1, x28, x1 / b .+8
+# Darwin reserves x18. Mirror the M2 stack operations on x25.
+DEFINE str_x0,[x25,-8]! 208f1ff8
+DEFINE str_x1,[x25,-8]! 218f1ff8
+DEFINE str_x2,[x25,-8]! 228f1ff8
+DEFINE str_x3,[x25,-8]! 238f1ff8
+DEFINE str_x4,[x25,-8]! 248f1ff8
+DEFINE str_x5,[x25,-8]! 258f1ff8
+DEFINE str_x6,[x25,-8]! 268f1ff8
+DEFINE str_x7,[x25,-8]! 278f1ff8
+DEFINE str_x8,[x25,-8]! 288f1ff8
+DEFINE str_x9,[x25,-8]! 298f1ff8
+DEFINE str_x13,[x25,-8]! 2d8f1ff8
+DEFINE str_x14,[x25,-8]! 2e8f1ff8
+DEFINE str_x15,[x25,-8]! 2f8f1ff8
+DEFINE str_x16,[x25,-8]! 308f1ff8
+DEFINE str_x17,[x25,-8]! 318f1ff8
+DEFINE str_lr,[x25,-8]! 3e8f1ff8
+DEFINE ldr_x0,[x25],8 208740f8
+DEFINE ldr_x1,[x25],8 218740f8
+DEFINE ldr_x6,[x25],8 268740f8
+DEFINE ldr_x8,[x25],8 288740f8
+DEFINE ldr_x9,[x25],8 298740f8
+DEFINE ldr_x2,[x25],8 228740f8
+DEFINE ldr_x3,[x25],8 238740f8
+DEFINE ldr_x4,[x25],8 248740f8
+DEFINE ldr_x5,[x25],8 258740f8
+DEFINE ldr_x13,[x25],8 2d8740f8
+DEFINE ldr_x14,[x25],8 2e8740f8
+DEFINE ldr_x15,[x25],8 2f8740f8
+DEFINE ldr_x16,[x25],8 308740f8
+DEFINE ldr_x17,[x25],8 318740f8
+DEFINE ldr_lr,[x25],8 3e8740f8
+DEFINE mov_x25,sp f9030091
+DEFINE ldr_x0,[x25] 200340f9
+DEFINE mov_x0,x25 e00319aa
+DEFINE mov_x1,x25 e10319aa
+DEFINE mov_x13,x25 ed0319aa
+DEFINE mov_x16,x25 f00319aa
+DEFINE mov_x17,x25 f10319aa
+DEFINE mov_x25,x13 f9030daa
+DEFINE mov_x25,x17 f90311aa
+DEFINE add_x1,x25,8 21230091
+DEFINE add_x25,x14,x25 d901198b
+DEFINE add_x25,x15,x25 f901198b
+DEFINE add_x25,x16,x25 1901198b
+DEFINE sub_x25,x1,x25 390019cb
+DEFINE sub_x25,x14,x25 d90119cb
+DEFINE sub_x25,x15,x25 f90119cb
+DEFINE sub_x25,x16,x25 190119cb
+DEFINE sub_x25,x25,x14 39030ecb
+DEFINE sub_x25,x25,x15 39030fcb
+DEFINE sub_x25,x25,x16 390310cb
+
+# Literal offsets are relative to the load address (x28) for functions
+# and to the writable copy (x27) for globals and string literals.
+DEFINE LD_CODE_x0 600000188003008b02000014 # ldr w0, .+12 / add x0, x28, x0 / b .+8
+DEFINE LD_CODE_x16 700000189003108b02000014 # ldr w16, .+12 / add x16, x28, x16 / b .+8
+DEFINE LD_DATA_x0 600000186003008b02000014 # ldr w0, .+12 / add x0, x27, x0 / b .+8
+DEFINE LD_DATA_x1 610000186103018b02000014 # ldr w1, .+12 / add x1, x27, x1 / b .+8
+DEFINE LD_CODE_x1 610000188103018b02000014 # ldr w1, .+12 / add x1, x28, x1 / b .+8

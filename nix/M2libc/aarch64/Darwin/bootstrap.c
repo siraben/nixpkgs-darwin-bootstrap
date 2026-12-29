@@ -28,6 +28,7 @@ void exit(int status);
 void* malloc(int size);
 int fgetc(FILE* f);
 void fputc(char c, FILE* f);
+unsigned read(FILE* f, char* bytes, unsigned count);
 unsigned write(FILE* f, char* bytes, unsigned count);
 FILE* open(char* path, int flags, int mode);
 int fclose(FILE* f);
@@ -48,6 +49,23 @@ int strlen(char* s)
 void fputs(char* text, FILE* f)
 {
 	write(f, text, strlen(text));
+}
+
+/* The token reader treats a short buffer as EOF. Keep reading until
+ * the buffer is full or the kernel reports end of file. */
+unsigned fread(char* bytes, unsigned size, unsigned count, FILE* f)
+{
+	if(0 == size) return 0;
+	unsigned length = size * count;
+	unsigned pos = 0;
+	unsigned n;
+	while(pos < length)
+	{
+		n = read(f, bytes + pos, length - pos);
+		if(0 == n) break;
+		pos = pos + n;
+	}
+	return pos / size;
 }
 
 unsigned fwrite(char* bytes, unsigned size, unsigned count, FILE* f)

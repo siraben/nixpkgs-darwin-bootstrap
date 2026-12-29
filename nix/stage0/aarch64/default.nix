@@ -81,7 +81,11 @@ let
         "-A" "aarch64-darwin" "--bootstrap-mode" "-f" source "-o" out
       ];
     in
-    assemble name (runtime ++ [ (libc + "/aarch64_defs.M1") generated ]);
+    assemble name (runtime ++ [
+      (sources + "/M2libc/aarch64/aarch64_defs.M1")
+      (libc + "/aarch64_defs.M1")
+      generated
+    ]);
   program = name: source:
     fromM2 name tools.m2 (join "${name}-c" [ bootstrap source ]);
 

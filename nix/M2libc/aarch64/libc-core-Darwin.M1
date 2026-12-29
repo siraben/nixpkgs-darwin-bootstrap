@@ -105,3 +105,18 @@
 :io_complete
     'e00306aa'    # mov x0, x6
     'c0035fd6'    # ret
+# Read into the compiler's buffer. Convert the FILE handle to a descriptor
+# and retry an interrupted syscall. fread handles short reads and EOF.
+:FUNCTION_read
+    '20825ff8'    # ldr x0, [x17, #-8]
+    '000400d1'    # sub x0, x0, #1
+    '21025ff8'    # ldr x1, [x17, #-16]
+    '22825ef8'    # ldr x2, [x17, #-24]
+    '700080d2'    # mov x16, #3
+    '011000d4'    # svc #0x80
+    '83000054'    # b.cc io_return
+    '1f1000f1'    # cmp x0, #4
+    '00ffff54'    # b.eq FUNCTION_read
+    'bbffff17'    # b io_fail
+:io_return
+    'c0035fd6'    # ret
