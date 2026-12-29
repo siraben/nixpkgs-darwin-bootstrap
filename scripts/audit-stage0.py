@@ -4,9 +4,9 @@
 import argparse
 import hashlib
 import json
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 STORE = Path("/nix/store")
@@ -15,6 +15,8 @@ MES = "mes-0.28.tar.gz"
 MAKE = "make-4.4.1.tar.gz"
 NYACC = "nyacc-4.0.0.tar.gz"
 GCC46_SOURCES = {"gcc-4.6.4.tar.bz2", "gmp-4.3.2.tar.bz2", "mpfr-2.4.2.tar.bz2", "mpc-0.8.1.tar.gz"}
+
+
 # Explicit direct edges, including fixed-output sources. In particular there
 # is no implicit allowance for a "bootstrap" package, compiler or shell.
 # Native builders have no shell. Record the ordered command line as well
@@ -27,7 +29,16 @@ ARM_LIBC = "../../M2libc/aarch64"
 ARM_C = f"{ARM_LIBC}/Darwin/bootstrap.c"
 ARM_RUNTIME = ("runtime.M1", f"{ARM_LIBC}/libc-core-Darwin.M1")
 UPSTREAM = "../../../sources/stage0-posix"
-M2_FILES = ("cc_globals", "cc_reader", "cc_strings", "cc_types", "cc_emit", "cc_core", "cc_macro", "cc")
+M2_FILES = (
+    "cc_globals",
+    "cc_reader",
+    "cc_strings",
+    "cc_types",
+    "cc_emit",
+    "cc_core",
+    "cc_macro",
+    "cc",
+)
 OUTPUT = "/1rz4g4znpzjwh1xymhjpm42vipw92pr73vdgl6xs1hycac8kf2n9"
 
 
@@ -53,9 +64,14 @@ NATIVE = {
     native("compare-c"): ("catm", "out", ARM_C, "compare.c"),
     native("compare-m1"): ("cc", "@compare-c", "out"),
     **linked("compare", *ARM_RUNTIME, "@compare-m1"),
-    native("m2-c"): ("catm", "out", ARM_C, f"{UPSTREAM}/M2-Planet/cc.h",
-                     f"{UPSTREAM}/M2libc/bootstrappable.c",
-                     *(f"{UPSTREAM}/M2-Planet/{file}.c" for file in M2_FILES)),
+    native("m2-c"): (
+        "catm",
+        "out",
+        ARM_C,
+        f"{UPSTREAM}/M2-Planet/cc.h",
+        f"{UPSTREAM}/M2libc/bootstrappable.c",
+        *(f"{UPSTREAM}/M2-Planet/{file}.c" for file in M2_FILES),
+    ),
     native("m2-0-m1"): ("cc", "@m2-c", "out"),
     **linked("m2-0", *ARM_RUNTIME, "@m2-0-m1"),
     native("m2"): ("compare", "@m2-1", "@m2-2", "out"),
@@ -70,15 +86,30 @@ for name, compiler, source in (
     ("expand", "m2", "expand-c"),
 ):
     NATIVE[native(f"{name}-m1")] = (
-        compiler, "=-A", "=aarch64-darwin", "=--bootstrap-mode", "=-f", f"@{source}", "=-o", "out",
+        compiler,
+        "=-A",
+        "=aarch64-darwin",
+        "=--bootstrap-mode",
+        "=-f",
+        f"@{source}",
+        "=-o",
+        "out",
     )
-    NATIVE.update(linked(name, *ARM_RUNTIME,
-                         f"{UPSTREAM}/M2libc/aarch64/aarch64_defs.M1",
-                         f"{ARM_LIBC}/aarch64_defs.M1", f"@{name}-m1"))
+    NATIVE.update(
+        linked(
+            name,
+            *ARM_RUNTIME,
+            f"{UPSTREAM}/M2libc/aarch64/aarch64_defs.M1",
+            f"{ARM_LIBC}/aarch64_defs.M1",
+            f"@{name}-m1",
+        )
+    )
 
 EDGES = {
-    **{name: {native(builder)} | {native(a[1:]) for a in args if a.startswith("@")}
-       for name, (builder, *args) in NATIVE.items()},
+    **{
+        name: {native(builder)} | {native(a[1:]) for a in args if a.startswith("@")}
+        for name, (builder, *args) in NATIVE.items()
+    },
     "hex0-raw": set(),
     MES: set(),
     MAKE: set(),
@@ -95,19 +126,62 @@ EDGES = {
     "darwin-stage0-tinycc-m1": {"darwin-stage0-mes"},
     "darwin-stage0-tinycc": {"darwin-stage0-tinycc-m1", "darwin-stage0-libc-tcc"},
 }
-HOST = set("""
-    /bin/sh /bin/bash /usr/lib/libSystem.B.dylib
-    /bin/cat /bin/chmod /bin/cp /bin/dd /bin/ln /bin/mkdir /bin/mv /bin/rm
-    /usr/bin/basename /usr/bin/cksum /usr/bin/dirname /usr/bin/mktemp /usr/bin/readlink
-    /usr/bin/bsdtar /usr/bin/cmp /usr/bin/grep /usr/bin/install /usr/bin/od
-    /usr/bin/openssl /usr/bin/tail /usr/bin/tar /usr/bin/tr /usr/bin/wc
-""".split())
-CONFIGURE = set("""
-    /bin/date /bin/echo /bin/expr /bin/hostname /bin/ls /bin/pwd /bin/rmdir /bin/sleep /bin/test
-    /usr/bin/awk /usr/bin/comm /usr/bin/cut /usr/bin/diff /usr/bin/egrep /usr/bin/env /usr/bin/fgrep
-    /usr/bin/find /usr/bin/head /usr/bin/printf /usr/bin/sed /usr/bin/sort /usr/bin/touch
-    /usr/bin/true /usr/bin/uname /usr/bin/uniq /usr/bin/xargs
-""".split())
+HOST = {
+    "/bin/bash",
+    "/bin/cat",
+    "/bin/chmod",
+    "/bin/cp",
+    "/bin/dd",
+    "/bin/ln",
+    "/bin/mkdir",
+    "/bin/mv",
+    "/bin/rm",
+    "/bin/sh",
+    "/usr/bin/basename",
+    "/usr/bin/bsdtar",
+    "/usr/bin/cksum",
+    "/usr/bin/cmp",
+    "/usr/bin/dirname",
+    "/usr/bin/grep",
+    "/usr/bin/install",
+    "/usr/bin/mktemp",
+    "/usr/bin/od",
+    "/usr/bin/openssl",
+    "/usr/bin/readlink",
+    "/usr/bin/tail",
+    "/usr/bin/tar",
+    "/usr/bin/tr",
+    "/usr/bin/wc",
+    "/usr/lib/libSystem.B.dylib",
+}
+CONFIGURE = {
+    "/bin/date",
+    "/bin/echo",
+    "/bin/expr",
+    "/bin/hostname",
+    "/bin/ls",
+    "/bin/pwd",
+    "/bin/rmdir",
+    "/bin/sleep",
+    "/bin/test",
+    "/usr/bin/awk",
+    "/usr/bin/comm",
+    "/usr/bin/cut",
+    "/usr/bin/diff",
+    "/usr/bin/egrep",
+    "/usr/bin/env",
+    "/usr/bin/fgrep",
+    "/usr/bin/find",
+    "/usr/bin/head",
+    "/usr/bin/printf",
+    "/usr/bin/sed",
+    "/usr/bin/sort",
+    "/usr/bin/touch",
+    "/usr/bin/true",
+    "/usr/bin/uname",
+    "/usr/bin/uniq",
+    "/usr/bin/xargs",
+}
 
 
 def check(condition, message):
@@ -142,20 +216,26 @@ def native_text(spec, text):
         body = (root / spec.split(":")[1]).read_text()
         prefix = (root / "header.hex0").read_text() + "\n" + body + "\n"
         check(text.startswith(prefix), f"unexpected assembly for {spec}")
-        text = text[len(prefix):]
+        text = text[len(prefix) :]
     else:
         check(text == (root / spec).read_text(), f"unexpected source for {spec}")
         return
     signature = (root / "signature.hex0").read_text()
     zeros, separator, trailer = text.partition(signature)
-    check(separator and set(zeros) <= set("0\n") and zeros.count("0") % 2 == 0,
-          f"unexpected padding or CodeDirectory for {spec}")
+    check(
+        separator and set(zeros) <= set("0\n") and zeros.count("0") % 2 == 0,
+        f"unexpected padding or CodeDirectory for {spec}",
+    )
     hashes = trailer.strip("\n").splitlines()
-    check(len(hashes) == 3 and len(hashes[0]) == 64 and set(hashes[0]) <= set("0123456789abcdef"),
-          f"invalid page hash for {spec}")
-    check(bytes.fromhex("".join(hashes[1:])) ==
-          bytes.fromhex("fade0c010000000c00000000fade0b0100000008") + bytes(11),
-          f"unexpected signature slots for {spec}")
+    check(
+        len(hashes) == 3 and len(hashes[0]) == 64 and set(hashes[0]) <= set("0123456789abcdef"),
+        f"invalid page hash for {spec}",
+    )
+    check(
+        bytes.fromhex("".join(hashes[1:]))
+        == bytes.fromhex("fade0c010000000c00000000fade0b0100000008") + bytes(11),
+        f"unexpected signature slots for {spec}",
+    )
 
 
 def native_command(drv, parents, sources):
@@ -201,7 +281,7 @@ def audit(data, target, system, seed_system=None):
     seen = set()
     hosts = set()
     files = {}
-    for path, drv in graph.items():
+    for drv in graph.values():
         env = drv["env"]
         name = node_name(drv)
         check(name in EDGES, f"unexpected derivation {name}")
@@ -219,11 +299,16 @@ def audit(data, target, system, seed_system=None):
         for key in ("__noChroot", "__sandboxProfile", "__impure", "__structuredAttrs"):
             check(not env.get(key), f"{name} uses {key}")
         if name in pins:
-            check(drv["builder"] == "builtin:fetchurl" and not sources and not host,
-                  f"{name} uses extra fetch inputs")
-            check((env["outputHash"], env["url"]) == pins[name] and
-                  env["outputHashAlgo"] == "sha256" and env["outputHashMode"] == "flat",
-                  f"wrong pin for {name}")
+            check(
+                drv["builder"] == "builtin:fetchurl" and not sources and not host,
+                f"{name} uses extra fetch inputs",
+            )
+            check(
+                (env["outputHash"], env["url"]) == pins[name]
+                and env["outputHashAlgo"] == "sha256"
+                and env["outputHashMode"] == "flat",
+                f"wrong pin for {name}",
+            )
             continue
         platform = seed_system if name == "hex0-raw" else system
         check(drv["system"] == platform, f"unexpected platform for {name}")
@@ -231,8 +316,9 @@ def audit(data, target, system, seed_system=None):
             check(host == {"/usr/lib/libSystem.B.dylib"}, f"{name} uses extra host tools")
         if name in NATIVE:
             check(system == "aarch64-darwin", f"unexpected system for {name}")
-            outputs = {node_name(graph[store_path(d)]): graph[store_path(d)]["env"]["out"]
-                       for d in deps}
+            outputs = {
+                node_name(graph[store_path(d)]): graph[store_path(d)]["env"]["out"] for d in deps
+            }
             files[name] = native_command(drv, outputs, sources)
             continue
         if name == "hex0-raw":
@@ -242,27 +328,43 @@ def audit(data, target, system, seed_system=None):
             listing = store_path(drv["args"][0])
             stem = f"hex0-{SEEDS[seed_system]}-darwin"
             pin = (ROOT / "seed" / (stem + ".sha256")).read_text().strip()
-            check(sources == {seed, listing} and hashlib.sha256(seed.read_bytes()).hexdigest() == pin,
-                  "unexpected seed inputs")
+            check(
+                sources == {seed, listing} and hashlib.sha256(seed.read_bytes()).hexdigest() == pin,
+                "unexpected seed inputs",
+            )
             assembled = f"hex0-{SEEDS[system]}-darwin"
-            check((ROOT / "nix/hex0" / (assembled + ".hex0")).read_bytes() == listing.read_bytes(),
-                  "unexpected hex0 listing")
+            check(
+                (ROOT / "nix/hex0" / (assembled + ".hex0")).read_bytes() == listing.read_bytes(),
+                "unexpected hex0 listing",
+            )
             expected = subprocess.check_output(
-                ["nix", "hash", "path", ROOT / "seed" / assembled], text=True).strip()
-            check(env["outputHashMode"] == "recursive" and env["outputHashAlgo"] == "sha256"
-                  and env["outputHash"] == expected, "wrong executable output pin")
+                ["nix", "hash", "path", ROOT / "seed" / assembled], text=True
+            ).strip()
+            check(
+                env["outputHashMode"] == "recursive"
+                and env["outputHashAlgo"] == "sha256"
+                and env["outputHash"] == expected,
+                "wrong executable output pin",
+            )
             continue
         check(drv["builder"] == "/bin/sh" and len(drv["args"]) == 1, f"wrong builder for {name}")
         script = store_path(drv["args"][0])
         tree = store_path(env["inputs"])
         check(sources == {script, tree}, f"unexpected source inputs for {name}")
-        check(script.read_bytes() == (ROOT / "nix/stage0/builder.sh").read_bytes(),
-              f"unexpected script for {name}")
+        check(
+            script.read_bytes() == (ROOT / "nix/stage0/builder.sh").read_bytes(),
+            f"unexpected script for {name}",
+        )
         files[name] = text_tree(tree)
     check("hex0-raw" in seen, "graph has no seed")
-    return {"system": system, "seedSystem": seed_system, "target": str(target),
-            "derivations": sorted(raw if name == "hex0-raw" else name for name in seen),
-            "hostPaths": sorted(hosts), "textFiles": files}
+    return {
+        "system": system,
+        "seedSystem": seed_system,
+        "target": str(target),
+        "derivations": sorted(raw if name == "hex0-raw" else name for name in seen),
+        "hostPaths": sorted(hosts),
+        "textFiles": files,
+    }
 
 
 def main():
@@ -272,11 +374,23 @@ def main():
     parser.add_argument("--seed-system", choices=SEEDS)
     args = parser.parse_args()
     stage = args.stage or ("m2" if args.system == "aarch64-darwin" else "make")
-    target = Path(subprocess.check_output([
-        "nix-instantiate", str(ROOT / "nix/stage0"), "--argstr", "system", args.system,
-        "--argstr", "seedSystem", args.seed_system or args.system,
-        "-A", stage,
-    ], text=True).strip())
+    target = Path(
+        subprocess.check_output(
+            [
+                "nix-instantiate",
+                str(ROOT / "nix/stage0"),
+                "--argstr",
+                "system",
+                args.system,
+                "--argstr",
+                "seedSystem",
+                args.seed_system or args.system,
+                "-A",
+                stage,
+            ],
+            text=True,
+        ).strip()
+    )
     data = json.loads(subprocess.check_output(["nix", "derivation", "show", "--recursive", target]))
     print(json.dumps(audit(data, target, args.system, args.seed_system), indent=2, sort_keys=True))
 
