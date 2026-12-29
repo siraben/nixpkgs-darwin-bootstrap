@@ -51,6 +51,6 @@ runCommand "gcc-${version}${lib.optionalString strict "-strict"}"
       export GCC_MODERN_EXTERNAL_ISL=${libraries.isl}
     ''}
     "$CONFIG_SHELL" ${root + "/scripts/gcc-modern/bootstrap-gcc.sh"} \
-      ${source} ${compiler} ${root + "/scripts/gcc-modern/driver.sh"} \
+      ${source} ${compiler} ${root + "/scripts/gcc-modern/driver"} \
       "$cctools" "$out" ${version} ${label}
   ''

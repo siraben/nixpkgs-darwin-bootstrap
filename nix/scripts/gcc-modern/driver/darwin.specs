@@ -1,0 +1,7 @@
+# Have ld sign each Mach-O before it can run.
+*link:
++ -adhoc_codesign
+
+# Resolve unwind symbols in libSystem before considering static libgcc.
+*link_gcc_c_sequence:
+%{!nolibc:%L} %G

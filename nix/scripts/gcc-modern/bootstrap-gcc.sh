@@ -5,7 +5,7 @@ set -euo pipefail
 
 source_dir=$1
 compiler=$2
-driver_body=$3
+driver=$3
 cctools_bin=$4
 out=$5
 version=$6
@@ -132,25 +132,16 @@ build_target_libraries() {
 }
 
 package_modern_compiler() {
-    local tool
     local gcc_build_dir="$PWD/gcc"
     local libstdcxx_build_dir="$PWD/$target/libstdc++-v3"
     local gcc_tool_dir="$out/libexec/gcc/$target/$version"
     local gcc_runtime_dir="$out/lib/gcc/$target/$version"
 
-    test -x "$gcc_build_dir/xgcc"
-    test -x "$gcc_build_dir/xg++"
-    test -x "$gcc_build_dir/cc1"
-    test -x "$gcc_build_dir/cc1plus"
-
-    mkdir -p "$out/bin" "$gcc_tool_dir" "$gcc_runtime_dir" "$out/lib" "$out/include" "$out/$target"
-    cp "$gcc_build_dir/xgcc" "$gcc_build_dir/xg++" "$gcc_build_dir/cc1" "$gcc_build_dir/cc1plus" "$gcc_tool_dir/"
-    ln -sf "$AS" "$gcc_tool_dir/as"
-    for tool in collect2 collect-ld nm; do
-        if [ -e "$gcc_build_dir/$tool" ]; then
-            cp "$gcc_build_dir/$tool" "$gcc_tool_dir/"
-        fi
-    done
+    mkdir -p "$out/bin" "$gcc_tool_dir" "$gcc_runtime_dir"
+    cp "$gcc_build_dir"/{xgcc,xg++,cc1,cc1plus,collect2} "$gcc_tool_dir/"
+    ln -s "$AS" "$gcc_tool_dir/as"
+    ln -s "$LD" "$gcc_tool_dir/ld"
+    ln -s "$NM" "$gcc_tool_dir/nm"
     if [ -d "$gcc_build_dir/include" ]; then
         cp -R "$gcc_build_dir/include" "$gcc_runtime_dir/"
     fi
@@ -177,16 +168,18 @@ package_modern_compiler() {
     "$AR" t "$gcc_runtime_dir/libgcc.a" > "$bootstrap_share/libgcc.members"
     grep -q '^_divdi3[.]o$' "$bootstrap_share/libgcc.members"
     test -f "$cxx_include/type_traits"
-    cp -R "$sysroot/include" "$out/$target/"
 
-    # Use one driver for gcc and g++. Bind external tools at install time.
+    # Use Darwin's SDK for clients, including its exact ABI types.
+    cp "$driver/darwin.specs" "$bootstrap_share/"
+    if [ "$label" = gcc10 ]; then
+        cp -R "$driver/sys" "$bootstrap_share/"
+    fi
     {
-        printf '#!%s\ntarget=%q\nversion=%q\nsdk=%q\nld=%q\n' "$BASH" "$target" "$version" "$sdk" "$LD"
-        cat "$driver_body"
+        printf '#!%s\ntarget=%q\nversion=%q\nsdk=%q\n' "$BASH" "$target" "$version" "$sdk"
+        cat "$driver/wrapper.sh"
     } > "$out/bin/gcc"
     chmod +x "$out/bin/gcc"
-    ln -sf gcc "$out/bin/g++"
-
+    ln -s gcc "$out/bin/g++"
 }
 
 check_compiler() {
@@ -194,20 +187,32 @@ check_compiler() {
     printf '#error deliberate-stop\n' > reject.c
     printf '#define VALUE 42\n' > answer.h
     cat > smoke.c << 'C'
+#include <stdio.h>
+#include <sys/stat.h>
 #include "answer.h"
-int answer(void) { return VALUE; }
+int answer(void) {
+    struct stat st;
+    return stat("smoke.c", &st) == 0 ? VALUE : 0;
+}
 C
     cat > smoke.cc << 'CXX'
+#include <stdexcept>
 extern "C" int answer(void);
 int main() {
     volatile __int128 divisor = 2;
-    return answer() != 42 || ((__int128)84 / divisor != 42);
+    try {
+        if (answer() == 42 && (__int128)84 / divisor == 42)
+            throw std::runtime_error("caught");
+    } catch (const std::exception &) {
+        return 0;
+    }
+    return 1;
 }
 CXX
     for tool in gcc g++; do
         "$out/bin/$tool" -dumpversion > "$bootstrap_share/$tool-version.stdout"
         "$out/bin/$tool" -E smoke.c > smoke.i
-        grep -q 'return 42' smoke.i
+        grep -q '? 42 : 0' smoke.i
         "$out/bin/$tool" -MM smoke.c > smoke.d
         grep -q 'answer[.]h' smoke.d
         if "$out/bin/$tool" -E reject.c > /dev/null 2> reject.log; then
