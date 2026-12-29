@@ -9,10 +9,8 @@
 #define SEEK_SET 0
 #define SEEK_CUR 1
 #define SEEK_END 2
-struct __sbuf { unsigned char *_base; int _size; };
-struct __sFILE { unsigned char *_p; int _r; int _w; short _flags; short _file; struct __sbuf _bf; int _lbfsize; void *_cookie; int (*_close)(void *); int (*_read)(void *, char *, int); long (*_seek)(void *, long, int); int (*_write)(void *, const char *, int); struct __sbuf _ub; void *_extra; int _ur; unsigned char _ubuf[3]; unsigned char _nbuf[1]; struct __sbuf _lb; int _blksize; long _offset; };
+/* The descriptor and buffers are private to the bootstrap runtime. */
 typedef struct __sFILE FILE;
-#define __sferror(p) (((p)->_flags & 0x0040) != 0)
 typedef long fpos_t;
 typedef unsigned long size_t;
 #ifndef NULL
@@ -70,6 +68,7 @@ int fsetpos(FILE *, const fpos_t *);
 int ungetc(int, FILE *);
 int putc(int, FILE *);
 int fflush(FILE *);
+int fpurge(FILE *);
 void clearerr(FILE *);
 void clearerr_unlocked(FILE *);
 int feof_unlocked(FILE *);

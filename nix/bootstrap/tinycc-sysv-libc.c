@@ -1336,6 +1336,15 @@ int fflush(FILE *f)
     return flush_output(f);
 }
 
+/* Drop unread input or unwritten output without seeking. Shell pipelines
+ * can change the descriptor behind a stream, including nonseekable pipes. */
+int fpurge(FILE *f)
+{
+    struct stream_state *s = state(f);
+    s->next = s->limit = s->pushback = 0;
+    return 0;
+}
+
 int fclose(FILE *f)
 {
     int result = flush_output(f);

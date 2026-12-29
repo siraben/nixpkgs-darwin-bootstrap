@@ -84,7 +84,9 @@ static int check_streams(void)
     if (memcmp(data, "abc", 3) || ungetc('c', in) != 'c' || feof(in)) return 19;
     if (ftell(in) != 2 || getc(in) != 'c' || getc(in) != EOF) return 20;
     if (fseek(in, 0, SEEK_SET) || feof(in) || getc(in) != 'a') return 21;
-    if (fseek(in, 1, SEEK_CUR) || getc(in) != 'c' || fclose(in)) return 22;
+    if (fseek(in, 1, SEEK_CUR) || getc(in) != 'c') return 22;
+    if (ungetc('z', in) != 'z' || fpurge(in) || getc(in) != EOF || fclose(in))
+        return 56;
 
     /* Verify the mode and timestamps that install and touch leave on disk. */
     struct stat info;
