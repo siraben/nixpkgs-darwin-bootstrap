@@ -1,11 +1,8 @@
 # hex0-aarch64-darwin.hex0 — Darwin arm64 bootstrap seed assembler.
-# Assembling this file with hex0 reproduces hex0/seed/hex0-aarch64-darwin
-# byte-for-byte, including the embedded ad-hoc code signature (the
-# signature covers the pages before it, so the output remains validly
-# signed).  See hex0-aarch64-darwin.S for the audited assembly.
+# Assemble with hex0 and compare every byte with seed/hex0-aarch64-darwin.
+# See hex0-aarch64-darwin.S for the corresponding assembly.
 
-# --- Mach-O header and load commands (MACHO-aarch64 template, 16 KB __TEXT,
-# --- __LINKEDIT at 0x4000 carrying the LC_CODE_SIGNATURE blob) ---
+# Mach-O load commands. One 16 KiB __TEXT page precedes __LINKEDIT.
 cf fa ed fe 0c 00 00 01 00 00 00 00 02 00 00 00
 0e 00 00 00 98 02 00 00 85 00 20 00 00 00 00 00
 19 00 00 00 48 00 00 00 5f 5f 50 41 47 45 5a 45
@@ -52,7 +49,7 @@ c8 02 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 00 40 00 00 60 47 00 00 00 00 00 00 00 00 00 00
 00 00 00 00 00 00 00 00
 
-# --- program text (entry 0x2c8): see hex0-aarch64-darwin.S ---
+# Program text at 0x2c8.
 # _start:
 ff 43 00 d1  # sub sp, sp, #0x10
 1f 0c 00 f1  # cmp x0, #0x3
@@ -157,7 +154,7 @@ f4 ff ff 17  # b comment_loop
 30 00 80 d2  # mov x16, #0x1
 01 10 00 d4  # svc #0x80
 
-# --- zero padding to the __LINKEDIT file offset (0x4000) ---
+# Zero padding to the end of the signed page.
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
@@ -638,7 +635,8 @@ f4 ff ff 17  # b comment_loop
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 00 00 00 00
 
-# --- ad-hoc code signature (SuperBlob: CodeDirectory + wrapper) ---
+# Ad hoc signature. The three slots occupy 260 bytes of the 18,272
+# reserved by the original signer. The remaining bytes are zero.
 fa de 0c c0 00 00 01 04 00 00 00 03 00 00 00 00
 00 00 00 24 00 00 00 02 00 00 00 f0 00 01 00 00
 00 00 00 fc fa de 0c 02 00 00 00 cc 00 02 04 00

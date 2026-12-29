@@ -1,38 +1,36 @@
-#!/usr/bin/env bash
-# regen-hex0-aarch64-seed.sh — regenerate the committed aarch64-darwin
-# hex0 seed (seed/hex0-aarch64-darwin at the repo root; nix/hex0/seed/
-# symlinks to it) and its source (nix/hex0/hex0-aarch64-darwin.hex0)
-# from nix/hex0/hex0-aarch64-darwin.S.
-#
-# Design-time authoring tool; the Nix build never runs it.  Host clang,
-# otool, and codesign participate here the same way the legacy perl
-# helpers did for the amd64 seed: they document how the committed bytes
-# were produced.  Trust comes from the committed .S/.hex0 sources and
-# the self-hosting check (hex0(source) == seed, byte-for-byte).
-#
-# The seed layout: MACHO-aarch64.hex2 template with __TEXT tightened to
-# 16 KB, body at the LC_MAIN entry offset 0x2c8, zero padding to the
-# __LINKEDIT file offset 0x4000, then the ad-hoc code-signature blob.
-# The signature hashes only the pages before it, so embedding it in the
-# .hex0 source keeps the self-hosted output validly signed.
-set -euo pipefail
+#!/bin/sh
+# Authoring only. The bootstrap reads the reviewed binary and hex0 listing.
+set -eu
+mode=${1:---check}
+case "$mode" in
+    --check | --write) ;;
+    *)
+        echo "usage: $0 [--check|--write]" >&2; exit 2
+        ;;
+esac
 
-cd "$(dirname "$0")/../.." # the nix/ tree
+cd "$(dirname "$0")/../../.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-
-clang -arch arm64 -c hex0/hex0-aarch64-darwin.S -o "$tmp/hex0.o"
-python3 scripts/stage0/aarch64-seed-mk.py "$tmp/hex0.o" "$tmp/seed-unsigned"
-cp "$tmp/seed-unsigned" "$tmp/seed"
-codesign -s - -i hex0-aarch64-darwin -f "$tmp/seed"
+name=hex0-aarch64-darwin
+clang -arch arm64 -c "nix/hex0/$name.S" -o "$tmp/hex0.o"
+python3 nix/scripts/stage0/aarch64-seed.py "$tmp/hex0.o" "$tmp"
 chmod 755 "$tmp/seed"
-python3 scripts/stage0/aarch64-seed-emit-hex0.py "$tmp/seed" "$tmp/hex0.o" \
-    "$tmp/hex0-aarch64-darwin.hex0"
+codesign --verify --strict "$tmp/seed"
+shasum -a 256 "$tmp/seed" | cut -d' ' -f1 > "$tmp/hash"
 
-# self-host gate: the seed must reproduce itself from the emitted source
-"$tmp/seed" "$tmp/hex0-aarch64-darwin.hex0" "$tmp/seed-self"
-cmp "$tmp/seed" "$tmp/seed-self"
+if [ "$mode" != --write ]; then
+    cmp "$tmp/hash" "seed/$name.sha256"
+    cmp "$tmp/seed" "seed/$name"
+    cmp "$tmp/seed.hex0" "nix/hex0/$name.hex0"
+fi
+"$tmp/seed" "$tmp/seed.hex0" "$tmp/self"
+cmp "$tmp/seed" "$tmp/self"
 
-install -m755 "$tmp/seed" hex0/seed/hex0-aarch64-darwin
-install -m644 "$tmp/hex0-aarch64-darwin.hex0" hex0/hex0-aarch64-darwin.hex0
-echo "regenerated hex0/seed/hex0-aarch64-darwin ($(wc -c < "$tmp/seed" | tr -d ' ') bytes)"
+if [ "$mode" = --write ]; then
+    # nix/hex0/seed contains symlinks. Install at their destination.
+    install -m755 "$tmp/seed" "seed/$name"
+    install -m644 "$tmp/hash" "seed/$name.sha256"
+    install -m644 "$tmp/seed.hex0" "nix/hex0/$name.hex0"
+fi
+echo "$name reproduced itself ($(cat "$tmp/hash"))"

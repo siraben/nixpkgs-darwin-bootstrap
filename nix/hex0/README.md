@@ -13,5 +13,19 @@ what the starting program does.
 
 The `.S` and C files help with that review. The bootstrap never compiles
 them to obtain the seed. Import `nix/stage0-posix/hex0-raw.nix` to build the
-self-assembled executable without a Nixpkgs package set. The `hex0` package
-adds a conventional directory layout and more tests using an existing stdenv.
+self-assembled executable without a Nixpkgs package set. Its recursive
+hash also checks the executable bit.
+
+## Reconstruct the arm64 seed
+
+On Apple silicon, run `nix/scripts/stage0/regen-hex0-aarch64-seed.sh --check`.
+This independent check assembles the instructions with Clang, places them
+after the [native Mach-O header](../stage0/aarch64/header.hex0), and hashes
+the complete 16 KiB page. The original signer reserved 18,272 bytes for a
+260-byte signature. Preserve the full reservation because its size appears
+in the signed load commands. The host verifies the result with `codesign`.
+
+The check compares the binary, SHA-256 and annotated listing, then runs
+the reconstructed assembler on that listing. Only `--write` replaces the
+three files. If the seed changes, review the listing and update its
+recursive hash in [hex0-raw.nix](../stage0-posix/hex0-raw.nix).
