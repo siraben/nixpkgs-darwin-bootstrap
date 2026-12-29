@@ -36,15 +36,8 @@ prepare_sources() {
     # build of the latest release uses separately built prerequisites.
     if [ -n "${GCC_MODERN_EXTERNAL_GMP:-}" ]; then
         rm -rf src/gmp src/mpfr src/mpc src/isl
-        libs=(
-            --with-gmp="$GCC_MODERN_EXTERNAL_GMP"
-            --with-mpfr="${GCC_MODERN_EXTERNAL_MPFR:?}"
-            --with-mpc="${GCC_MODERN_EXTERNAL_MPC:?}"
-            --with-isl="${GCC_MODERN_EXTERNAL_ISL:?}"
-        )
     else
         rm -rf src/isl
-        libs=(--without-isl)
         "$BOOT_PATCH" -p1 -d src < "$patches/prerequisites.patch"
     fi
     mkdir build/bootstrap-sysroot
@@ -52,7 +45,13 @@ prepare_sources() {
 }
 
 mkdir -p "$bootstrap_share"
-prepare_sources
+# Nix always starts in a fresh directory. Local replay can keep the
+# sources and object files of a failed build of this release.
+if [ "${GCC_MODERN_RESUME:-0}" = 1 ]; then
+    test "$(cat src/gcc/BASE-VER)" = "$version"
+else
+    prepare_sources
+fi
 cd build
 sysroot="$PWD/bootstrap-sysroot"
 includes="-isystem $sysroot/include"
@@ -84,6 +83,15 @@ export CFLAGS_FOR_BUILD="$CFLAGS" CXXFLAGS_FOR_BUILD="$CXXFLAGS"
 export GMP_CONFIGURE_ARGS=--disable-assembly
 
 configure_compiler() {
+    local libs=(--without-isl)
+    if [ -n "${GCC_MODERN_EXTERNAL_GMP:-}" ]; then
+        libs=(
+            --with-gmp="$GCC_MODERN_EXTERNAL_GMP"
+            --with-mpfr="${GCC_MODERN_EXTERNAL_MPFR:?}"
+            --with-mpc="${GCC_MODERN_EXTERNAL_MPC:?}"
+            --with-isl="${GCC_MODERN_EXTERNAL_ISL:?}"
+        )
+    fi
     ../src/configure --prefix="$out" \
         --build="$target" --host="$target" --target="$target" \
         --with-native-system-header-dir=/include --with-sysroot="$sysroot" \
@@ -128,9 +136,9 @@ package_modern_compiler() {
 
     mkdir -p "$out/bin" "$gcc_tool_dir" "$gcc_runtime_dir"
     cp "$gcc_build_dir"/{xgcc,xg++,cc1,cc1plus,collect2} "$gcc_tool_dir/"
-    ln -s "$AS" "$gcc_tool_dir/as"
-    ln -s "$LD" "$gcc_tool_dir/ld"
-    ln -s "$NM" "$gcc_tool_dir/nm"
+    ln -sf "$AS" "$gcc_tool_dir/as"
+    ln -sf "$LD" "$gcc_tool_dir/ld"
+    ln -sf "$NM" "$gcc_tool_dir/nm"
     if [ -d "$gcc_build_dir/include" ]; then
         cp -R "$gcc_build_dir/include" "$gcc_runtime_dir/"
     fi
@@ -161,7 +169,7 @@ package_modern_compiler() {
         cat "$driver/wrapper.sh"
     } > "$out/bin/gcc"
     chmod +x "$out/bin/gcc"
-    ln -s gcc "$out/bin/g++"
+    ln -sf gcc "$out/bin/g++"
 }
 
 check_compiler() {
@@ -213,7 +221,9 @@ CXX
     "$bootstrap_share/smoke"
 }
 
-configure_compiler 2>&1 | tee "$bootstrap_share/configure.log"
+if [ "${GCC_MODERN_RESUME:-0}" != 1 ] || [ ! -s Makefile ]; then
+    configure_compiler 2>&1 | tee "$bootstrap_share/configure.log"
+fi
 build all-gcc 2>&1 | tee "$bootstrap_share/make.log"
 build_target_libraries
 package_modern_compiler
