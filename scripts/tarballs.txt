@@ -1,6 +1,10 @@
 22d92e0b76d413dacd2eaa6db864093926f111389aa515a447555d4a2ff07842  https://ftp.gnu.org/gnu/mes/mes-0.28.tar.gz
 2aef45e5641c2ccd2a7a914da8668fb4e91ccebef12b13497528fcd7b0c76a05  https://download.savannah.nongnu.org/releases/nyacc/nyacc-4.0.0.tar.gz
 dd16fb1d67bfab79a72f5e8390735c49e3e8e70b4945a15ab1f81ddb78658fb3  https://ftp.gnu.org/gnu/make/make-4.4.1.tar.gz
+c365874794187f8444e5d22998cd5888ffa47f36def4b77517a808dec27c0600  https://mirrors.kernel.org/gnu/sed/sed-4.0.9.tar.gz
+a32032bab36208509466654df12f507600dfe0313feebbcd218c32a70bf72a16  https://mirrors.kernel.org/gnu/grep/grep-2.4.tar.gz
+eb0866e740b79bd3a23e0ca47885eb3148aab18d77a4bedba96e979d8b4ebfe1  https://github.com/ibara/yacc/releases/download/oyacc-6.6/oyacc-6.6.tar.gz
+5cc35def1ff4375a8b9a98c2ff79e95e80987d24f0d42fdbb7b7039b3ddb3fb0  https://mirrors.kernel.org/gnu/gawk/gawk-3.0.4.tar.gz
 35af16afa0b67af9b8eb15cafb76d2bc5f568540552522f5dc2c88dd45d977e8  https://ftp.gnu.org/gnu/gcc/gcc-4.6.4/gcc-4.6.4.tar.bz2
 936162c0312886c21581002b79932829aa048cfaf9937c6265aeaa14f1cd1775  https://ftp.gnu.org/gnu/gmp/gmp-4.3.2.tar.bz2
 c7e75a08a8d49d2082e4caee1591a05d11b9d5627514e678f02d66a124bcf2ba  https://www.mpfr.org/mpfr-2.4.2/mpfr-2.4.2.tar.bz2

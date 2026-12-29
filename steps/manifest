@@ -61,6 +61,7 @@
 
 # Build make, then the last GCC that can be built with a C compiler.
 45-gnumake                    make
+45b-text-tools                text-tools
 46-gcc46-source               gcc46-frontends
 48-gcc46-all-gcc              gcc46-frontends
 49-gcc46-libgcc               gcc46
