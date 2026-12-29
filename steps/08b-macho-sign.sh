@@ -5,6 +5,6 @@ set -eu
 . "$ROOT/scripts/build-m2-tool.sh"
 
 m2_begin macho-sign
-m2_compile -f "$SOURCES/tools/macho-sign.c"
+m2_compile -f "$SOURCES/tools/sha256.h" -f "$SOURCES/tools/macho-sign.c"
 m2_assemble M0-darwin full
 m2_link hex2-darwin

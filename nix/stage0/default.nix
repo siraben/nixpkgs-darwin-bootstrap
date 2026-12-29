@@ -108,6 +108,7 @@ let
       files = m2 ++ [
         "scripts/check-boot-patch.sh"
         "scripts/check-cc-arch.sh"
+        "sources/tools/sha256.h"
         "sources/tools/macho-sign.c"
         "scripts/check-kaem.sh"
         "scripts/check-m1-split.sh"
