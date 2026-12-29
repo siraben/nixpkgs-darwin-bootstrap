@@ -19,11 +19,8 @@
         "x86_64-darwin"
       ];
       forAllSystems = nixpkgs.lib.genAttrs systems;
-      pkgsFor =
-        system:
-        import (if system == "x86_64-darwin" then nixpkgs-intel else nixpkgs) {
-          inherit system;
-        };
+      nixpkgsFor = system: if system == "x86_64-darwin" then nixpkgs-intel else nixpkgs;
+      pkgsFor = system: import (nixpkgsFor system) { inherit system; };
       # Default packages still target Intel. Apple silicon needs Rosetta
       # and extra-platforms = x86_64-darwin for those builds. The native
       # outputs below use their own seed and never pass through pkgsFor.
@@ -77,7 +74,13 @@
         (bootstrapFor system).tests
         // nixpkgs.lib.optionalAttrs (system == "aarch64-darwin") {
           native-m2 = (import ./nix/stage0 { inherit system; }).m2;
-          native-wrapper = (import ./nix/darwin-stage0.nix { nixpkgs = nixpkgs.outPath; }).smoke;
+        }
+        // {
+          native-wrapper =
+            (import ./nix/darwin-stage0.nix {
+              inherit system;
+              nixpkgs = (nixpkgsFor system).outPath;
+            }).smoke;
         }
       );
 
