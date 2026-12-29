@@ -9,8 +9,9 @@
 #define SEEK_SET 0
 #define SEEK_CUR 1
 #define SEEK_END 2
-/* The descriptor and buffers are private to the bootstrap runtime. */
-typedef struct __sFILE FILE;
+/* paste uses the addresses of two dummy streams as sentinels. Give FILE
+ * a size while keeping descriptors and buffers private to the runtime. */
+typedef struct __sFILE { long _opaque; } FILE;
 typedef long fpos_t;
 typedef unsigned long size_t;
 #ifndef NULL
