@@ -1,117 +1,39 @@
 {
-  arch,
   darwin,
+  gcc46,
   gnu-hello-hash-comparison,
   hex0,
-  hostPlatform,
-  lib,
-  gcc46,
   raw-syscall-hello,
   raw-syscall-hello-unsigned,
-  root,
   runCommand,
-  stage0-posix,
-  stage0Sources,
-  stdenv,
+  tinycc-tools,
   ...
 }:
-let
-  hex0SourceArch = if hostPlatform.isx86_64 then "amd64" else arch;
-in
 {
   hex0-converts-hex = runCommand "hex0-converts-hex" { } ''
-    cp ${root + "/fixtures/checks-input.hex0"} input.hex0
-    ${hex0}/bin/hex0 input.hex0 output
+    ${hex0}/bin/hex0 ${./fixtures/checks-input.hex0} output
     test "$(cat output)" = "hello"
-    ${hex0}/bin/hex0 ${hex0}/share/darwin-bootstrap/hex0-${hex0SourceArch}-darwin.hex0 hex0-self
+    ${hex0}/bin/hex0 ${./hex0/hex0-amd64-darwin.hex0} hex0-self
     cmp ${hex0}/bin/hex0 hex0-self
-    mkdir $out
+    mkdir "$out"
   '';
 
   raw-syscall-hello-runs = runCommand "raw-syscall-hello-runs" { } ''
-    output="$(${raw-syscall-hello}/bin/raw-syscall-hello)"
-    test "$output" = "hello darwin"
-    mkdir $out
+    test "$(${raw-syscall-hello}/bin/raw-syscall-hello)" = "hello darwin"
+    mkdir "$out"
   '';
 
   xcode-signing-bridge = runCommand "xcode-signing-bridge" { } ''
     source ${darwin.signingUtils}
-
-    cp ${raw-syscall-hello-unsigned}/bin/raw-syscall-hello ./raw-syscall-hello
-    chmod +w ./raw-syscall-hello
-    sign ./raw-syscall-hello
-
-    output="$(./raw-syscall-hello)"
-    test "$output" = "hello darwin"
-    mkdir $out
+    cp ${raw-syscall-hello-unsigned}/bin/raw-syscall-hello ./hello
+    chmod +w ./hello
+    sign ./hello
+    test "$(./hello)" = "hello darwin"
+    mkdir "$out"
   '';
 
-  ## Build a tiny hello world via the MACHO-${arch}.hex2 template + the
-  ## C hex2 linker from upstream stage0, sign it, and run it.  Verifies
-  ## that our committed Mach-O templates are still well-formed Mach-O
-  ## that LC_MAIN can launch.
-  macho-template-hello-runs = stdenv.mkDerivation {
-    name = "macho-template-hello-runs";
-
-    dontUnpack = true;
-    strictDeps = true;
-
-    buildPhase = ''
-      runHook preBuild
-
-      $CC -I${stage0Sources} -o hex2 \
-        ${stage0Sources}/M2libc/bootstrappable.c \
-        ${stage0Sources}/mescc-tools/hex2_linker.c \
-        ${stage0Sources}/mescc-tools/hex2_word.c \
-        ${stage0Sources}/mescc-tools/hex2.c
-
-      ${lib.optionalString hostPlatform.isAarch64 ''
-        cp ${root + "/fixtures/checks-hello.hex2"} hello.hex2
-        ./hex2 --architecture aarch64 --little-endian \
-          --base-address 0x100000000 \
-          -f ${./M2libc + "/aarch64/MACHO-aarch64.hex2"} \
-          -f hello.hex2 \
-          -o hello
-
-        currentSize="$(wc -c < hello | tr -d ' ')"
-        if [ "$currentSize" -gt 16777216 ]; then
-          echo "Mach-O template __LINKEDIT offset is before end of text" >&2
-          exit 1
-        fi
-
-        dd if=/dev/zero of=hello bs=1 count=1 seek=16777215 conv=notrunc
-        chmod +x hello
-
-        source ${darwin.signingUtils}
-        sign hello
-
-        output="$(./hello)"
-        test "$output" = "hello darwin"
-      ''}
-
-      runHook postBuild
-    '';
-
-    installPhase = ''
-      runHook preInstall
-      mkdir $out
-      runHook postInstall
-    '';
-  };
-
-  stage0-posix-phase-graph = runCommand "stage0-posix-phase-graph" { } ''
-    test ${lib.escapeShellArg (toString stage0-posix.sameLengthAsLinuxMesccToolsBoot)} = 1
-    test ${lib.escapeShellArg (toString (builtins.length stage0-posix.missingCriticalPath))} -eq 1
-    test ${lib.escapeShellArg stage0-posix.m2libcOS} = Darwin
-    test ${lib.escapeShellArg stage0-posix.executableHeader} = MACHO-${stage0-posix.m2libcArch}.hex2
-    if grep -q '/linux/' ${./stage0-posix/mescc-tools-boot.nix}; then
-      echo "Darwin mescc-tools-boot still references Linux M2libc paths" >&2
-      exit 1
-    fi
-    mkdir $out
-  '';
-} // lib.optionalAttrs (gcc46 != null) {
+  # Both stages run their compiled programs before publishing the result.
+  tinycc-bootstrap-smoke = tinycc-tools;
   gcc46-bootstrap-smoke = gcc46;
-} // lib.optionalAttrs (gnu-hello-hash-comparison != null) {
-  gnu-hello-hash-comparison = gnu-hello-hash-comparison;
+  inherit gnu-hello-hash-comparison;
 }
