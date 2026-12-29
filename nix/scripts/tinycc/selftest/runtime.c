@@ -156,6 +156,9 @@ int main(void)
     if (f.bits != 0x3f800000) return 13;
     printf("%.2f %.2f %.0f %.16f\n", 0.125, -0.375, 9.5, 0.69314718055994530942);
 
+    /* Gawk uses %.6g for ordinary number-to-string conversions. */
+    printf("%g %.3g %.3g %#.3g %+.2E\n", 3.75, 999.5, 0.00009999, 1.0, 0.125);
+
     /* Include GCC genopinit's exact %#08x formatting case. */
     fputs("FIRST", stdout);
     fputs("SECOND\n", stdout);

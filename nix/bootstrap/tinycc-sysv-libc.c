@@ -612,10 +612,11 @@ static int append_num_raw(char *b, size_t n, size_t *pos, unsigned long x, int b
     }
     return count;
 }
-/* Print binary64 as fixed point. For x = m * 2^-k, the integer m * 5^k
+/* For binary64 x = m * 2^-k, the integer m * 5^k
  * has at most 767 decimal digits. Keep the digits in reverse order so
  * rounding can carry into the integer part, including at precision zero. */
-static int append_double(char *b, size_t n, size_t *pos, double v, int precision)
+static int append_double(char *b, size_t n, size_t *pos, double v, int spec,
+                         int precision, int alt, int sign, int *trailing, int *suffix)
 {
     union
     {
@@ -625,13 +626,18 @@ static int append_double(char *b, size_t n, size_t *pos, double v, int precision
     unsigned long m;
     unsigned char digits[800];
     int exp, frac, used = 0, i, j, k, low, round;
+    int upper = spec >= 'A' && spec <= 'Z';
+    int mode = upper ? spec + ('a' - 'A') : spec;
+    int exponent, scientific;
     u.value = v;
     m = u.bits & 0xfffffffffffffUL;
     exp = (u.bits >> 52) & 2047;
-    if (u.bits >> 63) append_char(b, n, pos, '-');
+    if (u.bits >> 63) sign = '-';
+    if (exp == 2047 && m) sign = 0;
+    if (sign) append_char(b, n, pos, sign);
     if (exp == 2047)
     {
-        append_str(b, n, pos, m ? "nan" : "inf");
+        append_str(b, n, pos, m ? (upper ? "NAN" : "nan") : (upper ? "INF" : "inf"));
         return *pos;
     }
     if (exp) m |= 1UL << 52;
@@ -659,7 +665,17 @@ static int append_double(char *b, size_t n, size_t *pos, double v, int precision
         if (carry) digits[used++] = carry;
     }
     if (precision < 0) precision = 6;
-    low = frac - precision;
+    if (mode == 'g' && !precision) precision = 1;
+    /* No binary64 fraction needs more than 1074 decimal places. Extra
+     * padding belongs just before the exponent, outside the work buffer. */
+    if (precision > 1074)
+    {
+        if (mode != 'g' || alt) *trailing = precision - 1074;
+        precision = 1074;
+    }
+    /* Round ties to even. %f counts places after the point, %e counts
+     * places after its leading digit and %g counts all significant digits. */
+    low = (mode == 'f' ? frac : used - (mode == 'e')) - precision;
     if (low > 0 && low <= used)
     {
         round = digits[low - 1];
@@ -681,13 +697,44 @@ static int append_double(char *b, size_t n, size_t *pos, double v, int precision
                 digits[used++] = 1;
         }
     }
+    /* A carry can change the exponent, and therefore the notation for %g. */
+    exponent = used - frac - 1;
+    scientific =
+        mode == 'e' || (mode == 'g' && (exponent < -4 || exponent >= precision));
+    if (scientific) frac = used - 1;
+    if (mode == 'g')
+    {
+        low = used - precision;
+        if (!alt)
+        {
+            if (low < 0) low = 0;
+            while (low < frac && digits[low] == 0)
+                ++low;
+        }
+    }
+    else
+        low = frac - precision;
     if (used <= frac) append_char(b, n, pos, '0');
     for (i = used - 1; i >= frac; --i)
         append_char(b, n, pos, '0' + digits[i]);
-    if (precision) append_char(b, n, pos, '.');
+    if (low < frac || alt) append_char(b, n, pos, '.');
     for (i = frac - 1; i >= low; --i)
         append_char(b, n, pos, i < 0 || i >= used ? '0' : '0' + digits[i]);
+    if (scientific)
+    {
+        int start = *pos;
+        append_char(b, n, pos, upper ? 'E' : 'e');
+        append_char(b, n, pos, exponent < 0 ? '-' : '+');
+        if (exponent < 0) exponent = -exponent;
+        if (exponent < 10) append_char(b, n, pos, '0');
+        append_num_raw(b, n, pos, exponent, 10, 0);
+        *suffix = *pos - start;
+    }
     return *pos;
+}
+static int floating_spec(int c)
+{
+    return c == 'f' || c == 'F' || c == 'e' || c == 'E' || c == 'g' || c == 'G';
 }
 static long next_va_long(__va_list_struct *ap)
 {
@@ -698,11 +745,12 @@ static double next_va_double(__va_list_struct *ap)
     return *(double *)__va_arg(ap, __va_float_reg, 8, 8);
 }
 static int append_formatted(char *b, size_t n, size_t *pos, int left, int zero, int alt,
-                            int width, int precision, int spec, long value, double dbl)
+                            int width, int precision, int spec, int plus, long value,
+                            double dbl)
 {
     char tmp[1400];
     size_t tmp_pos = 0;
-    int len, pad, sign = 0, prefix = 0, trailing = 0;
+    int len, pad, prefix = 0, trailing = 0, suffix = 0;
     if (spec == 's')
     {
         const char *s = (char *)value;
@@ -724,28 +772,23 @@ static int append_formatted(char *b, size_t n, size_t *pos, int left, int zero, 
     }
     else if (spec == 'c')
         len = append_char(tmp, sizeof(tmp), &tmp_pos, value);
-    else if (spec == 'f')
+    else if (floating_spec(spec))
     {
-        if (precision > 1074)
-        {
-            trailing = precision - 1074;
-            precision = 1074;
-        }
-        len = append_double(tmp, sizeof(tmp), &tmp_pos, dbl, precision);
-        if (tmp[0] == '-') sign = '-';
+        len = append_double(tmp, sizeof(tmp), &tmp_pos, dbl, spec, precision, alt, plus,
+                            &trailing, &suffix);
+        if (tmp[0] == '-' || tmp[0] == '+' || tmp[0] == ' ') prefix = 1;
+        if (!isdigit(tmp[prefix])) zero = 0;
     }
     else if (spec == 'd' || spec == 'i')
     {
-        unsigned long x;
+        unsigned long x = value;
         if (value < 0)
         {
-            sign = '-';
-            x = -value;
+            plus = '-';
+            x = -x;
         }
-        else
-            x = value;
-        if (sign) append_char(tmp, sizeof(tmp), &tmp_pos, sign);
-        len = (sign ? 1 : 0) + append_num_raw(tmp, sizeof(tmp), &tmp_pos, x, 10, 0);
+        if (plus) prefix = append_char(tmp, sizeof(tmp), &tmp_pos, plus);
+        len = prefix + append_num_raw(tmp, sizeof(tmp), &tmp_pos, x, 10, 0);
     }
     else if (spec == 'u')
         len = append_num_raw(tmp, sizeof(tmp), &tmp_pos, (unsigned long)value, 10, 0);
@@ -784,19 +827,13 @@ static int append_formatted(char *b, size_t n, size_t *pos, int left, int zero, 
         width = -width;
     }
     pad = width > len + trailing ? width - len - trailing : 0;
-    /* A sign or 0x/0X prefix precedes zero padding, never the reverse. */
-    if (sign) prefix = 1;
-    if (!left && zero && prefix)
-    {
-        append_strn(b, n, pos, tmp, prefix);
-        append_repeat(b, n, pos, '0', pad);
-        append_strn(b, n, pos, tmp + prefix, len - prefix);
-        append_repeat(b, n, pos, '0', trailing);
-        return len + trailing + pad;
-    }
-    if (!left) append_repeat(b, n, pos, zero ? '0' : ' ', pad);
-    append_strn(b, n, pos, tmp, len);
+    /* Emit padding between a sign or radix prefix and the digits. */
+    if (!left && !zero) append_repeat(b, n, pos, ' ', pad);
+    append_strn(b, n, pos, tmp, prefix);
+    if (!left && zero) append_repeat(b, n, pos, '0', pad);
+    append_strn(b, n, pos, tmp + prefix, len - prefix - suffix);
     append_repeat(b, n, pos, '0', trailing);
+    if (suffix) append_strn(b, n, pos, tmp + len - suffix, suffix);
     if (left) append_repeat(b, n, pos, ' ', pad);
     return len + trailing + pad;
 }
@@ -805,7 +842,8 @@ static int format_buffer_va(char *b, size_t n, const char *fmt, __va_list_struct
     size_t pos = 0;
     while (*fmt)
     {
-        int left = 0, zero = 0, alt = 0, width = 0, precision = -1, spec, longflag = 0;
+        int left = 0, zero = 0, alt = 0, plus = 0, width = 0;
+        int precision = -1, spec, longflag = 0;
         long value;
         if (*fmt != '%')
         {
@@ -818,6 +856,7 @@ static int format_buffer_va(char *b, size_t n, const char *fmt, __va_list_struct
             if (*fmt == '-') left = 1;
             if (*fmt == '0') zero = 1;
             if (*fmt == '#') alt = 1;
+            if (*fmt == '+' || (*fmt == ' ' && !plus)) plus = *fmt;
             fmt++;
         }
         if (*fmt == '*')
@@ -857,28 +896,28 @@ static int format_buffer_va(char *b, size_t n, const char *fmt, __va_list_struct
         spec = *fmt;
         if (spec == '%')
             append_char(b, n, &pos, '%');
-        else if (spec == 'f')
-            append_formatted(b, n, &pos, left, zero, alt, width, precision, spec, 0,
-                             next_va_double(ap));
+        else if (floating_spec(spec))
+            append_formatted(b, n, &pos, left, zero, alt, width, precision, spec, plus,
+                             0, next_va_double(ap));
         else if (spec == 's' || spec == 'p')
-            append_formatted(b, n, &pos, left, zero, alt, width, precision, spec,
+            append_formatted(b, n, &pos, left, zero, alt, width, precision, spec, plus,
                              next_va_long(ap), 0.0);
         else if (spec == 'd' || spec == 'i')
         {
             value = next_va_long(ap);
             if (!longflag) value = (int)value;
-            append_formatted(b, n, &pos, left, zero, alt, width, precision, spec, value,
-                             0.0);
+            append_formatted(b, n, &pos, left, zero, alt, width, precision, spec, plus,
+                             value, 0.0);
         }
         else if (spec == 'u' || spec == 'x' || spec == 'X' || spec == 'o')
         {
             value = next_va_long(ap);
             if (!longflag) value = (unsigned int)value;
-            append_formatted(b, n, &pos, left, zero, alt, width, precision, spec, value,
-                             0.0);
+            append_formatted(b, n, &pos, left, zero, alt, width, precision, spec, plus,
+                             value, 0.0);
         }
         else if (spec == 'c')
-            append_formatted(b, n, &pos, left, zero, alt, width, precision, spec,
+            append_formatted(b, n, &pos, left, zero, alt, width, precision, spec, plus,
                              (int)next_va_long(ap), 0.0);
         else
             append_char(b, n, &pos, spec);
