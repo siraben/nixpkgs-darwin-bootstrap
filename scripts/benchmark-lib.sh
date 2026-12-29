@@ -36,29 +36,8 @@ benchmark_record_input_tree() {
     fi
   done
 
-  printf 'sha256\tbytes\tmode_octal\tpath\n' > "$input_manifest_output"
-  {
-    for input_manifest_root do
-      if [ -d "$input_manifest_root" ]; then
-        find -L "$input_manifest_root" -type f -print
-      elif [ -f "$input_manifest_root" ]; then
-        printf '%s\n' "$input_manifest_root"
-      else
-        echo "unsupported benchmark input type: $input_manifest_root" >&2
-        return 1
-      fi
-    done
-  } | LC_ALL=C sort -u |
-    while IFS= read -r input_manifest_path; do
-      input_manifest_hash="$(
-        shasum -a 256 "$input_manifest_path" | awk '{ print $1 }'
-      )"
-      input_manifest_bytes="$(wc -c < "$input_manifest_path" | tr -d ' ')"
-      input_manifest_mode="$(/usr/bin/stat -f '%OLp' "$input_manifest_path")"
-      printf '%s\t%s\t%s\t%s\n' \
-        "$input_manifest_hash" "$input_manifest_bytes" "$input_manifest_mode" \
-        "$input_manifest_path"
-    done >> "$input_manifest_output"
+  find -L "$@" -type f -print0 |
+    python3 "$ROOT/scripts/benchmark-manifest.py" >"$input_manifest_output"
 }
 
 benchmark_spotlight_cpu() {

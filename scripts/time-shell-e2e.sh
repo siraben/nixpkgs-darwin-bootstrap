@@ -55,6 +55,7 @@ benchmark_guard /bin/bash
 benchmark_record_harness_files "$LOGDIR/harness-files.tsv" \
   "$ROOT/scripts/guard-build.py" \
   "$ROOT/scripts/benchmark-lib.sh" \
+  "$ROOT/scripts/benchmark-manifest.py" \
   "$ROOT/scripts/time-shell-e2e.sh" \
   "$ROOT/scripts/summarize-timings.py" \
   "$ROOT/scripts/summarize-process-snapshots.py" \
@@ -120,48 +121,6 @@ record_environment() {
     echo "required_power_mode=${BENCHMARK_REQUIRED_POWER_MODE:-unlocked}"
     pmset -g therm 2>/dev/null | sed 's/^/thermal_/' || true
   } > "$output"
-}
-
-hash_tree() {
-  local tree="$1"
-  local output="$2"
-  (
-    cd "$tree"
-    find . -type f -print | LC_ALL=C sort |
-      while IFS= read -r path; do
-        shasum -a 256 "$path" | awk -v path="$path" '{ print $1 "  " path }'
-      done
-  ) > "$output"
-}
-
-manifest_tree() {
-  local tree="$1"
-  local output="$2"
-  (
-    cd "$tree"
-    printf 'type\tmode_octal\tbytes\tsha256\tlink_target\tpath\n'
-    find . -mindepth 1 -print | LC_ALL=C sort |
-      while IFS= read -r path; do
-        local type mode bytes hash link_target
-        mode="$(/usr/bin/stat -f '%OLp' "$path")"
-        bytes="$(/usr/bin/stat -f '%z' "$path")"
-        hash=
-        link_target=
-        if [[ -L "$path" ]]; then
-          type="symlink"
-          link_target="$(readlink "$path")"
-        elif [[ -f "$path" ]]; then
-          type="file"
-          hash="$(shasum -a 256 "$path" | awk '{ print $1 }')"
-        elif [[ -d "$path" ]]; then
-          type="directory"
-        else
-          type="other"
-        fi
-        printf '%s\t%s\t%s\t%s\t%s\t%s\n' \
-          "$type" "$mode" "$bytes" "$hash" "$link_target" "$path"
-      done
-  ) > "$output"
 }
 
 record_environment "$LOGDIR/environment.txt"
@@ -244,8 +203,12 @@ while ((accepted < RUNS)); do
       > "$run_dir/goal.log" 2>&1
     goal_rc=$?
     set -e
-    hash_tree "$TARGET_ROOT" "$run_dir/target-sha256.txt"
-    manifest_tree "$TARGET_ROOT" "$run_dir/target-manifest.tsv"
+    reports=$(cd "$run_dir" && pwd)
+    (
+      cd "$TARGET_ROOT"
+      find . -mindepth 1 -print0 |
+        python3 "$ROOT/scripts/benchmark-manifest.py" --outputs "$reports"
+    )
     du -sk "$TARGET_ROOT" | awk '{ print $1 * 1024 }' > "$run_dir/target-bytes.txt"
   else
     echo 0 > "$run_dir/target-bytes.txt"
