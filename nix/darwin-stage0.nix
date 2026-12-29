@@ -33,9 +33,9 @@ let
               // lib.optionalAttrs intel { gnumake = make; };
           };
         };
-      # Bootstrap Clang exposes the entire tool bundle in bin. Put Make
-      # before the compiler in the native inputs. Nixpkgs prepends both
-      # to initialPath when it sets up a build.
+      # The bootstrap compiler also brings Make and Coreutils onto PATH.
+      # Nixpkgs searches native inputs before initialPath, so put the
+      # seed builds before the compiler here.
       stage1 =
         prev:
         let
@@ -45,7 +45,11 @@ let
         stage
         // {
           stdenv = stage.stdenv.override (old: {
-            extraNativeBuildInputs = [ prev.gnumake ] ++ old.extraNativeBuildInputs;
+            extraNativeBuildInputs = [
+              prev.gnumake
+              seed.coreutils
+            ]
+            ++ old.extraNativeBuildInputs;
           });
         };
     in
@@ -85,11 +89,14 @@ assert selected.drvPath == seed.expand-response-params.drvPath;
       printf '%s\n' "-DVALUE=42" > flags
       printf '%s\n' '@flags "file name.c" -o answer' > arguments
       ${pkgs.lib.optionalString intel ''
-        if [ "$(command -v make)" != "${make}/bin/make" ]; then
-          echo "expected ${make}/bin/make on PATH" >&2
-          type -a make >&2
-          exit 1
-        fi
+        for tool in ${make}/bin/make ${seed.coreutils}/bin/{cp,install,mkdir,rm,tr}; do
+          name=''${tool##*/}
+          if [ "$(command -v "$name")" != "$tool" ]; then
+            echo "expected $tool on PATH" >&2
+            type -a "$name" >&2
+            exit 1
+          fi
+        done
       ''}
       printf 'answer:\n\t%s\n' '${wrapper}/bin/clang @arguments' > Makefile
       make
