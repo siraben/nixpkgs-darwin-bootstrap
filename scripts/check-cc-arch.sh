@@ -11,3 +11,8 @@ if "$cc" || "$cc" empty.c || "$cc" missing.c unexpected.M1 || "$cc" empty.c .; t
     exit 1
 fi
 test ! -e unexpected.M1
+
+# The token reader must stop at end of input inside a comment.
+printf '/*' > unfinished.c
+"$cc" unfinished.c comment.M1
+cmp program.M1 comment.M1
