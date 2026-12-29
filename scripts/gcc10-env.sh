@@ -42,7 +42,10 @@ export AR_FOR_BUILD="$AR" RANLIB_FOR_BUILD="$RANLIB"
 gcc10_build_make() (
     cd "$GCC10_BUILD" || exit 1
     jobs=${BOOT_GCC10_JOBS:-1}
-    case "$jobs" in ''|0|*[!0-9]*) echo "invalid GCC 10 parallelism: $jobs" >&2; exit 2 ;; esac
+    case "$jobs" in '' | 0 | *[!0-9]*)
+        echo "invalid GCC 10 parallelism: $jobs" >&2; exit 2
+        ;;
+    esac
     exec "$MAKE" "$@" -j"$jobs" MAKEINFO=true \
         "TARGET-gcc=cc1 xgcc libgcc-support GCC_PASSES=xgcc STMP_FIXINC=" \
         NATIVE_SYSTEM_HEADER_DIR="$GCC10_SYS" \

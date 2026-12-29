@@ -19,46 +19,46 @@ NIX_CORES="${NIX_CORES:-4}"
 NIX_PRINT_BUILD_LOGS="${NIX_PRINT_BUILD_LOGS:-0}"
 
 case "$MODE" in
-  build | fresh | rebuild) ;;
-  *)
-    echo "MODE must be 'build', 'fresh', or 'rebuild' (got '$MODE')" >&2
-    exit 2
-    ;;
+    build | fresh | rebuild) ;;
+    *)
+        echo "MODE must be 'build', 'fresh', or 'rebuild' (got '$MODE')" >&2
+        exit 2
+        ;;
 esac
 
 case "$NIX_PRINT_BUILD_LOGS" in
-  0) NIX_LOG_ARGS= ;;
-  1) NIX_LOG_ARGS=--print-build-logs ;;
-  *)
-    echo "NIX_PRINT_BUILD_LOGS must be 0 or 1" >&2; exit 2
-    ;;
+    0) NIX_LOG_ARGS= ;;
+    1) NIX_LOG_ARGS=--print-build-logs ;;
+    *)
+        echo "NIX_PRINT_BUILD_LOGS must be 0 or 1" >&2; exit 2
+        ;;
 esac
 
 case "$CHECK_INTERVAL_SECONDS" in
-  '' | *[!0-9]*)
-    echo "CHECK_INTERVAL_SECONDS must be a positive integer (got '$CHECK_INTERVAL_SECONDS')" >&2
-    exit 2
-    ;;
-  0)
-    echo "CHECK_INTERVAL_SECONDS must be greater than zero" >&2
-    exit 2
-    ;;
+    '' | *[!0-9]*)
+        echo "CHECK_INTERVAL_SECONDS must be a positive integer (got '$CHECK_INTERVAL_SECONDS')" >&2
+        exit 2
+        ;;
+    0)
+        echo "CHECK_INTERVAL_SECONDS must be greater than zero" >&2
+        exit 2
+        ;;
 esac
 
 for boolean_setting in "$NIX_SANDBOX" "$NIX_SUBSTITUTE"; do
-  case "$boolean_setting" in
-    true | false) ;;
-    *)
-      echo "NIX_SANDBOX and NIX_SUBSTITUTE must be true or false" >&2; exit 2
-      ;;
-  esac
+    case "$boolean_setting" in
+        true | false) ;;
+        *)
+            echo "NIX_SANDBOX and NIX_SUBSTITUTE must be true or false" >&2; exit 2
+            ;;
+    esac
 done
 for numeric_setting in "$NIX_MAX_JOBS" "$NIX_CORES"; do
-  case "$numeric_setting" in
-    '' | *[!0-9]* | 0)
-      echo "NIX_MAX_JOBS and NIX_CORES must be positive integers" >&2; exit 2
-      ;;
-  esac
+    case "$numeric_setting" in
+        '' | *[!0-9]* | 0)
+            echo "NIX_MAX_JOBS and NIX_CORES must be positive integers" >&2; exit 2
+            ;;
+    esac
 done
 
 mkdir -p "$LOGDIR/stages"
@@ -66,51 +66,51 @@ benchmark_guard /bin/sh
 . "$ROOT/scripts/nix-bootstrap-env.sh"
 
 {
-  echo "started=$(date -Iseconds)"
-  echo "system=$SYSTEM"
-  echo "mode=$MODE"
-  echo "root=$ROOT"
-  echo "flake_ref=$FLAKE_REF"
-  echo "uname=$(uname -a)"
-  echo "macos=$(sw_vers -productVersion) build=$(sw_vers -buildVersion)"
-  echo "cpu=$(sysctl -n machdep.cpu.brand_string)"
-  echo "model=$(sysctl -n hw.model)"
-  echo "mem_bytes=$(sysctl -n hw.memsize)"
-  echo "ncpu=$(sysctl -n hw.ncpu) physical=$(sysctl -n hw.physicalcpu) logical=$(sysctl -n hw.logicalcpu)"
-  echo "check_interval_seconds=$CHECK_INTERVAL_SECONDS"
-  echo "nix_sandbox=$NIX_SANDBOX"
-  echo "nix_substitute=$NIX_SUBSTITUTE"
-  echo "nix_max_jobs=$NIX_MAX_JOBS"
-  echo "nix_cores=$NIX_CORES"
-  echo "print_build_logs=$NIX_PRINT_BUILD_LOGS"
-  echo "active_power_mode=$(benchmark_power_mode)"
-  echo "required_power_mode=${BENCHMARK_REQUIRED_POWER_MODE:-unlocked}"
-  pmset -g therm 2> /dev/null | sed 's/^/thermal_/' || true
-  echo "nix=$(nix --version)"
-  nix config show \
-    --option sandbox "$NIX_SANDBOX" \
-    --option substitute "$NIX_SUBSTITUTE" \
-    --option max-jobs "$NIX_MAX_JOBS" \
-    --option cores "$NIX_CORES" 2> /dev/null |
-    grep -E '^(allowed-impure-host-deps|build-poll-interval|cores|extra-platforms|max-jobs|max-silent-time|sandbox|sandbox-fallback|sandbox-paths|substitute|substituters|timeout|trusted-substituters) =' |
-    sed 's/^/nix_config_/' || true
+    echo "started=$(date -Iseconds)"
+    echo "system=$SYSTEM"
+    echo "mode=$MODE"
+    echo "root=$ROOT"
+    echo "flake_ref=$FLAKE_REF"
+    echo "uname=$(uname -a)"
+    echo "macos=$(sw_vers -productVersion) build=$(sw_vers -buildVersion)"
+    echo "cpu=$(sysctl -n machdep.cpu.brand_string)"
+    echo "model=$(sysctl -n hw.model)"
+    echo "mem_bytes=$(sysctl -n hw.memsize)"
+    echo "ncpu=$(sysctl -n hw.ncpu) physical=$(sysctl -n hw.physicalcpu) logical=$(sysctl -n hw.logicalcpu)"
+    echo "check_interval_seconds=$CHECK_INTERVAL_SECONDS"
+    echo "nix_sandbox=$NIX_SANDBOX"
+    echo "nix_substitute=$NIX_SUBSTITUTE"
+    echo "nix_max_jobs=$NIX_MAX_JOBS"
+    echo "nix_cores=$NIX_CORES"
+    echo "print_build_logs=$NIX_PRINT_BUILD_LOGS"
+    echo "active_power_mode=$(benchmark_power_mode)"
+    echo "required_power_mode=${BENCHMARK_REQUIRED_POWER_MODE:-unlocked}"
+    pmset -g therm 2> /dev/null | sed 's/^/thermal_/' || true
+    echo "nix=$(nix --version)"
+    nix config show \
+        --option sandbox "$NIX_SANDBOX" \
+        --option substitute "$NIX_SUBSTITUTE" \
+        --option max-jobs "$NIX_MAX_JOBS" \
+        --option cores "$NIX_CORES" 2> /dev/null |
+        grep -E '^(allowed-impure-host-deps|build-poll-interval|cores|extra-platforms|max-jobs|max-silent-time|sandbox|sandbox-fallback|sandbox-paths|substitute|substituters|timeout|trusted-substituters) =' |
+        sed 's/^/nix_config_/' || true
 } > "$LOGDIR/hardware.txt"
 uptime > "$LOGDIR/uptime-before.txt"
 ps -axo pid,ppid,etime,%cpu,%mem,state,command > "$LOGDIR/processes-before.txt"
 
 DEFAULT_STAGES_FILE="$ROOT/scripts/nix-bootstrap-stages.txt"
 if [ -n "${STAGES_FILE:-}" ]; then
-  cp "$STAGES_FILE" "$LOGDIR/stages.txt"
+    cp "$STAGES_FILE" "$LOGDIR/stages.txt"
 else
-  cp "$DEFAULT_STAGES_FILE" "$LOGDIR/stages.txt"
+    cp "$DEFAULT_STAGES_FILE" "$LOGDIR/stages.txt"
 fi
 benchmark_record_harness_files "$LOGDIR/harness-files.tsv" \
-  "$ROOT/scripts/guard-build.py" \
-  "$ROOT/scripts/benchmark-lib.sh" \
-  "$ROOT/scripts/nix-bootstrap-env.sh" \
-  "$ROOT/nix/scripts/darwin/orchestration-host-deps.nix" \
-  "$ROOT/scripts/time-nix-e2e.sh" \
-  "$LOGDIR/stages.txt"
+    "$ROOT/scripts/guard-build.py" \
+    "$ROOT/scripts/benchmark-lib.sh" \
+    "$ROOT/scripts/nix-bootstrap-env.sh" \
+    "$ROOT/nix/scripts/darwin/orchestration-host-deps.nix" \
+    "$ROOT/scripts/time-nix-e2e.sh" \
+    "$LOGDIR/stages.txt"
 
 printf 'index\tstage\tstarted\tended\telapsed_seconds\texit_code\tclient_real_seconds\tclient_user_seconds\tclient_sys_seconds\tclient_max_rss_bytes\toutput_bytes\toutput_paths\tnar_hashes\tlog\n' > "$LOGDIR/stages.tsv"
 
@@ -121,30 +121,30 @@ if ! names=$(awk '
   NF != 1 || $1 !~ /^[a-zA-Z0-9_+.-]+$/ || seen[$1]++ { exit 1 }
   { printf "\"%s\" ", $1 }
 ' "$LOGDIR/stages.txt") || [ -z "$names" ]; then
-  echo "expected one unique package name per line in $LOGDIR/stages.txt" >&2
-  exit 2
+    echo "expected one unique package name per line in $LOGDIR/stages.txt" >&2
+    exit 2
 fi
 
 # A fixed-output path includes its name as well as its content hash.
 # Renaming the verified seed rebuilds its consumers. Release archives
 # and the independent Nixpkgs control can stay in the store.
 case "$MODE" in
-  fresh)
-    case "$SYSTEM" in
-      x86_64-darwin | aarch64-darwin) ;;
-      *)
-        echo "no Darwin bootstrap for $SYSTEM" >&2; exit 2
+    fresh)
+        case "$SYSTEM" in
+            x86_64-darwin | aarch64-darwin) ;;
+            *)
+                echo "no Darwin bootstrap for $SYSTEM" >&2; exit 2
+                ;;
+        esac
+        tag="timing-$(date +%s)-$$"
+        echo "seed_tag=$tag" >> "$LOGDIR/hardware.txt"
+        source_ref="$FLAKE_REF#lib.freshBootstrap"
+        select="input \"$tag\""
         ;;
-    esac
-    tag="timing-$(date +%s)-$$"
-    echo "seed_tag=$tag" >> "$LOGDIR/hardware.txt"
-    source_ref="$FLAKE_REF#lib.freshBootstrap"
-    select="input \"$tag\""
-    ;;
-  *)
-    source_ref="$FLAKE_REF#packages.$SYSTEM"
-    select=input
-    ;;
+    *)
+        source_ref="$FLAKE_REF#packages.$SYSTEM"
+        select=input
+        ;;
 esac
 nix eval --raw "$source_ref" --apply "
   input:
@@ -158,26 +158,26 @@ nix eval --raw "$source_ref" --apply "
 # outputs or derivations to obtain a cold compiler chain.
 printf 'stage\tcached\toutput\n' > "$LOGDIR/cache.tsv"
 while read -r stage drv; do
-  outputs=$(nix-store --query --outputs "$drv")
-  test -n "$outputs"
-  for output in $outputs; do
-    cached=no
-    if nix-store --check-validity "$output" > /dev/null 2>&1; then
-      cached=yes
-    fi
-    printf '%s\t%s\t%s\n' "$stage" "$cached" "$output" >> "$LOGDIR/cache.tsv"
-    case "$MODE:$cached:$stage" in
-      rebuild:no:*)
-        echo "build $stage before running a rebuild comparison" >&2
-        exit 1
-        ;;
-      fresh:yes:gcc10-source | fresh:yes:gcc-latest-source | fresh:yes:gnu-hello-nixpkgs-gcc) ;;
-      fresh:yes:*)
-        echo "unexpected cached output for fresh stage $stage: $output" >&2
-        exit 1
-        ;;
-    esac
-  done
+    outputs=$(nix-store --query --outputs "$drv")
+    test -n "$outputs"
+    for output in $outputs; do
+        cached=no
+        if nix-store --check-validity "$output" > /dev/null 2>&1; then
+            cached=yes
+        fi
+        printf '%s\t%s\t%s\n' "$stage" "$cached" "$output" >> "$LOGDIR/cache.tsv"
+        case "$MODE:$cached:$stage" in
+            rebuild:no:*)
+                echo "build $stage before running a rebuild comparison" >&2
+                exit 1
+                ;;
+            fresh:yes:gcc10-source | fresh:yes:gcc-latest-source | fresh:yes:gnu-hello-nixpkgs-gcc) ;;
+            fresh:yes:*)
+                echo "unexpected cached output for fresh stage $stage: $output" >&2
+                exit 1
+                ;;
+        esac
+    done
 done < "$LOGDIR/plan.tsv"
 
 benchmark_require_disk_headroom "$LOGDIR/disk-headroom.tsv" /nix/store
@@ -187,24 +187,24 @@ benchmark_start_monitor "$LOGDIR/workload-monitor.tsv"
 # Keep the build in the foreground. Polling it from the timer used to
 # round even a subsecond stage up to a full five-second sleep.
 report_progress() {
-  start_epoch="$(date +%s)"
-  while :; do
-    sleep "$CHECK_INTERVAL_SECONDS" &
-    delay=$!
-    trap 'kill "$delay" 2>/dev/null || true; exit 0' HUP INT TERM
-    wait "$delay" || return 0
-    running=$(($(date +%s) - start_epoch))
-    echo "   still running: stage=$stage elapsed_seconds=$running log=$log"
-    echo "heartbeat=$(date -Iseconds) elapsed_seconds=$running" >> "$log"
-  done
+    start_epoch="$(date +%s)"
+    while :; do
+        sleep "$CHECK_INTERVAL_SECONDS" &
+        delay=$!
+        trap 'kill "$delay" 2>/dev/null || true; exit 0' HUP INT TERM
+        wait "$delay" || return 0
+        running=$(($(date +%s) - start_epoch))
+        echo "   still running: stage=$stage elapsed_seconds=$running log=$log"
+        echo "heartbeat=$(date -Iseconds) elapsed_seconds=$running" >> "$log"
+    done
 }
 
 stop_progress() {
-  if [ -n "${reporter:-}" ]; then
-    kill "$reporter" 2> /dev/null || true
-    wait "$reporter" 2> /dev/null || true
-    reporter=
-  fi
+    if [ -n "${reporter:-}" ]; then
+        kill "$reporter" 2> /dev/null || true
+        wait "$reporter" 2> /dev/null || true
+        reporter=
+    fi
 }
 
 trap 'stop_progress; benchmark_stop_monitor' EXIT
@@ -213,90 +213,90 @@ trap 'exit 130' HUP INT TERM
 index=0
 total_start_ns="$(date +%s%N)"
 while read -r stage drv; do
-  index=$((index + 1))
-  log="$LOGDIR/stages/$(printf '%02d' "$index")-$stage.log"
-  ref="$drv^*"
-  /bin/df -k /nix/store > "$log.disk-before.txt"
-  benchmark_record_memory_state "$log.memory-before.txt"
+    index=$((index + 1))
+    log="$LOGDIR/stages/$(printf '%02d' "$index")-$stage.log"
+    ref="$drv^*"
+    /bin/df -k /nix/store > "$log.disk-before.txt"
+    benchmark_record_memory_state "$log.memory-before.txt"
 
-  echo "== [$index] $stage =="
-  echo "   log: $log"
+    echo "== [$index] $stage =="
+    echo "   log: $log"
 
-  set -- nix build "$ref" --no-link \
-    --option sandbox "$NIX_SANDBOX" --option substitute "$NIX_SUBSTITUTE" \
-    --option max-jobs "$NIX_MAX_JOBS" --option cores "$NIX_CORES"
-  if [ "$MODE" = rebuild ]; then set -- "$@" --rebuild; fi
-  if [ -n "$NIX_LOG_ARGS" ]; then set -- "$@" "$NIX_LOG_ARGS"; fi
-  started="$(date -Iseconds)"
-  {
-    echo "started=$started"
-    echo "stage=$stage"
-    echo "ref=$ref"
-    echo "command=$*"
-  } > "$log"
-  report_progress &
-  reporter=$!
-  rc=0
-  start_ns="$(date +%s%N)"
-  /usr/bin/time -l -o "$log.client" "$@" >> "$log" 2>&1 || rc=$?
-  end_ns="$(date +%s%N)"
-  ended="$(date -Iseconds)"
-  stop_progress
-  benchmark_record_memory_state "$log.memory-after.txt"
-  /bin/df -k /nix/store > "$log.disk-after.txt"
-  # Nix retains daemon-side builder logs.  Export the selected derivation's
-  # log after stopping the clock so log transport and disk I/O do not perturb
-  # the default timing measurement.
-  nix log "$drv" > "$log.builder" 2>&1 || true
-  elapsed="$(awk -v start="$start_ns" -v end="$end_ns" 'BEGIN { printf "%.9f", (end - start) / 1000000000 }')"
-  client_real="$(awk '/ real .* user .* sys/ { value=$1 } END { print value }' "$log.client")"
-  client_user="$(awk '/ real .* user .* sys/ { value=$3 } END { print value }' "$log.client")"
-  client_sys="$(awk '/ real .* user .* sys/ { value=$5 } END { print value }' "$log.client")"
-  client_rss="$(awk '/maximum resident set size/ { value=$1 } END { print value }' "$log.client")"
-  output_paths=
-  output_bytes=0
-  nar_hashes=
-  if [ "$rc" -eq 0 ]; then
-    while IFS= read -r out_path; do
-      [ -n "$out_path" ] || continue
-      path_bytes="$(du -sk "$out_path" | awk '{ print $1 * 1024 }')"
-      output_bytes=$((output_bytes + path_bytes))
-      path_hash="$(nix hash path "$out_path")"
-      if [ -n "$output_paths" ]; then
-        output_paths="$output_paths,$out_path"
-        nar_hashes="$nar_hashes,$path_hash"
-      else
-        output_paths="$out_path"
-        nar_hashes="$path_hash"
-      fi
-    done << EOF
+    set -- nix build "$ref" --no-link \
+        --option sandbox "$NIX_SANDBOX" --option substitute "$NIX_SUBSTITUTE" \
+        --option max-jobs "$NIX_MAX_JOBS" --option cores "$NIX_CORES"
+    if [ "$MODE" = rebuild ]; then set -- "$@" --rebuild; fi
+    if [ -n "$NIX_LOG_ARGS" ]; then set -- "$@" "$NIX_LOG_ARGS"; fi
+    started="$(date -Iseconds)"
+    {
+        echo "started=$started"
+        echo "stage=$stage"
+        echo "ref=$ref"
+        echo "command=$*"
+    } > "$log"
+    report_progress &
+    reporter=$!
+    rc=0
+    start_ns="$(date +%s%N)"
+    /usr/bin/time -l -o "$log.client" "$@" >> "$log" 2>&1 || rc=$?
+    end_ns="$(date +%s%N)"
+    ended="$(date -Iseconds)"
+    stop_progress
+    benchmark_record_memory_state "$log.memory-after.txt"
+    /bin/df -k /nix/store > "$log.disk-after.txt"
+    # Nix retains daemon-side builder logs.  Export the selected derivation's
+    # log after stopping the clock so log transport and disk I/O do not perturb
+    # the default timing measurement.
+    nix log "$drv" > "$log.builder" 2>&1 || true
+    elapsed="$(awk -v start="$start_ns" -v end="$end_ns" 'BEGIN { printf "%.9f", (end - start) / 1000000000 }')"
+    client_real="$(awk '/ real .* user .* sys/ { value=$1 } END { print value }' "$log.client")"
+    client_user="$(awk '/ real .* user .* sys/ { value=$3 } END { print value }' "$log.client")"
+    client_sys="$(awk '/ real .* user .* sys/ { value=$5 } END { print value }' "$log.client")"
+    client_rss="$(awk '/maximum resident set size/ { value=$1 } END { print value }' "$log.client")"
+    output_paths=
+    output_bytes=0
+    nar_hashes=
+    if [ "$rc" -eq 0 ]; then
+        while IFS= read -r out_path; do
+            [ -n "$out_path" ] || continue
+            path_bytes="$(du -sk "$out_path" | awk '{ print $1 * 1024 }')"
+            output_bytes=$((output_bytes + path_bytes))
+            path_hash="$(nix hash path "$out_path")"
+            if [ -n "$output_paths" ]; then
+                output_paths="$output_paths,$out_path"
+                nar_hashes="$nar_hashes,$path_hash"
+            else
+                output_paths="$out_path"
+                nar_hashes="$path_hash"
+            fi
+        done << EOF
 $(nix-store -q --outputs "$drv")
 EOF
-  fi
-  {
-    echo "ended=$ended"
-    echo "exit_code=$rc"
-    echo "elapsed_seconds=$elapsed"
-  } >> "$log"
-  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
-    "$index" "$stage" "$started" "$ended" "$elapsed" "$rc" \
-    "${client_real:-}" "${client_user:-}" "${client_sys:-}" "${client_rss:-}" \
-    "$output_bytes" "$output_paths" "$nar_hashes" "$log" >> "$LOGDIR/stages.tsv"
+    fi
+    {
+        echo "ended=$ended"
+        echo "exit_code=$rc"
+        echo "elapsed_seconds=$elapsed"
+    } >> "$log"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+        "$index" "$stage" "$started" "$ended" "$elapsed" "$rc" \
+        "${client_real:-}" "${client_user:-}" "${client_sys:-}" "${client_rss:-}" \
+        "$output_bytes" "$output_paths" "$nar_hashes" "$log" >> "$LOGDIR/stages.tsv"
 
-  if [ "$rc" -ne 0 ]; then
-    echo "stage failed: $stage (exit $rc)" >&2
-    echo "log: $log" >&2
-    tail -n 80 "$log" >&2 || true
-    exit "$rc"
-  fi
+    if [ "$rc" -ne 0 ]; then
+        echo "stage failed: $stage (exit $rc)" >&2
+        echo "log: $log" >&2
+        tail -n 80 "$log" >&2 || true
+        exit "$rc"
+    fi
 done < "$LOGDIR/plan.tsv"
 
 total_end_ns="$(date +%s%N)"
 {
-  echo "ended=$(date -Iseconds)"
-  awk -v start="$total_start_ns" -v end="$total_end_ns" \
-    'BEGIN { printf "total_elapsed_seconds=%.9f\n", (end - start) / 1000000000 }'
-  echo "stage_count=$index"
+    echo "ended=$(date -Iseconds)"
+    awk -v start="$total_start_ns" -v end="$total_end_ns" \
+        'BEGIN { printf "total_elapsed_seconds=%.9f\n", (end - start) / 1000000000 }'
+    echo "stage_count=$index"
 } >> "$LOGDIR/hardware.txt"
 pmset -g therm > "$LOGDIR/thermal-after.txt" 2>&1 || true
 uptime > "$LOGDIR/uptime-after.txt"
@@ -306,13 +306,13 @@ trap - EXIT HUP INT TERM
 
 quality_rc=0
 if ! benchmark_assess_monitor "$LOGDIR/workload-monitor.tsv" "$LOGDIR/workload-quality.txt"; then
-  quality_rc=75
+    quality_rc=75
 fi
 
 echo "logs: $LOGDIR"
 echo "summary: $LOGDIR/stages.tsv"
 if [ "$quality_rc" -ne 0 ]; then
-  echo "measurement rejected: monitored background activity exceeded the acceptance limit" >&2
-  echo "quality: $LOGDIR/workload-quality.txt" >&2
-  exit "$quality_rc"
+    echo "measurement rejected: monitored background activity exceeded the acceptance limit" >&2
+    echo "quality: $LOGDIR/workload-quality.txt" >&2
+    exit "$quality_rc"
 fi

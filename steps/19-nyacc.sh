@@ -13,6 +13,6 @@ tar -xzf "$tarball" --strip-components=1
 
 # Mes represents parameters as procedures. Its association lists implement
 # the persistent maps that NYACC uses for C preprocessor definitions.
-boot-patch -p1 <"$SOURCES/mes-darwin/nyacc.patch"
+boot-patch -p1 < "$SOURCES/mes-darwin/nyacc.patch"
 mkdir -p module/ice-9
 cp "$SOURCES/mes-darwin/vlist.scm" module/ice-9/

@@ -21,14 +21,16 @@
 # committed copy if the inputs changed.
 set -euo pipefail
 
-cd "$(dirname "$0")/../.."   # the nix/ tree
+cd "$(dirname "$0")/../.." # the nix/ tree
 
-P=$(nix path-info .#packages.x86_64-darwin.gcc-latest-strict 2>/dev/null) || {
-  echo "regen-gcc-modern-sysroot: build .#gcc-latest-strict first" >&2
-  exit 1
+P=$(nix path-info .#packages.x86_64-darwin.gcc-latest-strict 2> /dev/null) || {
+    echo "regen-gcc-modern-sysroot: build .#gcc-latest-strict first" >&2
+    exit 1
 }
 src="$P/x86_64-apple-darwin/include"
-[ -d "$src" ] || { echo "no prepared sysroot at $src" >&2; exit 1; }
+[ -d "$src" ] || {
+    echo "no prepared sysroot at $src" >&2; exit 1
+}
 
 dst=bootstrap/headers/gcc-modern-sysroot
 rm -rf "$dst"

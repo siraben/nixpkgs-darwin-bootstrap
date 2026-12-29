@@ -17,7 +17,7 @@
 # .hex0 source keeps the self-hosted output validly signed.
 set -euo pipefail
 
-cd "$(dirname "$0")/../.."   # the nix/ tree
+cd "$(dirname "$0")/../.." # the nix/ tree
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
@@ -27,7 +27,7 @@ cp "$tmp/seed-unsigned" "$tmp/seed"
 codesign -s - -i hex0-aarch64-darwin -f "$tmp/seed"
 chmod 755 "$tmp/seed"
 python3 scripts/stage0/aarch64-seed-emit-hex0.py "$tmp/seed" "$tmp/hex0.o" \
-  "$tmp/hex0-aarch64-darwin.hex0"
+    "$tmp/hex0-aarch64-darwin.hex0"
 
 # self-host gate: the seed must reproduce itself from the emitted source
 "$tmp/seed" "$tmp/hex0-aarch64-darwin.hex0" "$tmp/seed-self"

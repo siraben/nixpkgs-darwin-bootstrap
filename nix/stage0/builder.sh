@@ -13,9 +13,9 @@ for archive in $archives; do
 done
 if [ -n "$seed" ]; then
     ln -s "$seed" "$out/bin/hex0"
-    printf '48 65 6c # comment\n6c 6f 0a\n' >hello.hex0
+    printf '48 65 6c # comment\n6c 6f 0a\n' > hello.hex0
     hex0 hello.hex0 hello
-    printf 'Hello\n' >expected
+    printf 'Hello\n' > expected
     cmp expected hello
 fi
 # Stages may share an ancestor. Never silently prefer one input over
@@ -54,8 +54,8 @@ export BOOT_GCC46_JOBS
 export BOOT_SIGN_EXECUTABLES=1
 while read -r step outputs; do
     echo "== $step =="
-    /bin/sh "$inputs/scripts/run-bootstrap-step.sh" "$inputs/steps/$step" "$outputs" </dev/null
-done <<EOF
+    /bin/sh "$inputs/scripts/run-bootstrap-step.sh" "$inputs/steps/$step" "$outputs" < /dev/null
+done << EOF
 $steps
 EOF
 # Keep the generated C++ headers and static libraries used by g++.

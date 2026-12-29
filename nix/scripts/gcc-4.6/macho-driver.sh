@@ -9,21 +9,21 @@ driver=$compiler/xgcc
 includes=()
 libs=()
 if [ "${0##*/}" = g++ ]; then
-  driver=$compiler/g++
-  cxx=$root/include/c++/$version
-  includes=(-isystem "$cxx" -isystem "$cxx/$target")
-  libs=(-L"$root/lib" -lstdc++ -lsupc++)
+    driver=$compiler/g++
+    cxx=$root/include/c++/$version
+    includes=(-isystem "$cxx" -isystem "$cxx/$target")
+    libs=(-L"$root/lib" -lstdc++ -lsupc++)
 fi
 args=(-B"$compiler/" -B"$libgcc/" -nostdinc "${includes[@]}")
 for arg; do
-  case "$arg" in
-    -c | -S | -E | -M | -MM | -fsyntax-only | -nostdlib | -nodefaultlibs | --version | --help | -dump* | -print-* | -###)
-      exec "$driver" "${args[@]}" "$@" -isystem "$headers"
-      ;;
-  esac
+    case "$arg" in
+        -c | -S | -E | -M | -MM | -fsyntax-only | -nostdlib | -nodefaultlibs | --version | --help | -dump* | -print-* | -###)
+            exec "$driver" "${args[@]}" "$@" -isystem "$headers"
+            ;;
+    esac
 done
 if [ "$#" -eq 1 ] && [ "$1" = -v ]; then exec "$driver" -v; fi
 # The Intel linker otherwise emits unsigned programs. Embed a signature
 # before these generators and compiler drivers run under Rosetta.
 exec "$driver" "${args[@]}" "$@" -isystem "$headers" \
-  -nostartfiles -nodefaultlibs "${libs[@]}" -L"$libgcc" -lgcc -Wl,-adhoc_codesign,-syslibroot,"$sdk" -lSystem
+    -nostartfiles -nodefaultlibs "${libs[@]}" -L"$libgcc" -lgcc -Wl,-adhoc_codesign,-syslibroot,"$sdk" -lSystem

@@ -3,11 +3,15 @@
 # symbol index. Check the archive instead of returning success blindly.
 set -eu
 case "${1:-}" in
-  --version|-V) echo 'boot-ranlib (bootstrap ELF archive validator)'; exit 0 ;;
-  -t|-D|-U) shift ;;
+    --version | -V)
+        echo 'boot-ranlib (bootstrap ELF archive validator)'; exit 0
+        ;;
+    -t | -D | -U) shift ;;
 esac
-[ "$#" -gt 0 ] || { echo 'usage: boot-ranlib archive ...' >&2; exit 2; }
+[ "$#" -gt 0 ] || {
+    echo 'usage: boot-ranlib archive ...' >&2; exit 2
+}
 ar=${BOOT_AR:-${TARGET:?set TARGET or BOOT_AR}/bin/boot-ar}
-for archive do
-    "$ar" t "$archive" >/dev/null
+for archive; do
+    "$ar" t "$archive" > /dev/null
 done

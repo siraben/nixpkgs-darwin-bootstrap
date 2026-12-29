@@ -13,7 +13,7 @@ SYSTEM="${SYSTEM:-x86_64-darwin}"
 FLAKE_REF="${FLAKE_REF:-.}"
 
 usage() {
-  cat <<'EOF'
+    cat << 'EOF'
 usage: audit-bootstrap.sh [options]
   --root DIR       repository worktree to audit
   --out DIR        audit bundle destination
@@ -24,15 +24,30 @@ EOF
 }
 
 while [ "$#" -gt 0 ]; do
-  case "$1" in
-    --root) ROOT="$2"; shift 2 ;;
-    --out) OUTPUT_DIR="$2"; shift 2 ;;
-    --git-tree) AUDIT_GIT_TREE="$2"; shift 2 ;;
-    --system) SYSTEM="$2"; shift 2 ;;
-    --flake-ref) FLAKE_REF="$2"; shift 2 ;;
-    -h|--help) usage; exit 0 ;;
-    *) echo "unknown argument: $1" >&2; usage >&2; exit 2 ;;
-  esac
+    case "$1" in
+        --root)
+            ROOT="$2"; shift 2
+            ;;
+        --out)
+            OUTPUT_DIR="$2"; shift 2
+            ;;
+        --git-tree)
+            AUDIT_GIT_TREE="$2"; shift 2
+            ;;
+        --system)
+            SYSTEM="$2"; shift 2
+            ;;
+        --flake-ref)
+            FLAKE_REF="$2"; shift 2
+            ;;
+        -h | --help)
+            usage; exit 0
+            ;;
+        *)
+            echo "unknown argument: $1" >&2
+            usage >&2; exit 2
+            ;;
+    esac
 done
 
 ROOT="$(cd -- "$ROOT" && pwd)"
@@ -44,24 +59,24 @@ cp "$ROOT/scripts/trust-policy.tsv" "$OUTPUT_DIR/trust-policy.tsv"
 
 failures=0
 fail() {
-  echo "FAIL: $*" | tee -a "$OUTPUT_DIR/failures.txt" >&2
-  failures=$((failures + 1))
+    echo "FAIL: $*" | tee -a "$OUTPUT_DIR/failures.txt" >&2
+    failures=$((failures + 1))
 }
 
 {
-  echo "started=$(date -Iseconds)"
-  echo "commit=$(git -C "$ROOT" rev-parse HEAD)"
-  echo "describe=$(git -C "$ROOT" describe --always --dirty)"
-  echo "system=$SYSTEM"
-  echo "flake_ref=$FLAKE_REF"
-  echo "audit_root=$ROOT"
-  echo "audit_git_tree=$AUDIT_GIT_TREE"
-  echo "uname=$(uname -a)"
-  echo "macos=$(sw_vers -productVersion) build=$(sw_vers -buildVersion)"
-  echo "nix=$(nix --version)"
-  echo "cpu=$(sysctl -n machdep.cpu.brand_string)"
-  echo "model=$(sysctl -n hw.model)"
-  echo "mem_bytes=$(sysctl -n hw.memsize)"
+    echo "started=$(date -Iseconds)"
+    echo "commit=$(git -C "$ROOT" rev-parse HEAD)"
+    echo "describe=$(git -C "$ROOT" describe --always --dirty)"
+    echo "system=$SYSTEM"
+    echo "flake_ref=$FLAKE_REF"
+    echo "audit_root=$ROOT"
+    echo "audit_git_tree=$AUDIT_GIT_TREE"
+    echo "uname=$(uname -a)"
+    echo "macos=$(sw_vers -productVersion) build=$(sw_vers -buildVersion)"
+    echo "nix=$(nix --version)"
+    echo "cpu=$(sysctl -n machdep.cpu.brand_string)"
+    echo "model=$(sysctl -n hw.model)"
+    echo "mem_bytes=$(sysctl -n hw.memsize)"
 } > "$OUTPUT_DIR/environment.txt"
 git -C "$ROOT" status --short > "$OUTPUT_DIR/git-status.txt"
 
@@ -70,39 +85,39 @@ printf 'assembler\ttarget\tresult\n' > "$OUTPUT_DIR/seed-replays.tsv"
 : > "$OUTPUT_DIR/seed-macho-header.txt"
 : > "$OUTPUT_DIR/seed-load-commands.txt"
 for arch in amd64 aarch64; do
-  seed="$ROOT/seed/hex0-$arch-darwin"
-  expected=4096
-  if [ "$arch" = aarch64 ]; then expected=34656; fi
-  if [ ! -f "$seed" ] || [ "$(/usr/bin/stat -f %z "$seed")" != "$expected" ]; then
-    fail "$arch seed is missing or has unexpected size"
-    continue
-  fi
-  if ! /bin/sh "$ROOT/scripts/verify-seed.sh" "$seed.sha256" "$seed"; then
-    fail "$arch seed did not match its pin, skipped execution"
-    continue
-  fi
-  type="$(/usr/bin/file -b "$seed" | tr '\t' ' ')"
-  printf '%s\t%s\t%s\t%s\n' "${seed#"$ROOT/"}" "$expected" "$(cat "$seed.sha256")" "$type" >> "$OUTPUT_DIR/seeds.tsv"
-  otool -hv "$seed" >> "$OUTPUT_DIR/seed-macho-header.txt"
-  otool -l "$seed" >> "$OUTPUT_DIR/seed-load-commands.txt"
-  if [ "$arch" = aarch64 ] && [ "$(sysctl -in hw.optional.arm64)" != 1 ]; then
-    printf 'aarch64\t-\tunsupported-host\n' >> "$OUTPUT_DIR/seed-replays.tsv"
-    continue
-  fi
-  for target in amd64 aarch64; do
-    assembled="$tmp_dir/$arch-to-$target"
-    if "$seed" "$ROOT/nix/hex0/hex0-$target-darwin.hex0" "$assembled" &&
-       cmp "$ROOT/seed/hex0-$target-darwin" "$assembled"; then
-      printf '%s\t%s\tmatch\n' "$arch" "$target" >> "$OUTPUT_DIR/seed-replays.tsv"
-    else
-      fail "$arch assembler failed to reproduce $target"
+    seed="$ROOT/seed/hex0-$arch-darwin"
+    expected=4096
+    if [ "$arch" = aarch64 ]; then expected=34656; fi
+    if [ ! -f "$seed" ] || [ "$(/usr/bin/stat -f %z "$seed")" != "$expected" ]; then
+        fail "$arch seed is missing or has unexpected size"
+        continue
     fi
-  done
+    if ! /bin/sh "$ROOT/scripts/verify-seed.sh" "$seed.sha256" "$seed"; then
+        fail "$arch seed did not match its pin, skipped execution"
+        continue
+    fi
+    type="$(/usr/bin/file -b "$seed" | tr '\t' ' ')"
+    printf '%s\t%s\t%s\t%s\n' "${seed#"$ROOT/"}" "$expected" "$(cat "$seed.sha256")" "$type" >> "$OUTPUT_DIR/seeds.tsv"
+    otool -hv "$seed" >> "$OUTPUT_DIR/seed-macho-header.txt"
+    otool -l "$seed" >> "$OUTPUT_DIR/seed-load-commands.txt"
+    if [ "$arch" = aarch64 ] && [ "$(sysctl -in hw.optional.arm64)" != 1 ]; then
+        printf 'aarch64\t-\tunsupported-host\n' >> "$OUTPUT_DIR/seed-replays.tsv"
+        continue
+    fi
+    for target in amd64 aarch64; do
+        assembled="$tmp_dir/$arch-to-$target"
+        if "$seed" "$ROOT/nix/hex0/hex0-$target-darwin.hex0" "$assembled" &&
+            cmp "$ROOT/seed/hex0-$target-darwin" "$assembled"; then
+            printf '%s\t%s\tmatch\n' "$arch" "$target" >> "$OUTPUT_DIR/seed-replays.tsv"
+        else
+            fail "$arch assembler failed to reproduce $target"
+        fi
+    done
 done
 
 : > "$OUTPUT_DIR/lfs-pointers.txt"
 if rg -l '^version https://git-lfs.github.com/spec/' "$ROOT/nix/hex0/sources" >> "$OUTPUT_DIR/lfs-pointers.txt"; then
-  fail "Git LFS pointer files are present in the materialized stage0 worktree"
+    fail "Git LFS pointer files are present in the materialized stage0 worktree"
 fi
 
 # Nix's git flake fetcher imports Git blobs, not Git LFS-smudged worktree
@@ -110,81 +125,81 @@ fi
 # materialized checkout cannot hide an unusable clean-source bootstrap.
 : > "$OUTPUT_DIR/git-blob-lfs-pointers.txt"
 while IFS= read -r tracked; do
-  case "$tracked" in
-    nix/hex0/sources/*)
-      if [ "$AUDIT_GIT_TREE" = INDEX ]; then
-        first_line="$(git -C "$ROOT" show ":$tracked" | sed -n '1p')"
-      else
-        first_line="$(git -C "$ROOT" show "$AUDIT_GIT_TREE:$tracked" | sed -n '1p')"
-      fi
-      if [ "$first_line" = 'version https://git-lfs.github.com/spec/v1' ]; then
-        echo "$tracked" >> "$OUTPUT_DIR/git-blob-lfs-pointers.txt"
-      fi
-      ;;
-  esac
-done <<EOF
+    case "$tracked" in
+        nix/hex0/sources/*)
+            if [ "$AUDIT_GIT_TREE" = INDEX ]; then
+                first_line="$(git -C "$ROOT" show ":$tracked" | sed -n '1p')"
+            else
+                first_line="$(git -C "$ROOT" show "$AUDIT_GIT_TREE:$tracked" | sed -n '1p')"
+            fi
+            if [ "$first_line" = 'version https://git-lfs.github.com/spec/v1' ]; then
+                echo "$tracked" >> "$OUTPUT_DIR/git-blob-lfs-pointers.txt"
+            fi
+            ;;
+    esac
+done << EOF
 $(git -C "$ROOT" ls-files nix/hex0/sources)
 EOF
 if [ -s "$OUTPUT_DIR/git-blob-lfs-pointers.txt" ]; then
-  fail "committed stage0 Git blobs are LFS pointers and fail through a clean git flake source"
+    fail "committed stage0 Git blobs are LFS pointers and fail through a clean git flake source"
 fi
 
 if [ -d "$ROOT/tarballs" ]; then
-  if ! sh "$ROOT/scripts/tarball-sha256s.sh" > "$OUTPUT_DIR/tarballs.txt" 2>&1; then
-    fail "one or more shell-track tarballs failed hash verification"
-  fi
+    if ! sh "$ROOT/scripts/tarball-sha256s.sh" > "$OUTPUT_DIR/tarballs.txt" 2>&1; then
+        fail "one or more shell-track tarballs failed hash verification"
+    fi
 else
-  echo "tarballs directory absent; source fetch verification not run" > "$OUTPUT_DIR/tarballs.txt"
+    echo "tarballs directory absent; source fetch verification not run" > "$OUTPUT_DIR/tarballs.txt"
 fi
 
 {
-  find "$ROOT"/steps "$ROOT"/scripts "$ROOT"/nix -type f \
-    ! -path '*/vendor/*' \
-    ! -path '*/scripts/impure/*' \
-    ! -path '*/scripts/refactor/*' \
-    ! -path '*/scripts/stage0/legacy/*' \
-    ! -name 'audit-bootstrap.sh' \
-    ! -name 'time-nix-e2e.sh' \
-    ! -name 'time-nix-suite.sh' \
-    ! -name 'time-shell-e2e.sh' \
-    ! -name 'benchmark-lib.sh' \
-    ! -name 'collect-gcc46-provenance.py' \
-    ! -name 'summarize-process-snapshots.py' \
-    ! -name 'summarize-system-state.py' \
-    ! -name 'summarize-timings.py' \
-    -print
-  printf '%s\n' "$ROOT/build.sh" "$ROOT/default.nix" "$ROOT/flake.nix"
+    find "$ROOT"/steps "$ROOT"/scripts "$ROOT"/nix -type f \
+        ! -path '*/vendor/*' \
+        ! -path '*/scripts/impure/*' \
+        ! -path '*/scripts/refactor/*' \
+        ! -path '*/scripts/stage0/legacy/*' \
+        ! -name 'audit-bootstrap.sh' \
+        ! -name 'time-nix-e2e.sh' \
+        ! -name 'time-nix-suite.sh' \
+        ! -name 'time-shell-e2e.sh' \
+        ! -name 'benchmark-lib.sh' \
+        ! -name 'collect-gcc46-provenance.py' \
+        ! -name 'summarize-process-snapshots.py' \
+        ! -name 'summarize-system-state.py' \
+        ! -name 'summarize-timings.py' \
+        -print
+    printf '%s\n' "$ROOT/build.sh" "$ROOT/default.nix" "$ROOT/flake.nix"
 } | LC_ALL=C sort -u > "$OUTPUT_DIR/active-files.txt"
 
 host_pattern='(/usr/bin/(cc|c\+\+|clang|gcc|as|ld|ar|ranlib|awk|perl|python3?|patch|sed)|(^|[^A-Za-z0-9_])(GCC_MODERN_HOST_(CC|CXX)|GCC46_BOOTSTRAP_(HOST_CC|MACHO_CC)|host_compiler|wrapper_host_(cc|cxx|ld))([^A-Za-z0-9_]|$))'
 : > "$OUTPUT_DIR/host-tool-candidates.txt"
 while IFS= read -r source; do
-  rg -n --with-filename --no-heading "$host_pattern" "$source" >> "$OUTPUT_DIR/host-tool-candidates.txt" || true
+    rg -n --with-filename --no-heading "$host_pattern" "$source" >> "$OUTPUT_DIR/host-tool-candidates.txt" || true
 done < "$OUTPUT_DIR/active-files.txt"
 
 source_transform_pattern='(perl .*-[0-9]*p|python[0-9]* .*patch|awk .*(:ELF_data|:HEX2_data|symbol)|sed -i|patch -p|BOOT_PATCH)'
 : > "$OUTPUT_DIR/semantic-transform-candidates.txt"
 while IFS= read -r source; do
-  rg -n --with-filename --no-heading "$source_transform_pattern" "$source" >> "$OUTPUT_DIR/semantic-transform-candidates.txt" || true
+    rg -n --with-filename --no-heading "$source_transform_pattern" "$source" >> "$OUTPUT_DIR/semantic-transform-candidates.txt" || true
 done < "$OUTPUT_DIR/active-files.txt"
 
 if rg -q 'GCC_MODERN_(HOST_|(INPUT|WRAPPER)_HOST_)|host_compiler|host_source_compile' \
-  "$ROOT/nix/scripts/gcc-modern" "$ROOT/nix/gcc-modern"; then
-  fail "modern GCC still exposes host source compilation"
+    "$ROOT/nix/scripts/gcc-modern" "$ROOT/nix/gcc-modern"; then
+    fail "modern GCC still exposes host source compilation"
 fi
 if rg -q 'GCC46_BOOTSTRAP_(HOST_CC|MACHO_CC)|host_compile_source|GCC46_CXX_REUSE_ALL_GCC_OBJECTS' \
-  "$ROOT/nix/scripts/gcc-4.6" "$ROOT/nix/gcc-4.6" "$ROOT/sources/gcc46-scripts" \
-  "$ROOT"/scripts/build-gcc46*.sh; then
-  fail "GCC 4.6 exposes host compilation or a second build with reused objects"
+    "$ROOT/nix/scripts/gcc-4.6" "$ROOT/nix/gcc-4.6" "$ROOT/sources/gcc46-scripts" \
+    "$ROOT"/scripts/build-gcc46*.sh; then
+    fail "GCC 4.6 exposes host compilation or a second build with reused objects"
 fi
 printf 'index\tstage\tscript\tsha256\n' > "$OUTPUT_DIR/shell-stages.tsv"
 index=0
 while read -r name _; do
-  case "$name" in ''|'#'*) continue ;; esac
-  step="$ROOT/steps/$name.sh"
-  index=$((index + 1))
-  printf '%s\t%s\t%s\t%s\n' "$index" "$(basename "$step" .sh)" "${step#"$ROOT/"}" \
-    "$(shasum -a 256 "$step" | awk '{ print $1 }')" >> "$OUTPUT_DIR/shell-stages.tsv"
+    case "$name" in '' | '#'*) continue ;; esac
+    step="$ROOT/steps/$name.sh"
+    index=$((index + 1))
+    printf '%s\t%s\t%s\t%s\n' "$index" "$(basename "$step" .sh)" "${step#"$ROOT/"}" \
+        "$(shasum -a 256 "$step" | awk '{ print $1 }')" >> "$OUTPUT_DIR/shell-stages.tsv"
 done < "$ROOT/steps/manifest"
 
 # Resolve all stages from one evaluation and one store snapshot.
@@ -192,16 +207,16 @@ bundle=$(cd "$OUTPUT_DIR" && pwd)
 (cd "$ROOT" && python3 "$TOOL_ROOT/scripts/collect-nix-stages.py" "$bundle" "$SYSTEM" "$FLAKE_REF")
 
 {
-  echo "completed=$(date -Iseconds)"
-  echo "failure_count=$failures"
-  echo "host_candidate_count=$(wc -l < "$OUTPUT_DIR/host-tool-candidates.txt" | tr -d ' ')"
-  echo "semantic_transform_candidate_count=$(wc -l < "$OUTPUT_DIR/semantic-transform-candidates.txt" | tr -d ' ')"
-  echo "shell_stage_count=$(($(wc -l < "$OUTPUT_DIR/shell-stages.tsv") - 1))"
-  echo "nix_stage_count=$(($(wc -l < "$OUTPUT_DIR/nix-stages.tsv") - 1))"
+    echo "completed=$(date -Iseconds)"
+    echo "failure_count=$failures"
+    echo "host_candidate_count=$(wc -l < "$OUTPUT_DIR/host-tool-candidates.txt" | tr -d ' ')"
+    echo "semantic_transform_candidate_count=$(wc -l < "$OUTPUT_DIR/semantic-transform-candidates.txt" | tr -d ' ')"
+    echo "shell_stage_count=$(($(wc -l < "$OUTPUT_DIR/shell-stages.tsv") - 1))"
+    echo "nix_stage_count=$(($(wc -l < "$OUTPUT_DIR/nix-stages.tsv") - 1))"
 } > "$OUTPUT_DIR/summary.txt"
 
 echo "audit bundle: $OUTPUT_DIR"
 cat "$OUTPUT_DIR/summary.txt"
 if [ "$failures" -ne 0 ]; then
-  exit 1
+    exit 1
 fi

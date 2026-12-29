@@ -26,7 +26,7 @@ for header in kernel-stat.h signal.h syscall.h; do
     cp "$out/include/darwin/x86_64/$header" "$out/include/arch/"
 done
 
-boot-patch -d "$out" -p1 <"$SOURCES/mes-darwin/bootstrap.patch"
+boot-patch -d "$out" -p1 < "$SOURCES/mes-darwin/bootstrap.patch"
 
 test -f "$out/kaem.run"
 test -f "$out/scripts/mescc.scm.in"

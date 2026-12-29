@@ -17,7 +17,9 @@ cp "$ROOT/scripts/pad-macho.sh" "$out/libexec/"
 install "$ROOT/scripts/sign-bootstrap-tools.sh" "$out/libexec/sign"
 for tool in macho-sign tcc-boot3 elf64-to-m1 m1-to-hex2 hex2 boot-ar m1-split \
     select-members ctor-table macho-layout; do
-    test -x "$TARGET/bin/$tool" || { echo "missing driver tool $tool" >&2; exit 1; }
+    test -x "$TARGET/bin/$tool" || {
+        echo "missing driver tool $tool" >&2; exit 1
+    }
     ln -s "../../bin/$tool" "$out/libexec/$tool"
 done
 install "$SOURCES/tcc-darwin/tcc-darwin-cc.sh" "$out/bin/tcc-darwin-cc"

@@ -51,7 +51,7 @@ rm -f "$LB/libgcc.a"
     "LIB2_DIVMOD_EXCEPTION_FLAGS=-fno-exceptions -fno-non-call-exceptions"
 
 # Validate before publishing. The goal test also checks the link map.
-"$tools/ar" t "$LB/libgcc.a" >"$LB/libgcc.members"
+"$tools/ar" t "$LB/libgcc.a" > "$LB/libgcc.members"
 # Some versions of ar also list the __.SYMDEF table of contents.
 members=$(grep -c '\.o$' "$LB/libgcc.members")
 test "$members" -ge 100

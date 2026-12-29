@@ -15,7 +15,7 @@ esac
 
 # libstdc++ reads the thread model from the actual compiler, even with
 # --enable-threads=single. A stale POSIX configuration needs pthread.h.
-$CXX -v >compiler.log 2>&1
+$CXX -v > compiler.log 2>&1
 grep -Fxq 'Thread model: single' compiler.log || {
     cat compiler.log >&2
     exit 1
@@ -30,5 +30,5 @@ grep -Fxq 'Thread model: single' compiler.log || {
 test -s "include/$target/bits/c++config.h"
 test -s libsupc++/.libs/libsupc++.a
 test -s src/.libs/libstdc++.a
-"$AR" t src/.libs/libstdc++.a >libstdc++.members
+"$AR" t src/.libs/libstdc++.a > libstdc++.members
 grep -q '[.]o$' libstdc++.members

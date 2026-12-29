@@ -18,7 +18,7 @@ cmp long-member-name-for-ar.o extracted/long-member-name-for-ar.o
 for name in '#1/99' '../not-a-member'; do
     printf '!<arch>\n%-16s%-12s%-6s%-6s%-8s%-10s\140\nxx' \
         "$name" 0 0 0 644 2 > invalid.a
-    if (cd extracted && "$bin/boot-ar" -x ../invalid.a) 2>/dev/null; then
+    if (cd extracted && "$bin/boot-ar" -x ../invalid.a) 2> /dev/null; then
         echo "boot-ar accepted a malformed member" >&2
         exit 1
     fi
@@ -36,18 +36,18 @@ printf 'O\tobject\nM\ta\nM\tb\nM\tc\nM\td\n' > manifest
 "$bin/select-members" < manifest > selected
 printf '1\n0\n' > expected
 cmp expected selected
-if printf 'M\tmissing\n' | "$bin/select-members" 2>/dev/null; then exit 1; fi
+if printf 'M\tmissing\n' | "$bin/select-members" 2> /dev/null; then exit 1; fi
 
 printf ':_GLOBAL__sub_I_a\n:x\n:_GLOBAL__sub_I_a\n' > ct1
 printf ':p_GLOBAL__sub_I_b junk\n' > ct2
 "$bin/ctor-table" ct1 ct2 > ct
 printf '&_GLOBAL__sub_I_a\n!0x00 !0x00 !0x00 !0x00\n&p_GLOBAL__sub_I_b\n!0x00 !0x00 !0x00 !0x00\n' > expected
 cmp expected ct
-if "$bin/ctor-table" missing 2>/dev/null; then exit 1; fi
+if "$bin/ctor-table" missing 2> /dev/null; then exit 1; fi
 
 # A reference in one object can address a byte inside another. Both
 # forms of comment must disappear before they affect the layout.
-cat > symbols.M1 <<'M1'
+cat > symbols.M1 << 'M1'
 # discard :fake !0xff
 :table
 !0x01 !0x02 ; discard !0xfe
@@ -65,7 +65,7 @@ cmp expected code
 printf 'DATA_VMADDR=610000 DATA_END=610001\n' > expected
 cmp expected layout
 printf '!0xzz\n:ELF_data\n' > invalid.M1
-if "$bin/m1-to-hex2" invalid.M1 >/dev/null 2>&1; then exit 1; fi
+if "$bin/m1-to-hex2" invalid.M1 > /dev/null 2>&1; then exit 1; fi
 
 # A full template must round-trip. Reject bad alignment and negative sizes.
 size=$(printf 'DATA_VMADDR=E00000 DATA_END=2E00000\n' |
@@ -74,5 +74,5 @@ test "$size" = 41943040
 cmp "$template" header.hex2
 for meta in '610001 DATA_END=610002' '610000 DATA_END=600000' 'X DATA_END=1'; do
     if printf 'DATA_VMADDR=%s\n' "$meta" |
-        "$bin/macho-layout" "$template" bad.hex2 2>/dev/null; then exit 1; fi
+        "$bin/macho-layout" "$template" bad.hex2 2> /dev/null; then exit 1; fi
 done

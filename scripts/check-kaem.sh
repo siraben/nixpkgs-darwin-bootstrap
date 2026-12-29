@@ -14,8 +14,8 @@ test "$output" = child-ok
 
 printf 'missing-command\n' > child.kaem
 if PATH="$search" "$1" -f parent.kaem 2> error.log; then
-  echo "kaem ignored a failing child" >&2
-  exit 1
+    echo "kaem ignored a failing child" >&2
+    exit 1
 fi
 grep -q 'missing-command NOT FOUND' error.log
 grep -q 'Subprocess error 1' error.log

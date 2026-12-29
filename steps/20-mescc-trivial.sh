@@ -28,7 +28,7 @@ MES_PREFIX="$mes_source" \
     mes-m2 --no-auto-compile -e main mescc.scm -- \
     -S -I "$mes_source/include" -D HAVE_CONFIG_H=1 \
     trivial.c -o trivial.M1 \
-    >mescc-trivial.stdout 2>mescc-trivial.stderr
+    > mescc-trivial.stdout 2> mescc-trivial.stderr
 
 test -s trivial.M1
 grep -q main trivial.M1

@@ -5,12 +5,12 @@ set -eu
 cc=$1
 patcher=$2
 smoke=$4
-"$patcher" -p1 <"$3"
-cat src/mkconfig.h src/mkcustom.h >src/config.h
+"$patcher" -p1 < "$3"
+cat src/mkconfig.h src/mkcustom.h > src/config.h
 cp lib/glob.in.h lib/glob.h
 cp lib/fnmatch.in.h lib/fnmatch.h
 
-cat >>src/config.h <<'BOOTCFG'
+cat >> src/config.h << 'BOOTCFG'
 #ifndef BOOT_EXTRA_DEFS
 #define BOOT_EXTRA_DEFS 1
 #define HAVE_ATEXIT 1
@@ -72,24 +72,24 @@ for source in \
     lib/glob.c src/remote-stub.c src/posixos.c; do
     object=${source##*/}
     object=${object%.c}.o
-    if ! compile -c "$source" -o "$object" >"$object.stdout" 2>"$object.stderr"; then
+    if ! compile -c "$source" -o "$object" > "$object.stdout" 2> "$object.stderr"; then
         cat "$object.stderr" >&2
         exit 1
     fi
     set -- "$@" "$object"
 done
-if ! compile -o make "$@" >make-link.stdout 2>make-link.stderr; then
+if ! compile -o make "$@" > make-link.stdout 2> make-link.stderr; then
     cat make-link.stderr >&2
     exit 1
 fi
-./make --version >make-version.stdout 2>make-version.stderr
+./make --version > make-version.stdout 2> make-version.stderr
 grep -q 'GNU Make 4.4.1' make-version.stdout
 test ! -s make-version.stderr
 
 # Exercise the actual child environment, wait status and Make's own
 # directory handling. A failing recipe must fail the whole build.
 cp "$smoke" bootstrap-smoke.mk
-printf '#!/bin/sh\nprintf "found\\n" > direct.out\n' >bootstrap-path-check
+printf '#!/bin/sh\nprintf "found\\n" > direct.out\n' > bootstrap-path-check
 chmod +x bootstrap-path-check
 export LC_ALL=C MAKEFLAGS='' MFLAGS='' PATH="$PWD:$PATH"
 # Automake feeds this feature test through a pipe. Make copies stdin
@@ -108,7 +108,7 @@ printf 'a\nb\n' | cmp - parallel.out
 printf 'found\n' | cmp - direct.out
 for target in fail signal; do
     status=0
-    ./make -f bootstrap-smoke.mk "$target" >"$target.stdout" 2>"$target.stderr" || status=$?
+    ./make -f bootstrap-smoke.mk "$target" > "$target.stdout" 2> "$target.stderr" || status=$?
     if [ "$status" != 2 ]; then
         echo "make $target returned $status, expected 2" >&2
         exit 1

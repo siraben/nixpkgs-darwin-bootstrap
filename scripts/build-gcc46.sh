@@ -34,7 +34,7 @@ for f in getenv atol asprintf sbrk abort atof getcwd getwd \
     getchar_unlocked getc_unlocked putchar_unlocked putc_unlocked; do
     # configure expands the default in its own shell.
     # shellcheck disable=SC2016
-    printf 'gcc_cv_have_decl_%s=${gcc_cv_have_decl_%s=no}\n' "$f" "$f" >>gcc/config.cache
+    printf 'gcc_cv_have_decl_%s=${gcc_cv_have_decl_%s=no}\n' "$f" "$f" >> gcc/config.cache
 done
 for d in libiberty build-x86_64-apple-darwin/libiberty; do
     mkdir -p "$d"
@@ -59,7 +59,7 @@ if ! ../src/configure \
     --disable-bootstrap --disable-shared --disable-multilib --disable-nls \
     --disable-plugin --disable-lto \
     --enable-languages=c,c++ --disable-threads MAKEINFO=true \
-    >"$share/configure.stdout" 2>"$share/configure.stderr"; then
+    > "$share/configure.stdout" 2> "$share/configure.stderr"; then
     tail -n 30 "$share/configure.stdout" "$share/configure.stderr" >&2
     exit 1
 fi
@@ -68,7 +68,7 @@ fi
 {
     echo '#include "bconfig.h"'
     cat ../src/gcc/gengtype-lex.c
-} >gcc/gengtype-lex.c
+} > gcc/gengtype-lex.c
 
 echo "== building GCC 4.6 (C and C++) =="
 # Autoconf uses ":" when no lex is available. GMP only needs a scanner
@@ -76,7 +76,7 @@ echo "== building GCC 4.6 (C and C++) =="
 # fail if a GCC rule tries to regenerate a scanner from the release.
 if ! "$MAKE" -j"$jobs" all-gcc MAKEINFO=true LEX=: FLEX=false \
     CPP="$CPP" AR="$AR" NM="$NM" RANLIB="$RANLIB" STRIP="$STRIP" LIPO="$LIPO" OTOOL="$OTOOL" \
-    >"$share/make-all-gcc.stdout" 2>"$share/make-all-gcc.stderr"; then
+    > "$share/make-all-gcc.stdout" 2> "$share/make-all-gcc.stderr"; then
     tail -n 30 "$share/make-all-gcc.stdout" "$share/make-all-gcc.stderr" >&2
     exit 1
 fi
@@ -92,13 +92,13 @@ test -x gcc/g++
 # GCC uses gthr-single.h directly when HAVE_GTHR_DEFAULT is absent.
 grep -Fxq 'GCC_THREAD_FILE=single' gcc/Makefile
 test ! -e gcc/gthr-default.h
-./gcc/g++ -v >"$share/gxx-version.log" 2>&1
+./gcc/g++ -v > "$share/gxx-version.log" 2>&1
 grep -Fxq 'Thread model: single' "$share/gxx-version.log"
-./gcc/xgcc -B"$PWD/gcc/" --version >"$share/xgcc-version.stdout"
+./gcc/xgcc -B"$PWD/gcc/" --version > "$share/xgcc-version.stdout"
 # The installed driver must also work outside the build environment.
 (
     unset MACOSX_DEPLOYMENT_TARGET
-    ./gcc/xgcc -B"$PWD/gcc/" --version >xgcc-default-version.stdout
+    ./gcc/xgcc -B"$PWD/gcc/" --version > xgcc-default-version.stdout
 )
 cmp "$share/xgcc-version.stdout" xgcc-default-version.stdout
 cp "$fixtures/all-gcc-xgcc-smoke.c" xgcc-smoke.c
