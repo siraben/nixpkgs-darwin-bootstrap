@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """Export a committed, symlink-preserving source release, never a dirty checkout."""
+
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
 import posixpath
 import subprocess
 import tarfile
 import tempfile
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 LFS_HEADER = b"version https://git-lfs.github.com/spec/v1\n"
@@ -31,7 +32,7 @@ def validate_archive(path: Path, prefix: str, entries: dict[str, str]) -> None:
                 raise ValueError(f"unsafe archive path: {member.name}")
             if member.isdir():
                 continue
-            name = member.name[len(prefix):]
+            name = member.name[len(prefix) :]
             if name in seen or name not in entries:
                 raise ValueError(f"unexpected or duplicate archive input: {name}")
             seen.add(name)
@@ -39,10 +40,16 @@ def validate_archive(path: Path, prefix: str, entries: dict[str, str]) -> None:
             if mode == "120000":
                 if not member.issym() or member.linkname.startswith("/"):
                     raise ValueError(f"symlink not preserved or not relative: {name}")
-                target = posixpath.normpath(posixpath.join(posixpath.dirname(name), member.linkname))
+                target = posixpath.normpath(
+                    posixpath.join(posixpath.dirname(name), member.linkname)
+                )
                 if target == ".." or target.startswith("../"):
                     raise ValueError(f"symlink escapes source tree: {name}")
-                if target != "." and target not in entries and not any(p.startswith(target + "/") for p in entries):
+                if (
+                    target != "."
+                    and target not in entries
+                    and not any(p.startswith(target + "/") for p in entries)
+                ):
                     raise ValueError(f"symlink target absent from source release: {name}")
             elif mode in ("100644", "100755"):
                 expected_mode = 0o755 if mode == "100755" else 0o644
@@ -59,7 +66,9 @@ def validate_archive(path: Path, prefix: str, entries: dict[str, str]) -> None:
 
 
 def package(repo: Path, ref: str, output: Path) -> dict[str, object]:
-    revision = git(repo, "rev-parse", "--verify", "--end-of-options", ref + "^{commit}").decode().strip()
+    revision = (
+        git(repo, "rev-parse", "--verify", "--end-of-options", ref + "^{commit}").decode().strip()
+    )
     entries = {}
     for row in git(repo, "ls-tree", "-r", "-z", revision).split(b"\0"):
         if row:
@@ -75,14 +84,31 @@ def package(repo: Path, ref: str, output: Path) -> dict[str, object]:
     fd, temporary = tempfile.mkstemp(prefix=".darwin-source-", dir=output.parent)
     try:
         with os.fdopen(fd, "wb") as stream:
-            subprocess.run(["git", "-C", str(repo), "-c", "tar.umask=0022", "archive", "--format=tar.gz",
-                            f"--prefix={prefix}", revision], stdout=stream, check=True)
+            subprocess.run(
+                [
+                    "git",
+                    "-C",
+                    str(repo),
+                    "-c",
+                    "tar.umask=0022",
+                    "archive",
+                    "--format=tar.gz",
+                    f"--prefix={prefix}",
+                    revision,
+                ],
+                stdout=stream,
+                check=True,
+            )
         validate_archive(Path(temporary), prefix, entries)
         digest = hashlib.sha256(Path(temporary).read_bytes()).hexdigest()
-        metadata = {"revision": revision, "prefix": prefix, "sha256": digest,
-                    "tracked_files": len(entries),
-                    "symlinks": sum(mode == "120000" for mode in entries.values()),
-                    "includes_upstream_tarballs": False}
+        metadata = {
+            "revision": revision,
+            "prefix": prefix,
+            "sha256": digest,
+            "tracked_files": len(entries),
+            "symlinks": sum(mode == "120000" for mode in entries.values()),
+            "includes_upstream_tarballs": False,
+        }
         # Hard-link publication refuses a concurrent writer rather than replacing it.
         os.link(temporary, output)
         with metadata_path.open("x") as stream:
@@ -97,7 +123,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", type=Path, default=ROOT)
     parser.add_argument("--ref", default="HEAD", help="committed revision (default: HEAD)")
-    parser.add_argument("--output", required=True, type=Path, help="new .tar.gz path; never overwritten")
+    parser.add_argument(
+        "--output", required=True, type=Path, help="new .tar.gz path; never overwritten"
+    )
     args = parser.parse_args()
     try:
         metadata = package(args.repo, args.ref, args.output)

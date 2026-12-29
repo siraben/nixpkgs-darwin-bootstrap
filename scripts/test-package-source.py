@@ -1,11 +1,11 @@
-#!/usr/bin/env python3
 """Regression checks for committed-source release layout and provenance."""
+
 import json
-from pathlib import Path
 import subprocess
 import tarfile
 import tempfile
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -39,9 +39,18 @@ class SourcePackageTests(unittest.TestCase):
     def export(self, name="source.tar.gz"):
         output = self.directory / name
         result = subprocess.run(
-            ["python3", str(ROOT / "scripts/package-source.py"),
-             "--repo", str(self.repo), "--output", str(output)],
-            capture_output=True, text=True)
+            [
+                "python3",
+                str(ROOT / "scripts/package-source.py"),
+                "--repo",
+                str(self.repo),
+                "--output",
+                str(output),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
         return output, result
 
     def test_committed_files_links_modes_and_revision(self):
@@ -81,7 +90,8 @@ class SourcePackageTests(unittest.TestCase):
 
     def test_rejects_lfs_pointer_before_publication(self):
         (self.repo / "nix/source.hex0").write_text(
-            "version https://git-lfs.github.com/spec/v1\noid sha256:abc\nsize 1\n")
+            "version https://git-lfs.github.com/spec/v1\noid sha256:abc\nsize 1\n"
+        )
         self.commit()
         output, result = self.export()
         self.assertNotEqual(result.returncode, 0)

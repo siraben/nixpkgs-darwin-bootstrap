@@ -94,9 +94,7 @@ def inventory_directory(root: Path) -> dict[str, dict[str, object]]:
         for name in files:
             path = base / name
             relative = path.relative_to(build_root)
-            artifact_class = classify(
-                relative, lambda item: (source_root / item).exists()
-            )
+            artifact_class = classify(relative, lambda item: (source_root / item).exists())
             if artifact_class is None:
                 continue
             if path.is_symlink() and artifact_class in {
@@ -160,9 +158,7 @@ def main() -> None:
         programs[name] = path
 
     args.output.mkdir(parents=True, exist_ok=False)
-    with (args.output / "artifacts.tsv").open(
-        "w", newline="", encoding="utf-8"
-    ) as stream:
+    with (args.output / "artifacts.tsv").open("w", newline="", encoding="utf-8") as stream:
         fields = [
             "class",
             "path",
@@ -173,9 +169,7 @@ def main() -> None:
             "magic",
             "sha256",
         ]
-        writer = csv.DictWriter(
-            stream, fieldnames=fields, delimiter="\t", lineterminator="\n"
-        )
+        writer = csv.DictWriter(stream, fieldnames=fields, delimiter="\t", lineterminator="\n")
         writer.writeheader()
         writer.writerows(artifacts[key] for key in sorted(artifacts))
 
@@ -185,9 +179,7 @@ def main() -> None:
         writer = csv.writer(stream, delimiter="\t", lineterminator="\n")
         writer.writerow(["component", "selected", "resolved", "magic", "sha256"])
         for name, path in sorted(programs.items()):
-            writer.writerow(
-                [name, path, path.resolve(strict=True), magic(path), sha256(path)]
-            )
+            writer.writerow([name, path, path.resolve(strict=True), magic(path), sha256(path)])
 
     print(f"Verified both front ends from {args.producer}")
     for category, count in sorted(counts.items()):

@@ -55,9 +55,7 @@ class SigningTests(unittest.TestCase):
         inode = self.tool.stat().st_ino
         result = self.sign()
         self.assertEqual(result.returncode, 0, result.stderr)
-        subprocess.run(
-            ["/usr/bin/codesign", "--verify", "--strict", str(self.tool)], check=True
-        )
+        subprocess.run(["/usr/bin/codesign", "--verify", "--strict", str(self.tool)], check=True)
         data = self.tool.read_bytes()
         # The Intel hex1 template starts its instructions at offset 1024.
         self.assertEqual(data[1024 : len(before)], before[1024:])

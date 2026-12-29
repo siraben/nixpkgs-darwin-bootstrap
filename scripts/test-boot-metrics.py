@@ -31,15 +31,9 @@ class MetricsTests(unittest.TestCase):
                 ["sh", str(ROOT / "scripts/boot-metrics-report.sh"), directory],
                 text=True,
             ).splitlines()
-            self.assertEqual(
-                report[1].split(), ["01-hex0", "1.5", "0.2", "0.1", "2.0", "8.0"]
-            )
-            self.assertEqual(
-                report[2].split(), ["02-hex1", "2.5", "0.4", "0.2", "4.0", "6.0"]
-            )
-            self.assertEqual(
-                report[3].split(), ["TOTAL/peak", "4.0", "0.6", "0.3", "4.0", "8.0"]
-            )
+            self.assertEqual(report[1].split(), ["01-hex0", "1.5", "0.2", "0.1", "2.0", "8.0"])
+            self.assertEqual(report[2].split(), ["02-hex1", "2.5", "0.4", "0.2", "4.0", "6.0"])
+            self.assertEqual(report[3].split(), ["TOTAL/peak", "4.0", "0.6", "0.3", "4.0", "8.0"])
 
     def test_report_preserves_repeated_step_measurements(self):
         # A directory name must not determine whether a file contains samples.
@@ -57,23 +51,15 @@ class MetricsTests(unittest.TestCase):
                 ["sh", str(ROOT / "scripts/boot-metrics-report.sh"), directory],
                 text=True,
             ).splitlines()
-            self.assertEqual(
-                report[1].split(), ["01-hex0", "1.0", "0.2", "0.1", "4.0", "8.0"]
-            )
-            self.assertEqual(
-                report[2].split(), ["01-hex0", "3.0", "0.4", "0.2", "2.0", "8.0"]
-            )
-            self.assertEqual(
-                report[3].split(), ["TOTAL/peak", "4.0", "0.6", "0.3", "4.0", "8.0"]
-            )
+            self.assertEqual(report[1].split(), ["01-hex0", "1.0", "0.2", "0.1", "4.0", "8.0"])
+            self.assertEqual(report[2].split(), ["01-hex0", "3.0", "0.4", "0.2", "2.0", "8.0"])
+            self.assertEqual(report[3].split(), ["TOTAL/peak", "4.0", "0.6", "0.3", "4.0", "8.0"])
 
     def test_sampler_tracks_descendants_and_exits(self):
         with tempfile.TemporaryDirectory() as directory:
             metrics = pathlib.Path(directory)
             (metrics / "current").write_text("test-step\n")
-            root = subprocess.Popen(
-                ["/bin/sh", "-c", "sleep 30 & wait"], stderr=subprocess.DEVNULL
-            )
+            root = subprocess.Popen(["/bin/sh", "-c", "sleep 30 & wait"], stderr=subprocess.DEVNULL)
             sampler = subprocess.Popen(
                 [
                     "/bin/sh",
@@ -89,10 +75,7 @@ class MetricsTests(unittest.TestCase):
                 while time.monotonic() < deadline:
                     output = metrics / "rss-samples.tsv"
                     if output.exists():
-                        samples = [
-                            line.split("\t")
-                            for line in output.read_text().splitlines()[1:]
-                        ]
+                        samples = [line.split("\t") for line in output.read_text().splitlines()[1:]]
                         if any(int(row[3]) >= 2 for row in samples):
                             break
                     time.sleep(0.05)
@@ -120,9 +103,7 @@ class DriverTests(unittest.TestCase):
         shutil.copy(ROOT / "build.sh", self.root)
         shutil.copytree(ROOT / "scripts", self.root / "scripts")
         (self.root / "steps").mkdir()
-        (self.root / "steps/manifest").write_text(
-            "01-pass tools macho-sign\n02-fail tools\n"
-        )
+        (self.root / "steps/manifest").write_text("01-pass tools macho-sign\n02-fail tools\n")
         (self.root / "steps/01-pass.sh").write_text(
             'echo "#!/bin/sh" > "$TARGET/bin/macho-sign"\n'
             'echo \'cp "$1" "$2"\' >> "$TARGET/bin/macho-sign"\n'
@@ -171,9 +152,7 @@ class DriverTests(unittest.TestCase):
         result = self.run_driver(BOOT_SIGN_EXECUTABLES="1", BOOT_STOP_AFTER="01")
         self.assertEqual(result.returncode, 19, result.stderr)
         rows = (self.root / "target/metrics/steps.tsv").read_text().splitlines()
-        self.assertEqual(
-            len(rows), 1, "signing failure must not produce a successful step row"
-        )
+        self.assertEqual(len(rows), 1, "signing failure must not produce a successful step row")
 
     def test_invalid_signing_setting_fails_before_target_reset(self):
         target = self.root / "target"
@@ -225,9 +204,7 @@ class DriverTests(unittest.TestCase):
         for metrics in ["0", "1"]:
             with self.subTest(metrics=metrics):
                 timing = self.root / "review timings" / "stages.tsv"
-                result = self.run_driver(
-                    BOOT_METRICS=metrics, BOOT_TIMINGS_FILE=str(timing)
-                )
+                result = self.run_driver(BOOT_METRICS=metrics, BOOT_TIMINGS_FILE=str(timing))
                 self.assertEqual(result.returncode, 17, result.stderr)
                 with timing.open() as stream:
                     rows = list(csv.DictReader(stream, delimiter="\t"))

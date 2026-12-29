@@ -2,11 +2,11 @@
 
 import hashlib
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -28,9 +28,17 @@ class ArchiveTests(unittest.TestCase):
 
     def shell(self, script):
         return subprocess.run(
-            ["/bin/sh", script], capture_output=True, text=True, cwd=self.root,
-            env=dict(os.environ, ROOT=str(self.root), TARGET=str(self.root / "target"),
-                     BOOT_TARBALL_DIR=str(self.mirror.parent)),
+            ["/bin/sh", script],
+            capture_output=True,
+            text=True,
+            cwd=self.root,
+            env=dict(
+                os.environ,
+                ROOT=str(self.root),
+                TARGET=str(self.root / "target"),
+                BOOT_TARBALL_DIR=str(self.mirror.parent),
+            ),
+            check=False,
         )
 
     def test_verify_checks_every_pin_and_reports_the_digest(self):
@@ -72,8 +80,10 @@ class ArchiveTests(unittest.TestCase):
         verifier.write_text(f"#!/bin/sh\necho {digest}\n")
         verifier.chmod(0o755)
         shutil.copy(ROOT / "scripts/tarballs.txt", self.manifest)
-        for step, archive in [("19-nyacc", "nyacc-4.0.0.tar.gz"),
-                              ("45-gnumake", "make-4.4.1.tar.gz")]:
+        for step, archive in [
+            ("19-nyacc", "nyacc-4.0.0.tar.gz"),
+            ("45-gnumake", "make-4.4.1.tar.gz"),
+        ]:
             with self.subTest(step=step):
                 (self.cache.parent / archive).write_bytes(b"corrupted")
                 result = self.shell(ROOT / "steps" / (step + ".sh"))
@@ -90,12 +100,15 @@ class SeedTests(unittest.TestCase):
                 name = f"hex0-{arch}-darwin"
                 seed = (ROOT / "seed" / name).read_bytes()
                 source = (ROOT / "nix/hex0" / (name + ".hex0")).read_text()
-                decoded = bytes.fromhex(" ".join(line.split("#")[0].split(";")[0]
-                                                 for line in source.splitlines()))
+                decoded = bytes.fromhex(
+                    " ".join(line.split("#")[0].split(";")[0] for line in source.splitlines())
+                )
                 self.assertEqual(len(seed), size)
                 self.assertEqual(seed, decoded)
-                self.assertEqual(hashlib.sha256(seed).hexdigest(),
-                                 (ROOT / "seed" / (name + ".sha256")).read_text().strip())
+                self.assertEqual(
+                    hashlib.sha256(seed).hexdigest(),
+                    (ROOT / "seed" / (name + ".sha256")).read_text().strip(),
+                )
 
     def test_unpinned_seed_is_rejected_before_execution(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -105,8 +118,11 @@ class SeedTests(unittest.TestCase):
             (root / name).write_text('#!/bin/sh\ntouch "$TARGET/ran"\n')
             shutil.copy(ROOT / "seed" / (name + ".sha256"), root)
             result = subprocess.run(
-                ["/bin/sh", ROOT / "steps/01-hex0.sh"], capture_output=True, text=True,
+                ["/bin/sh", ROOT / "steps/01-hex0.sh"],
+                capture_output=True,
+                text=True,
                 env=dict(os.environ, ROOT=str(ROOT), TARGET=tmp, SEED=tmp, SOURCES=tmp),
+                check=False,
             )
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("SHA-256 mismatch", result.stderr)

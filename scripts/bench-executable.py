@@ -27,9 +27,7 @@ def benchmark(baseline, candidate, arguments, samples, iterations):
             before = resource.getrusage(resource.RUSAGE_CHILDREN)
             start = time.perf_counter()
             for _ in range(iterations):
-                result = subprocess.run(
-                    [executable, *arguments], capture_output=True, check=True
-                )
+                result = subprocess.run([executable, *arguments], capture_output=True, check=True)
                 output = (result.stdout, result.stderr)
                 if expected is None:
                     expected = output
@@ -76,26 +74,21 @@ def main():
         parser.error("require at least five samples and one iteration")
     if args.output.exists():
         parser.error("output already exists; keep independent benchmark runs")
-    executables = [
-        str(pathlib.Path(p).resolve()) for p in [args.baseline, args.candidate]
-    ]
+    executables = [str(pathlib.Path(p).resolve()) for p in [args.baseline, args.candidate]]
     result = benchmark(*executables, args.arguments, args.samples, args.iterations)
     result.update(
         {
             "host": platform.platform(),
             "executables": executables,
             "executable_sha256": [
-                hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()
-                for p in executables
+                hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest() for p in executables
             ],
             "arguments": args.arguments,
         }
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2) + "\n")
-    print(
-        json.dumps({key: result[key] for key in ["medians", "wall_speedup"]}, indent=2)
-    )
+    print(json.dumps({key: result[key] for key in ["medians", "wall_speedup"]}, indent=2))
 
 
 if __name__ == "__main__":

@@ -13,23 +13,64 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 
-
 KNOWN_BACKGROUND = {
-    "backupd", "bird", "cloudd", "contactsd", "corespotlightd",
-    "com.apple.Virtualization.VirtualMachine", "com.docker.backend",
-    "duetexpertd", "ecosystemanalyticsd", "ecosystemd", "knowledge-agent",
-    "mds", "mds_stores", "mdsync", "mdworker", "mdworker_shared",
-    "mediaanalysisd", "photoanalysisd", "routined", "spotlightknowledged",
-    "redline-analytics-projector", "redline-chain-worker", "redline-indexer",
-    "redline-projector", "suggestd", "triald", "trustd",
+    "backupd",
+    "bird",
+    "cloudd",
+    "contactsd",
+    "corespotlightd",
+    "com.apple.Virtualization.VirtualMachine",
+    "com.docker.backend",
+    "duetexpertd",
+    "ecosystemanalyticsd",
+    "ecosystemd",
+    "knowledge-agent",
+    "mds",
+    "mds_stores",
+    "mdsync",
+    "mdworker",
+    "mdworker_shared",
+    "mediaanalysisd",
+    "photoanalysisd",
+    "routined",
+    "spotlightknowledged",
+    "redline-analytics-projector",
+    "redline-chain-worker",
+    "redline-indexer",
+    "redline-projector",
+    "suggestd",
+    "triald",
+    "trustd",
 }
 WORKLOAD_PROCESSES = {
-    "ar", "as", "bash:g++", "bash:gcc", "cc1", "cc1plus", "collect2",
-    "g++", "gcc", "ld", "make", "nix", "nix-daemon", "ranlib", "sh:g++",
-    "sh:gcc", "tcc", "tcc-darwin-cc", "xgcc",
+    "ar",
+    "as",
+    "bash:g++",
+    "bash:gcc",
+    "cc1",
+    "cc1plus",
+    "collect2",
+    "g++",
+    "gcc",
+    "ld",
+    "make",
+    "nix",
+    "nix-daemon",
+    "ranlib",
+    "sh:g++",
+    "sh:gcc",
+    "tcc",
+    "tcc-darwin-cc",
+    "xgcc",
 }
 HARNESS_PROCESSES = {
-    "awk", "memory_pressure", "ps", "sh:top", "sleep", "top", "vm_stat",
+    "awk",
+    "memory_pressure",
+    "ps",
+    "sh:top",
+    "sleep",
+    "top",
+    "vm_stat",
 }
 
 
@@ -107,8 +148,7 @@ def role_hint(key: str, command: str) -> str:
             for index in range(len(words) - 1)
         )
         staged_gcc46_input = any(
-            "gcc46-bootstrap." in word and word.endswith("/input.s")
-            for word in words
+            "gcc46-bootstrap." in word and word.endswith("/input.s") for word in words
         )
         if assembler_language and "-integrated-as" in words and staged_gcc46_input:
             return "measured-workload-likely"
@@ -168,13 +208,11 @@ def read_inputs(
                     rss_kib = int(row["rss_kib"])
                 except (TypeError, ValueError) as error:
                     raise SystemExit(
-                        f"invalid process snapshot value in {input_name} "
-                        f"row {row_number}"
+                        f"invalid process snapshot value in {input_name} row {row_number}"
                     ) from error
                 if not timestamp or not command:
                     raise SystemExit(
-                        f"blank process snapshot value in {input_name} "
-                        f"row {row_number}"
+                        f"blank process snapshot value in {input_name} row {row_number}"
                     )
                 if (
                     pid_number <= 0
@@ -184,8 +222,7 @@ def read_inputs(
                     or rss_kib < 0
                 ):
                     raise SystemExit(
-                        f"out-of-range process snapshot value in {input_name} "
-                        f"row {row_number}"
+                        f"out-of-range process snapshot value in {input_name} row {row_number}"
                     )
                 key = process_key(command)
                 role = role_hint(key, command)
@@ -248,9 +285,7 @@ def summary_row(key: str, aggregate: Aggregate) -> dict[str, object]:
 def write_summary(path: Path, rows: list[dict[str, object]]) -> None:
     fields = list(rows[0])
     with path.open("w", newline="", encoding="utf-8") as stream:
-        writer = csv.DictWriter(
-            stream, fieldnames=fields, delimiter="\t", lineterminator="\n"
-        )
+        writer = csv.DictWriter(stream, fieldnames=fields, delimiter="\t", lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
 
@@ -263,9 +298,7 @@ def main() -> None:
         raise SystemExit("process snapshots contained no observations")
     overall_rows = [
         summary_row(key, aggregate)
-        for key, aggregate in sorted(
-            overall.items(), key=lambda item: (-sum(item[1].cpu), item[0])
-        )
+        for key, aggregate in sorted(overall.items(), key=lambda item: (-sum(item[1].cpu), item[0]))
     ]
     write_summary(args.output, overall_rows)
     if args.detail_output is not None:

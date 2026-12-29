@@ -2,10 +2,10 @@
 """Collect static review evidence with one evaluation of the flake."""
 
 import json
-from pathlib import Path
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 
 def closure(graph, root):
@@ -22,12 +22,25 @@ def closure(graph, root):
 def collect(out, system, flake):
     stages = Path("scripts/nix-bootstrap-stages.txt").read_text().split()
     if system == "aarch64-darwin":
-        stages.extend("native-" + name for name in (
-            "hex0", "hex1", "hex2", "m0", "catm", "macho", "cc", "return42",
-            "m2", "expand-response-params",
-        ))
-    if not stages or len(set(stages)) != len(stages) or any(
-        not re.fullmatch(r"[A-Za-z0-9._+-]+", name) for name in stages
+        stages.extend(
+            "native-" + name
+            for name in (
+                "hex0",
+                "hex1",
+                "hex2",
+                "m0",
+                "catm",
+                "macho",
+                "cc",
+                "return42",
+                "m2",
+                "expand-response-params",
+            )
+        )
+    if (
+        not stages
+        or len(set(stages)) != len(stages)
+        or any(not re.fullmatch(r"[A-Za-z0-9._+-]+", name) for name in stages)
     ):
         raise ValueError("missing, duplicate or invalid stage names")
 
@@ -37,7 +50,9 @@ def collect(out, system, flake):
     with log.open("w") as stderr:
         result = subprocess.run(
             ["nix", "eval", "--json", f"{flake}#packages.{system}", "--apply", expression],
-            stdout=subprocess.PIPE, stderr=stderr,
+            stdout=subprocess.PIPE,
+            stderr=stderr,
+            check=False,
         )
     if result.returncode or re.search(
         "without a proper context|will not have a correct store reference", log.read_text()
@@ -51,9 +66,11 @@ def collect(out, system, flake):
     # Newer Nix wraps the result and uses paths relative to the store.
     wrapped = "derivations" in raw
     records = raw["derivations"] if wrapped else raw
-    graph = json.loads(subprocess.check_output(
-        ["nix", "path-info", "--recursive", "--json", "--json-format", "1", *drvs]
-    ))
+    graph = json.loads(
+        subprocess.check_output(
+            ["nix", "path-info", "--recursive", "--json", "--json-format", "1", *drvs]
+        )
+    )
     outputs = {}
     for stage, drv in zip(stages, drvs):
         key = Path(drv).name if wrapped else drv
@@ -69,9 +86,11 @@ def collect(out, system, flake):
         (out / f"closures/{stage}.txt").write_text("\n".join(closure(graph, drv)) + "\n")
 
     paths = sorted({p for group in outputs.values() for p in group})
-    missing = set(subprocess.check_output(
-        ["nix-store", "--check-validity", "--print-invalid", *paths], text=True
-    ).splitlines())
+    missing = set(
+        subprocess.check_output(
+            ["nix-store", "--check-validity", "--print-invalid", *paths], text=True
+        ).splitlines()
+    )
     with (out / "nix-stages.tsv").open("w") as report:
         print("stage\tderivation\toutputs_valid\tclosure_file", file=report)
         for stage, drv in zip(stages, drvs):

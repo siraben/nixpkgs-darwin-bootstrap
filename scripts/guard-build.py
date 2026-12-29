@@ -155,11 +155,7 @@ def watch(args, events, report):
                 )
                 return 86
             if action == "finished":
-                return (
-                    build.returncode
-                    if build.returncode >= 0
-                    else 128 - build.returncode
-                )
+                return build.returncode if build.returncode >= 0 else 128 - build.returncode
             if build is None:
                 build = subprocess.Popen(args.command, start_new_session=True)
             receive(events, counts, timeout=0.25)

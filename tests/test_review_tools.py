@@ -107,9 +107,7 @@ class HarnessSourceTests(unittest.TestCase):
                 check=False,
             )
             self.assertNotEqual(result.returncode, 0)
-            self.assertIn(
-                "unexpected cc include directory: /unexpected/include", result.stderr
-            )
+            self.assertIn("unexpected cc include directory: /unexpected/include", result.stderr)
 
     def test_observed_redline_workers_are_background_noise(self) -> None:
         command = r"""
@@ -332,8 +330,7 @@ class SystemStateSummaryTests(unittest.TestCase):
             profile = root / "nix-e2e"
             profile.mkdir()
             disk_header = (
-                "Filesystem 1024-blocks Used Available Capacity iused ifree "
-                "%iused Mounted on\n"
+                "Filesystem 1024-blocks Used Available Capacity iused ifree %iused Mounted on\n"
             )
             (profile / "sample.disk-before.txt").write_text(
                 disk_header + "/dev/disk 1000 400 600 40% 1 2 0% /nix\n",
@@ -359,12 +356,8 @@ Pageins: 7.
 vm.swapusage: total = 2.00G used = 576.00M free = 1.44G
 System-wide memory free percentage: 20%
 """
-            (profile / "sample.memory-before.txt").write_text(
-                before_memory, encoding="utf-8"
-            )
-            (profile / "sample.memory-after.txt").write_text(
-                after_memory, encoding="utf-8"
-            )
+            (profile / "sample.memory-before.txt").write_text(before_memory, encoding="utf-8")
+            (profile / "sample.memory-after.txt").write_text(after_memory, encoding="utf-8")
             output = root / "system-state.tsv"
             result = run_tool(
                 "summarize-system-state.py",

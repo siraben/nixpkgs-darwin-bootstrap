@@ -14,7 +14,6 @@ import statistics
 from collections import defaultdict
 from pathlib import Path
 
-
 METRIC_ALIASES = {
     "elapsed_seconds": ("elapsed_seconds",),
     "real_seconds": ("real_seconds", "client_real_seconds"),
@@ -57,9 +56,7 @@ def main() -> None:
     if not inputs:
         raise SystemExit(f"no inputs matched {args.input_glob!r}")
 
-    samples: dict[str, dict[str, list[float]]] = defaultdict(
-        lambda: defaultdict(list)
-    )
+    samples: dict[str, dict[str, list[float]]] = defaultdict(lambda: defaultdict(list))
     failures: dict[str, int] = defaultdict(int)
     stage_order: list[str] = []
     expected_file_stage_order: list[str] | None = None
@@ -78,9 +75,7 @@ def main() -> None:
             ):
                 raise SystemExit(f"invalid timing header in {input_name}")
             present_metric_aliases = {
-                metric: tuple(
-                    alias for alias in aliases if alias in reader.fieldnames
-                )
+                metric: tuple(alias for alias in aliases if alias in reader.fieldnames)
                 for metric, aliases in METRIC_ALIASES.items()
             }
             declared_metrics.update(
@@ -89,13 +84,9 @@ def main() -> None:
             for row_number, row in enumerate(reader, start=2):
                 stage = (row.get("stage") or "").strip()
                 if not stage:
-                    raise SystemExit(
-                        f"blank stage in {input_name} row {row_number}"
-                    )
+                    raise SystemExit(f"blank stage in {input_name} row {row_number}")
                 if args.one_sample_per_input and stage in file_stages:
-                    raise SystemExit(
-                        f"duplicate stage {stage!r} in accepted input {input_name}"
-                    )
+                    raise SystemExit(f"duplicate stage {stage!r} in accepted input {input_name}")
                 file_stages.add(stage)
                 file_stage_order.append(stage)
                 if stage not in stage_order:
@@ -113,11 +104,7 @@ def main() -> None:
                     if not aliases:
                         continue
                     value_text = next(
-                        (
-                            row.get(alias, "")
-                            for alias in aliases
-                            if row.get(alias, "")
-                        ),
+                        (row.get(alias, "") for alias in aliases if row.get(alias, "")),
                         "",
                     )
                     if not value_text:
@@ -129,8 +116,7 @@ def main() -> None:
                         value = float(value_text)
                     except ValueError as error:
                         raise SystemExit(
-                            f"invalid {metric} for stage {stage!r} in "
-                            f"{input_name} row {row_number}"
+                            f"invalid {metric} for stage {stage!r} in {input_name} row {row_number}"
                         ) from error
                     if not math.isfinite(value) or value < 0:
                         raise SystemExit(
@@ -145,8 +131,7 @@ def main() -> None:
                 expected_file_stage_order = file_stage_order
             elif file_stage_order != expected_file_stage_order:
                 raise SystemExit(
-                    f"stage order/set in {input_name} differs from the first "
-                    "accepted input"
+                    f"stage order/set in {input_name} differs from the first accepted input"
                 )
 
     # A metric column in any accepted input declares that metric for the whole
@@ -217,9 +202,7 @@ def main() -> None:
         "median_output_bytes",
     ]
     with Path(args.output).open("w", newline="", encoding="utf-8") as stream:
-        writer = csv.DictWriter(
-            stream, delimiter="\t", fieldnames=fieldnames, lineterminator="\n"
-        )
+        writer = csv.DictWriter(stream, delimiter="\t", fieldnames=fieldnames, lineterminator="\n")
         writer.writeheader()
         for stage in stage_order:
             values = samples[stage]["elapsed_seconds"]

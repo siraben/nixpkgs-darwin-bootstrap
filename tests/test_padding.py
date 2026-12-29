@@ -1,10 +1,9 @@
 """Padding must preserve all input bytes, even at the file size limit."""
 
-from pathlib import Path
 import subprocess
 import tempfile
 import unittest
-
+from pathlib import Path
 
 PAD = Path(__file__).resolve().parents[1] / "scripts/pad-macho.sh"
 
@@ -23,7 +22,7 @@ class PaddingTests(unittest.TestCase):
                 with self.subTest(size=size):
                     binary.write_bytes(b"hello")
                     run = subprocess.run(
-                        ["/bin/sh", PAD, binary, size], capture_output=True
+                        ["/bin/sh", PAD, binary, size], capture_output=True, check=False
                     )
                     self.assertEqual(run.returncode == 0, success)
                     self.assertEqual(binary.read_bytes(), result)

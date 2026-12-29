@@ -12,7 +12,6 @@ from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 
-
 VM_STATE_GAUGES = {
     "pages_free",
     "pages_active",
@@ -79,9 +78,7 @@ def parse_memory(path: Path) -> dict[str, Metric]:
     if page_size_match is None:
         raise SystemExit(f"missing vm_stat page size in {path}")
     page_size = int(page_size_match.group(1))
-    metrics: dict[str, Metric] = {
-        "vm_page_size_bytes": Metric(float(page_size), "bytes")
-    }
+    metrics: dict[str, Metric] = {"vm_page_size_bytes": Metric(float(page_size), "bytes")}
     for line in text.splitlines():
         match = re.match(r"^([^:]+):\s+(\d+)\.\s*$", line)
         if match is None:
@@ -139,8 +136,8 @@ def main() -> None:
     if not args.root.is_dir():
         raise SystemExit(f"system-state root is not a directory: {args.root}")
     rows: list[dict[str, str]] = []
-    summary_values: dict[tuple[str, str, str, str], list[tuple[float, float, float]]] = (
-        defaultdict(list)
+    summary_values: dict[tuple[str, str, str, str], list[tuple[float, float, float]]] = defaultdict(
+        list
     )
     for kind, before_path, after_path in paired_inputs(args.root):
         parser = parse_disk if kind == "disk" else parse_memory
@@ -178,9 +175,7 @@ def main() -> None:
 
     fields = list(rows[0])
     with args.output.open("w", newline="", encoding="utf-8") as stream:
-        writer = csv.DictWriter(
-            stream, fieldnames=fields, delimiter="\t", lineterminator="\n"
-        )
+        writer = csv.DictWriter(stream, fieldnames=fields, delimiter="\t", lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
 
