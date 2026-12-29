@@ -1,28 +1,6 @@
 #!/bin/sh
-## 27-tinycc-mescc-link — link tcc.M1 + libc+tcc.M1 → runnable tcc.
-##
-## Self-hosting property established: a working C compiler binary
-## exists, built only by tools from the seed-derived chain (mes-m2
-## produced the .M1s; stage0 M1 + hex2 + macho-patcher assemble and
-## link them into a Mach-O).  Every later tcc generation is compiled
-## by a tcc descended from this binary.
-##
-## Runs:     M1 (built in step 12), hex2 (step 13), macho-patcher
-##           (step 06); host awk — trust boundary — splits the two
-##           M1 inputs into code/data; Apple /usr/bin dd/chmod/
-##           install/grep for orchestration and checks.
-## Inputs:   target/share/tinycc-mescc-m1/tcc.M1 (step 23),
-##           target/share/libc-tcc/libc+tcc.M1 (step 26),
-##           target/mes-source M1 defs/macros + darwin crt1-libc.M1,
-##           sources/stage0-posix/M2libc/amd64/MACHO-amd64-lowdata.hex2
-##           (Mach-O load-command template).
-## Outputs:  target/bin/tcc.
-## Verifies: smoke run — `tcc -version` and `tcc --version` print the
-##           pinned "0.9.28-darwin-bootstrap" string with empty
-##           stderr, proving the binary loads under dyld and reaches
-##           main with working argument parsing and stdio.
-## Trust:    host awk for the M1 code/data split; all translation and
-##           layout is chain tools.
+# Link MesCC's tcc.M1 with the extended libc from step 26. The M2-built
+# splitter places both code sections before the shared data boundary.
 set -eu
 
 mes_source="$TARGET/mes-source"
@@ -32,22 +10,13 @@ mkdir -p "$work"
 cd "$work"
 
 ## Split each input at its :ELF_data marker so the combined link has
-## exactly one code→data transition (host awk; chain m1-split exists
-## from step 44c).
+## exactly one code-to-data transition.
 split_m1() {
     input="$1"
     code="$2"
     data="$3"
-    awk '
-      /^:ELF_data$/ { data = 1; next }
-      /^:HEX2_data$/ { next }
-      data != 1 { print }
-    ' "$input" > "$code"
-    awk '
-      /^:ELF_data$/ { data = 1; next }
-      /^:HEX2_data$/ { next }
-      data == 1 { print }
-    ' "$input" > "$data"
+    "$TARGET/bin/m1-split" --code < "$input" > "$code"
+    "$TARGET/bin/m1-split" --data < "$input" > "$data"
 }
 
 split_m1 "$TARGET/share/libc-tcc/libc+tcc.M1" libc-tcc.code.M1 libc-tcc.data.M1

@@ -7,6 +7,7 @@
   mes-m2,
   tinycc-mescc-m1-probe,
   m1,
+  m1-split,
   runCommand,
   tinyccMesSrc,
   ...
@@ -54,8 +55,8 @@ runCommand "tinycc-mescc-m1-probe" { } ''
     > tcc-mescc.stdout 2> tcc-mescc.stderr
 
   test -s tcc.M1
-  sed -i.bak '/^<$/d' tcc.M1
-  rm -f tcc.M1.bak
+  ${m1-split}/bin/m1-split --clean-mescc < tcc.M1 > tcc.clean
+  mv tcc.clean tcc.M1
   grep -q '^:main' tcc.M1
 
   cp tcc.M1 tcc-mescc.stdout tcc-mescc.stderr \

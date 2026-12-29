@@ -40,8 +40,9 @@ runCommand "mescc-libc-mini-probe" { } ''
     mescc -S -I ${mes-source}/include -D HAVE_CONFIG_H=1 "$source_path" -o "$output_path" \
       > "$output_path.stdout" 2> "$output_path.stderr"
     test -s "$output_path"
-    sed -i.bak '/^<$/d' "$output_path"
-    rm -f "$output_path.bak"
+    ${m1-split}/bin/m1-split --clean-mescc < "$output_path" > "$output_path.clean"
+    test -s "$output_path.clean"
+    mv "$output_path.clean" "$output_path"
     chmod 444 "$output_path"
   }
 

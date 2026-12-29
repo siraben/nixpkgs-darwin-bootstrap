@@ -1,26 +1,6 @@
 #!/bin/sh
-## 31-tinycc-elf-to-macho — convert tcc-compiled ELF .o → Mach-O via
-## elf64-to-m1 + M1 + hex2 + macho-patcher.  Mirrors
-## tinycc/elf-to-macho.nix.
-##
-## Self-hosting property established: the full ELF-object detour
-## works end-to-end for an executable — code compiled by the chain
-## tcc runs as a Darwin Mach-O process.  This is the link recipe
-## steps 35/38/40/42 and the tcc-darwin-cc wrapper reuse.
-##
-## Runs:     tcc (built in step 27), elf64-to-m1 (step 30), M1 (step
-##           12), hex2 (step 13), macho-patcher (step 06); host awk —
-##           trust boundary — splits the converted M1 into code/data;
-##           Apple /usr/bin cp/od/tr/dd/chmod for orchestration.
-## Inputs:   sources/tinycc-fixtures/elf-to-macho-hello.c and
-##           elf-to-macho-crt1-tcc-sysv.M1 (hand-written entry stub
-##           for tcc's SysV-ABI code),
-##           sources/stage0-posix/M2libc/amd64/MACHO-amd64-lowdata.hex2.
-## Outputs:  none installed; scratch hello binary under
-##           target/work/tinycc-elf-to-macho.
-## Verifies: ./hello exits 42 — compile, ELF→M1 conversion, assembly,
-##           link, segment patch and process startup all correct.
-## Trust:    host awk for the M1 code/data split.
+# Translate the first TinyCC ELF object to M1 and exercise the Darwin
+# link path on a standalone fixture.
 set -eu
 
 work="$TARGET/work/tinycc-elf-to-macho"
@@ -44,18 +24,10 @@ elf64-to-m1 --prefix hello_ hello.o hello-object.M1
 cp "$SOURCES/tinycc-fixtures/elf-to-macho-crt1-tcc-sysv.M1" crt1-tcc-sysv.M1
 {
     cat crt1-tcc-sysv.M1
-    awk '
-      /^:ELF_data$/ { data = 1; next }
-      /^:HEX2_data$/ { next }
-      data != 1 { print }
-    ' hello-object.M1
+    "$TARGET/bin/m1-split" --code < hello-object.M1
     echo ':ELF_data'
     echo ':HEX2_data'
-    awk '
-      /^:ELF_data$/ { data = 1; next }
-      /^:HEX2_data$/ { next }
-      data == 1 { print }
-    ' hello-object.M1
+    "$TARGET/bin/m1-split" --data < hello-object.M1
 } > hello-combined.M1
 
 M1 \

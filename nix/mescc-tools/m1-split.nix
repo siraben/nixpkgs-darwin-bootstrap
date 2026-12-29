@@ -10,6 +10,7 @@ import ./m2-tool.nix context {
     cmp smoke.data ${root + "/mescc-tools/fixtures/m1-split-smoke.data.expected"}
     ./m1-split --data < ${root + "/mescc-tools/fixtures/m1-split-smoke-noeol.M1"} > smoke.noeol
     cmp smoke.noeol ${root + "/mescc-tools/fixtures/m1-split-smoke-noeol.data.expected"}
+    sh ${../../scripts/check-m1-split.sh} "$PWD/m1-split"
     runHook postCheck
   '';
 

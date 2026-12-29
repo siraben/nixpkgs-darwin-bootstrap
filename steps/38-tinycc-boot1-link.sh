@@ -1,24 +1,5 @@
 #!/bin/sh
-## 38-tinycc-boot1-link — link tcc-boot1.o into the tcc-boot1 binary.
-##
-## Self-hosting property established: generation 2 runs.  The link
-## recipe matches step 35, with the libc also recompiled by tcc-self
-## so compiler and libc come from the same generation.
-##
-## Runs:     tcc-self (built in step 35), elf64-to-m1 (step 30), M1
-##           (step 12), hex2 (step 13), hex2-data-relocs (step 34);
-##           host awk — trust boundary — M1 code/data splits; Apple
-##           /usr/bin cp/dd/chmod/install/grep/od/tr.
-## Inputs:   target/share/tinycc-boot1-object/tcc-boot1.o (step 37),
-##           sources/bootstrap-c/tinycc-sysv-libc.c and
-##           tinycc-sysv-syscalls-amd64-darwin.M1,
-##           sources/tinycc-fixtures/boot1-link-crt1-tcc-sysv.M1 and
-##           boot1-link-hello.c,
-##           sources/stage0-posix/M2libc/amd64/MACHO-amd64-lowdata.hex2.
-## Outputs:  target/bin/tcc-boot1.
-## Verifies: smoke run — `tcc-boot1 -version` prints the pinned
-##           string and `tcc-boot1 -c hello.c` emits an ELF object.
-## Trust:    host awk for the M1 code/data splits.
+# Link tcc-boot1 and its runtime, both compiled by tcc-self.
 set -eu
 
 work="$TARGET/work/tinycc-boot1-link"
@@ -38,30 +19,16 @@ elf64-to-m1 --prefix tcc_boot1_ \
 
 cp "$SOURCES/tinycc-fixtures/boot1-link-crt1-tcc-sysv.M1" crt1-tcc-sysv.M1
 
-emit_code() {
-    awk '
-      /^:ELF_data$/ { data = 1; next }
-      /^:HEX2_data$/ { next }
-      data != 1 { print }
-    ' "$1"
-}
-emit_data() {
-    awk '
-      /^:ELF_data$/ { data = 1; next }
-      /^:HEX2_data$/ { next }
-      data == 1 { print }
-    ' "$1"
-}
 
 {
     cat crt1-tcc-sysv.M1
     cat "$SOURCES/bootstrap-c/tinycc-sysv-syscalls-amd64-darwin.M1"
-    emit_code tcc-boot1.M1
-    emit_code tinycc-sysv-libc.M1
+    "$TARGET/bin/m1-split" --code < tcc-boot1.M1
+    "$TARGET/bin/m1-split" --code < tinycc-sysv-libc.M1
     echo ':ELF_data'
     echo ':HEX2_data'
-    emit_data tcc-boot1.M1
-    emit_data tinycc-sysv-libc.M1
+    "$TARGET/bin/m1-split" --data < tcc-boot1.M1
+    "$TARGET/bin/m1-split" --data < tinycc-sysv-libc.M1
 } > tcc-boot1-combined.M1
 
 M1 --architecture amd64 --little-endian \

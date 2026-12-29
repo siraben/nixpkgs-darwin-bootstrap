@@ -1,23 +1,6 @@
 #!/bin/sh
-## 24-libmescc — compile libmescc.M1 (globals + syscall-internal).
-##
-## Smallest mescc library build: two mes lib sources compiled to M1
-## and merged into one code+data-sectioned file.  Exercises the same
-## mescc pipeline and section-merge scheme that steps 25/26 apply to
-## the full libc lists.  No later step reads libmescc.M1.
-##
-## Runs:     mes-m2 (built in step 18) interpreting mescc.scm (step
-##           20) with nyacc (step 19); host awk — trust boundary —
-##           partitions each M1 into code/data sections; Apple
-##           /usr/bin sed/grep/install/cp for orchestration.
-## Inputs:   target/mes-source/lib/mes/globals.c and
-##           lib/darwin/x86_64-mes-mescc/syscall-internal.c.
-## Outputs:  target/share/libmescc/libmescc.M1.
-## Verifies: merged M1 defines :__raise and :__sys_call_internal —
-##           both translation units made it into the output.
-## Trust:    host awk performs the code/data split (semantic M1
-##           surgery); the chain m1-split tool exists only from step
-##           44c onward.
+# Exercise the small MesCC runtime (globals and syscall-internal). The
+# combined M1 must define __raise and __sys_call_internal.
 set -eu
 
 mes_source="$TARGET/mes-source"
@@ -51,8 +34,9 @@ compile_m1() {
         "$source_path" -o "$output_path" \
         > "$output_path.stdout" 2> "$output_path.stderr"
     test -s "$output_path"
-    sed -i.bak '/^<$/d' "$output_path"
-    rm -f "$output_path.bak"
+    "$TARGET/bin/m1-split" --clean-mescc < "$output_path" > "$output_path.clean"
+    test -s "$output_path.clean"
+    mv "$output_path.clean" "$output_path"
     chmod 444 "$output_path"
 }
 
@@ -64,19 +48,11 @@ compile_m1 "$mes_source/lib/darwin/x86_64-mes-mescc/syscall-internal.c" m1/sysca
 ## syscall-internal's data.  mescc emits per-file section markers; a
 ## combined link needs exactly one code→data transition.
 {
-    awk '
-        /^:ELF_data$/ { data = 1; next }
-        /^:HEX2_data$/ { next }
-        data != 1 { print }
-    ' m1/syscall-internal.M1
+    "$TARGET/bin/m1-split" --code < m1/syscall-internal.M1
     echo ':ELF_data'
     echo ':HEX2_data'
     cat m1/globals.M1
-    awk '
-        /^:ELF_data$/ { data = 1; next }
-        /^:HEX2_data$/ { next }
-        data == 1 { print }
-    ' m1/syscall-internal.M1
+    "$TARGET/bin/m1-split" --data < m1/syscall-internal.M1
 } > libmescc.M1
 
 grep -q '^:__raise' libmescc.M1

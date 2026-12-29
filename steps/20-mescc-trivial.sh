@@ -10,8 +10,6 @@ rm -rf "$work"
 mkdir -p "$work"
 cd "$work"
 
-## Install mescc.scm with @prefix@/@VERSION@/etc. substituted (mirrors
-## mes/m2.nix's sed pipeline).
 cp "$mes_source/scripts/mescc.scm.in" mescc.scm
 chmod 444 mescc.scm
 

@@ -1,39 +1,7 @@
 #!/bin/sh
-## 21-libc-mini — first mescc-built libc layer: compile a minimal
-## libc to M1 and prove it links and runs.  Mirrors
-## mescc-libc/libc-mini.nix.
-##
-## The tinycc phases (22+) need C library code compiled by mescc.
-## This step compiles ten mes libc sources (write/puts/exit/strlen
-## and the Darwin _exit/_write syscall stubs) with mescc.scm,
-## regroups their code and data sections into a single libc-mini.M1
-## archive, then links a puts-smoke fixture against it into a
-## runnable Mach-O binary.
-##
-## Runs:     mes-m2 (step 18) driving mescc.scm (step 20) for every
-##           C-to-M1 compile; host awk performs the M1 code/data
-##           section split; Apple sed edits mescc output; M1 (step
-##           12), hex2 (step 13), macho-patcher (step 06) assemble
-##           and link the smoke binary; Apple cat, dd, chmod,
-##           install, cp, test.
-## Inputs:   target/mes-source lib/{mes,stdlib,string,darwin}/...
-##           C sources (step 15),
-##           target/share/mescc-trivial/mescc.scm (step 20),
-##           target/nyacc (step 19),
-##           sources/mescc-libc-fixtures/libc-mini-puts-smoke.c
-##           (committed fixture calling puts("libc-mini")),
-##           mes lib M1 defs + crt1-libc.M1, and the stage0 lowdata
-##           MACHO template.
-## Outputs:  target/share/libc-mini/{libc-mini.M1,puts-smoke.M1}.
-## Verifies: each compile must produce a non-empty .M1; the linked
-##           puts-smoke binary runs and its stdout must equal
-##           "libc-mini" — mescc-compiled code, the split archive,
-##           and the crt1/link recipe all work.
-## Trust:    host awk transforms assembler text here (the code/data
-##           split) — part of the documented "host awk for the early
-##           M1 code/data splits" boundary in build.sh.  Host sed
-##           deletes stray lines from mescc output.  All C
-##           compilation, assembly, and linking is chain-built.
+# Compile a minimal Mes libc, regroup the M1 sections and link the puts
+# fixture. Step 14c supplies the splitter before the first MesCC object.
+# The smoke binary must print "libc-mini".
 set -eu
 
 mes_source="$TARGET/mes-source"
@@ -61,7 +29,7 @@ mescc() {
         "$TARGET/share/mescc-trivial/mescc.scm" -- "$@"
 }
 
-## Compile one C file to .M1 (-S: compile stage only).  The sed pass
+## Compile one C file to .M1 (-S: compile stage only).  The M2 splitter
 ## deletes lines consisting of a single '<' from the mescc output;
 ## the result is made read-only to catch accidental rewrites.
 compile_m1() {
@@ -71,8 +39,9 @@ compile_m1() {
         "$source_path" -o "$output_path" \
         > "$output_path.stdout" 2> "$output_path.stderr"
     test -s "$output_path"
-    sed -i.bak '/^<$/d' "$output_path"
-    rm -f "$output_path.bak"
+    "$TARGET/bin/m1-split" --clean-mescc < "$output_path" > "$output_path.clean"
+    test -s "$output_path.clean"
+    mv "$output_path.clean" "$output_path"
     chmod 444 "$output_path"
 }
 
@@ -95,7 +64,7 @@ compile_m1 puts-smoke.c puts-smoke.M1
 ## libc-mini.M1 archive.  hex2 lays the image out as code up to the
 ## :ELF_data label, then data; each mescc .M1 carries its own
 ## code→data transition, so concatenating whole files would scatter
-## data labels through the code region.  The awk passes gather every
+## data labels through the code region.  The split passes gather every
 ## file's code first and its data second, and the archive gets one
 ## shared :ELF_data/:HEX2_data boundary.  Two special cases:
 ## globals.M1 is all data; exit.M1's data starts at its
@@ -107,25 +76,10 @@ for file in m1/*.M1; do
         cat "$file" >> libc-mini.data.M1
         continue
     fi
-    split_label='^:ELF_data$'
-    if [ "$(basename "$file")" = "exit.M1" ]; then
-        split_label='^:__call_at_exit$'
-    fi
-    ## Code half: lines before the split label; marker lines dropped.
-    awk '
-        split_re != "" && $0 ~ split_re { data = 1; next }
-        /^:ELF_data$/ { data = 1; next }
-        /^:HEX2_data$/ { next }
-        data != 1 { print }
-    ' split_re="$split_label" "$file" >> libc-mini.code.M1
-    ## Data half: lines from the split label on; a custom split label
-    ## is a real symbol, so it is printed; markers are dropped.
-    awk '
-        split_re != "" && $0 ~ split_re { data = 1; print; next }
-        /^:ELF_data$/ { data = 1; next }
-        /^:HEX2_data$/ { next }
-        data == 1 { print }
-    ' split_re="$split_label" "$file" >> libc-mini.data.M1
+    split_label=:ELF_data
+    if [ "${file##*/}" = exit.M1 ]; then split_label=:__call_at_exit; fi
+    "$TARGET/bin/m1-split" --code --split-label "$split_label" < "$file" >> libc-mini.code.M1
+    "$TARGET/bin/m1-split" --data --split-label "$split_label" < "$file" >> libc-mini.data.M1
 done
 {
     cat libc-mini.code.M1
@@ -137,16 +91,8 @@ done
 ## Build puts-smoke combined image for verification: same split for
 ## the fixture object, then libc code + fixture code, one boundary,
 ## libc data + fixture data.
-awk '
-    /^:ELF_data$/ { data = 1; next }
-    /^:HEX2_data$/ { next }
-    data != 1 { print }
-' puts-smoke.M1 > puts-smoke.code.M1
-awk '
-    /^:ELF_data$/ { data = 1; next }
-    /^:HEX2_data$/ { next }
-    data == 1 { print }
-' puts-smoke.M1 > puts-smoke.data.M1
+"$TARGET/bin/m1-split" --code < puts-smoke.M1 > puts-smoke.code.M1
+"$TARGET/bin/m1-split" --data < puts-smoke.M1 > puts-smoke.data.M1
 {
     cat libc-mini.code.M1
     cat puts-smoke.code.M1

@@ -1,26 +1,6 @@
 #!/bin/sh
-## 33-tinycc-sysv-libc — two-file linking test: hello.c + strlen.c
-## linked into a single Mach-O.
-##
-## Self-hosting property established: cross-object symbol resolution
-## works through the detour — hello.o's undefined reference to
-## strlen resolves against strlen.o's definition when both converted
-## M1s are concatenated into one hex2 link.  The tcc-self link (step
-## 35) and every gcc-era link depend on exactly this: separate
-## objects, distinct --prefix namespaces, shared global symbols.
-##
-## Runs:     tcc (built in step 27), elf64-to-m1 (step 30), M1 (step
-##           12), hex2 (step 13), macho-patcher (step 06); host awk —
-##           trust boundary — M1 code/data splits; Apple /usr/bin
-##           cp/od/tr/dd/chmod for orchestration.
-## Inputs:   sources/tinycc-fixtures/sysv-libc-{hello,strlen}.c and
-##           sysv-libc-crt1-tcc-sysv.M1,
-##           sources/stage0-posix/M2libc/amd64/MACHO-amd64-lowdata.hex2.
-## Outputs:  none installed; scratch hello binary under
-##           target/work/tinycc-sysv-libc.
-## Verifies: ./hello exits 9 (strlen("bootstrap")) — the cross-object
-##           call ran and returned correct data.
-## Trust:    host awk for the M1 code/data splits.
+# Link two TinyCC objects, verifying cross-object symbol resolution and
+# the SysV calling convention before linking the self-hosted compiler.
 set -eu
 
 work="$TARGET/work/tinycc-sysv-libc"
@@ -41,32 +21,17 @@ elf64-to-m1 --prefix strlen_ strlen.o strlen-object.M1
 
 cp "$SOURCES/tinycc-fixtures/sysv-libc-crt1-tcc-sysv.M1" crt1-tcc-sysv.M1
 
-## M1 code/data split (host awk; chain m1-split exists from step 44c).
-emit_code() {
-    awk '
-      /^:ELF_data$/ { data = 1; next }
-      /^:HEX2_data$/ { next }
-      data != 1 { print }
-    ' "$1"
-}
-emit_data() {
-    awk '
-      /^:ELF_data$/ { data = 1; next }
-      /^:HEX2_data$/ { next }
-      data == 1 { print }
-    ' "$1"
-}
 
 ## Combine both objects: crt1, all code, one section boundary, all
 ## data — the multi-object shape of every later chain link.
 {
     cat crt1-tcc-sysv.M1
-    emit_code hello-object.M1
-    emit_code strlen-object.M1
+    "$TARGET/bin/m1-split" --code < hello-object.M1
+    "$TARGET/bin/m1-split" --code < strlen-object.M1
     echo ':ELF_data'
     echo ':HEX2_data'
-    emit_data hello-object.M1
-    emit_data strlen-object.M1
+    "$TARGET/bin/m1-split" --data < hello-object.M1
+    "$TARGET/bin/m1-split" --data < strlen-object.M1
 } > hello-combined.M1
 
 M1 --architecture amd64 --little-endian \
