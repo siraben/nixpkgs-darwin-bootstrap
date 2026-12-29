@@ -6,6 +6,7 @@
   cctools-ar,
   darwin,
   darwinBuildTools,
+  gcc,
   gcc_latest,
   gcc-latest,
   gcc-latest-strict,
@@ -18,16 +19,18 @@
   ...
 }:
 let
-  referenceTools = import ./scripts/darwin/reference-gcc.nix {
-    inherit
-      darwin
-      darwinBuildTools
-      gcc_latest
-      gnumake
-      runCommand
-      stdenv
-      ;
-  };
+  referenceTools =
+    wrapper:
+    import ./scripts/darwin/reference-gcc.nix {
+      inherit
+        darwin
+        darwinBuildTools
+        wrapper
+        gnumake
+        runCommand
+        stdenv
+        ;
+    };
 
   buildHello =
     {
@@ -36,7 +39,7 @@ let
       reference ? false,
     }:
     let
-      make = if reference then referenceTools else bootstrap-gnumake;
+      make = if reference then compiler else bootstrap-gnumake;
       archive = if reference then "${darwinBuildTools.tools}/cctools" else "${cctools-ar}/bin";
       # The chain's ar leaves the index to the following ranlib command.
       arFlags = if reference then "rc" else "rcS";
@@ -93,7 +96,7 @@ let
         ${
           if reference then
             ''
-              printf 'nixpkgs_gcc_latest_version=%s\n' "$("$CC" -dumpversion)" >"$share/compiler.txt"
+              printf 'nixpkgs_gcc_version=%s\n' "$("$CC" -dumpversion)" >"$share/compiler.txt"
             ''
           else
             ""
@@ -111,9 +114,16 @@ let
     name = "gcc-latest-strict";
     compiler = gcc-latest-strict;
   };
+  # Nixpkgs publishes the default GCC for Intel Darwin. Leave its
+  # gcc_latest variant as an explicit, potentially source-built comparison.
+  gnu-hello-nixpkgs-gcc = buildHello {
+    name = "nixpkgs-gcc";
+    compiler = referenceTools gcc;
+    reference = true;
+  };
   gnu-hello-nixpkgs-gcc-latest = buildHello {
     name = "nixpkgs-gcc-latest";
-    compiler = referenceTools;
+    compiler = referenceTools gcc_latest;
     reference = true;
   };
 
@@ -122,34 +132,34 @@ let
       runCommand "darwin-minimal-bootstrap-gnu-hello-hash-comparison" { } ''
         ${darwinBuildTools.setup}
         expected_bootstrap=0854f4ab9cf255a37ddfb6251198164e6f14f3606239c963d2530f77e257f90a
-        expected_nixpkgs=f23f901be1f6c913487bfc939364f746127357805c0ccbe2a922c7c6b793f417
+        expected_nixpkgs=acc078015e0018f06fa99c9695bd087bf2603a6694b51d02c9feba807b108edb
         mkdir -p "$out/share/darwin-bootstrap"
-        phase46_hash=$(sha256sum ${gnu-hello-gcc-latest-bootstrap}/bin/hello | cut -d' ' -f1)
-        phase47_hash=$(sha256sum ${gnu-hello-gcc-latest-strict}/bin/hello | cut -d' ' -f1)
-        nixpkgs_hash=$(sha256sum ${gnu-hello-nixpkgs-gcc-latest}/bin/hello | cut -d' ' -f1)
+        bootstrap_hash=$(sha256sum ${gnu-hello-gcc-latest-bootstrap}/bin/hello | cut -d' ' -f1)
+        strict_hash=$(sha256sum ${gnu-hello-gcc-latest-strict}/bin/hello | cut -d' ' -f1)
+        nixpkgs_hash=$(sha256sum ${gnu-hello-nixpkgs-gcc}/bin/hello | cut -d' ' -f1)
         {
-          printf 'phase46_gcc_latest=%s\n' "$phase46_hash"
-          printf 'phase47_gcc_latest_strict=%s\n' "$phase47_hash"
-          printf 'nixpkgs_gcc_latest=%s\n' "$nixpkgs_hash"
-          printf 'phase46_phase47_equal=%s\n' "$([ "$phase46_hash" = "$phase47_hash" ] && echo yes || echo no)"
-          printf 'phase47_nixpkgs_equal=%s\n' "$([ "$phase47_hash" = "$nixpkgs_hash" ] && echo yes || echo no)"
-          printf 'bootstrap_baseline_match=%s\n' "$([ "$phase47_hash" = "$expected_bootstrap" ] && echo yes || echo no)"
+          printf 'bootstrap=%s\n' "$bootstrap_hash"
+          printf 'strict=%s\n' "$strict_hash"
+          printf 'nixpkgs_gcc=%s\n' "$nixpkgs_hash"
+          printf 'bootstrap_strict_equal=%s\n' "$([ "$bootstrap_hash" = "$strict_hash" ] && echo yes || echo no)"
+          printf 'strict_nixpkgs_equal=%s\n' "$([ "$strict_hash" = "$nixpkgs_hash" ] && echo yes || echo no)"
+          printf 'bootstrap_baseline_match=%s\n' "$([ "$strict_hash" = "$expected_bootstrap" ] && echo yes || echo no)"
           printf 'nixpkgs_baseline_match=%s\n' "$([ "$nixpkgs_hash" = "$expected_nixpkgs" ] && echo yes || echo no)"
-          cat ${gnu-hello-nixpkgs-gcc-latest}/share/darwin-bootstrap/compiler.txt
+          cat ${gnu-hello-nixpkgs-gcc}/share/darwin-bootstrap/compiler.txt
         } > "$out/share/darwin-bootstrap/hello-hashes.txt"
         cat "$out/share/darwin-bootstrap/hello-hashes.txt"
 
         fail=0
         if ! cmp ${gnu-hello-gcc-latest-bootstrap}/bin/hello ${gnu-hello-gcc-latest-strict}/bin/hello; then
-          echo "GATE FAIL: phase46 ($phase46_hash) != phase47 strict ($phase47_hash)" >&2
+          echo "GNU Hello differs between bootstrap ($bootstrap_hash) and strict ($strict_hash)" >&2
           fail=1
         fi
-        if [ "$phase47_hash" != "$expected_bootstrap" ]; then
-          echo "GATE FAIL: bootstrap hello hash ($phase47_hash) != pinned baseline ($expected_bootstrap)" >&2
+        if [ "$strict_hash" != "$expected_bootstrap" ]; then
+          echo "Expected bootstrap hash $expected_bootstrap, got $strict_hash" >&2
           fail=1
         fi
         if [ "$nixpkgs_hash" != "$expected_nixpkgs" ]; then
-          echo "GATE FAIL: nixpkgs reference hash ($nixpkgs_hash) != pinned baseline ($expected_nixpkgs)" >&2
+          echo "Expected Nixpkgs hash $expected_nixpkgs, got $nixpkgs_hash" >&2
           fail=1
         fi
         [ "$fail" = 0 ] || exit 1
@@ -161,6 +171,7 @@ in
   inherit
     gnu-hello-gcc-latest-bootstrap
     gnu-hello-gcc-latest-strict
+    gnu-hello-nixpkgs-gcc
     gnu-hello-nixpkgs-gcc-latest
     gnu-hello-hash-comparison
     ;

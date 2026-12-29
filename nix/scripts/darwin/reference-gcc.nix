@@ -4,13 +4,13 @@
 {
   darwin,
   darwinBuildTools,
-  gcc_latest,
+  wrapper,
   gnumake,
   runCommand,
   stdenv,
 }:
 let
-  gcc = gcc_latest.cc;
+  gcc = wrapper.cc;
   ld = darwin.binutils-unwrapped;
   inherit (darwinBuildTools) tools target;
 in
@@ -31,10 +31,10 @@ runCommand "darwin-hello-reference-tools"
     ln -s ${target}/bin/as "$out/libexec/as"
 
     # Keep the original argv[0] for GCC's relative library search.
-    substitute ${gcc_latest}/bin/gcc "$out/bin/gcc" \
+    substitute ${wrapper}/bin/gcc "$out/bin/gcc" \
       --replace-fail ${stdenv.shell} ${tools}/bin/bash \
       --replace-fail 'exec ${gcc}/bin/gcc' "exec -a ${gcc}/bin/gcc $out/libexec/gcc"
-    substitute ${gcc_latest.bintools}/bin/ld "$out/libexec/ld" \
+    substitute ${wrapper.bintools}/bin/ld "$out/libexec/ld" \
       --replace-fail ${stdenv.shell} ${tools}/bin/bash \
       --replace-fail ${ld}/bin/ld ${target}/bin/ld
     chmod +x "$out/bin/gcc" "$out/libexec/ld"

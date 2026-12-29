@@ -71,5 +71,5 @@ gcc-latest-strict
 cctools-ar
 gnu-hello-gcc-latest-bootstrap
 gnu-hello-gcc-latest-strict
-gnu-hello-nixpkgs-gcc-latest
+gnu-hello-nixpkgs-gcc
 gnu-hello-hash-comparison

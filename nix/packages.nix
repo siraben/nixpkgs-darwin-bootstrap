@@ -4,6 +4,7 @@
   cctools,
   fetchurl,
   findutils,
+  gcc,
   gcc_latest,
   gnutar,
   gnumake,
@@ -269,7 +270,7 @@ let
     phaseContext
     // phaseDefs
     // {
-      inherit gcc_latest gnuHelloVersion gnuHelloTarball;
+      inherit gcc gcc_latest gnuHelloVersion gnuHelloTarball;
     }
   );
 
