@@ -6,7 +6,7 @@
 }:
 let
   host = import ./host-tools.nix;
-  upstream = import ./archives.nix;
+  upstream = import ../archives.nix;
   raw = import ../stage0-posix/hex0-raw.nix { inherit system seedSystem; };
   root = ../..;
   startsWith = prefix: string: builtins.substring 0 (builtins.stringLength prefix) string == prefix;

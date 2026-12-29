@@ -1,102 +1,49 @@
-{ fetchurl, gcc_latest }:
-
+# Select released sources by name. The shell and Nix builds share the
+# same pins through GCC 10. Nix uses additional sources for later stages.
 let
-  releases = import ./archives.nix;
-  archive = name: fetchurl releases.${name};
+  archives = import ./archives.nix;
 in
 rec {
-  mesVersion = "0.28";
-  mesTarball = archive "mes-${mesVersion}.tar.gz";
-
   gcc46Version = "4.6.4";
-  gcc46Tarball = archive "gcc-${gcc46Version}.tar.bz2";
-
-  gcc46GmpTarball = archive "gmp-4.3.2.tar.bz2";
-
-  gcc46MpfrTarball = archive "mpfr-2.4.2.tar.bz2";
-
-  gcc46MpcTarball = archive "mpc-0.8.1.tar.gz";
+  gcc46Tarball = archives."gcc-${gcc46Version}.tar.bz2";
+  gcc46GmpTarball = archives."gmp-4.3.2.tar.bz2";
+  gcc46MpfrTarball = archives."mpfr-2.4.2.tar.bz2";
+  gcc46MpcTarball = archives."mpc-0.8.1.tar.gz";
 
   gcc10Version = "10.5.0";
-  gcc10Tarball = archive "gcc-${gcc10Version}.tar.xz";
+  gcc10Tarball = archives."gcc-${gcc10Version}.tar.xz";
 
-  gccLatestVersion = gcc_latest.version;
-
-  gccLatestTarball = fetchurl {
-    url = "mirror://gnu/gcc/gcc-${gccLatestVersion}/gcc-${gccLatestVersion}.tar.xz";
-    hash = "sha256-5nOOKVl/czJwcxqpBgDzf/3ARQed/CfsfoGSzIEIXD4=";
-  };
+  gccLatestVersion = "16.2.0";
+  gccLatestTarball = archives."gcc-${gccLatestVersion}.tar.xz";
 
   gnuHelloVersion = "2.12.3";
-
-  gnuHelloTarball = fetchurl {
-    url = "mirror://gnu/hello/hello-${gnuHelloVersion}.tar.gz";
-    hash = "sha256-DV9gFUOC/uELEUocNOeF2LH0kgc64tOm97FHaHs2aqA=";
-  };
+  gnuHelloTarball = archives."hello-${gnuHelloVersion}.tar.gz";
 
   gccModernGmpVersion = "6.3.0";
-  gccModernGmpTarball = archive "gmp-${gccModernGmpVersion}.tar.xz";
+  gccModernGmpTarball = archives."gmp-${gccModernGmpVersion}.tar.xz";
 
   gccModernMpfrVersion = "4.2.2";
-  gccModernMpfrTarball = archive "mpfr-${gccModernMpfrVersion}.tar.xz";
+  gccModernMpfrTarball = archives."mpfr-${gccModernMpfrVersion}.tar.xz";
 
   gccModernMpcVersion = "1.4.1";
-  gccModernMpcTarball = archive "mpc-${gccModernMpcVersion}.tar.xz";
+  gccModernMpcTarball = archives."mpc-${gccModernMpcVersion}.tar.xz";
 
   gccModernIslVersion = "0.28.1";
-  gccModernIslTarball = archive "isl-${gccModernIslVersion}.tar.xz";
+  gccModernIslTarball = archives."isl-${gccModernIslVersion}.tar.xz";
 
   gnupatchVersion = "2.8.1";
-
-  gnupatchTarball = fetchurl {
-    url = "mirror://gnu/patch/patch-${gnupatchVersion}.tar.xz";
-    hash = "sha256-MkDHlZxTR8jtNH48QgHAM3v0JA1c8J1oiJ5Y7qujDhc=";
-  };
+  gnupatchTarball = archives."patch-${gnupatchVersion}.tar.xz";
 
   coreutilsVersion = "5.0";
-  coreutilsLiveBootstrap = "https://raw.githubusercontent.com/fosslinux/live-bootstrap/390b0f2633f1fbcf0da8120fae580df6ab81e178/steps/coreutils-${coreutilsVersion}";
-
-  coreutilsTarball = fetchurl {
-    url = "mirror://gnu/coreutils/coreutils-${coreutilsVersion}.tar.gz";
-    hash = "sha256-wnznXj9iRV9PrPTz/VW8njh30KsdXAQmyU2haMw0mIM=";
-  };
-
-  coreutilsMakefile = fetchurl {
-    url = "${coreutilsLiveBootstrap}/mk/main.mk";
-    hash = "sha256-zdGb+WebOqRY5X1bQXqrzlJo4NEULVoz1Rm7zlgnT1o=";
-  };
-
+  coreutilsTarball = archives."coreutils-${coreutilsVersion}.tar.gz";
+  coreutilsMakefile = archives."main.mk";
   coreutilsPatches = [
-    (fetchurl {
-      url = "${coreutilsLiveBootstrap}/patches/modechange.patch";
-      hash = "sha256-gsQw3dzoYtBpfFw0SWM4CrZh9gqG/vzVKc7joZ1jqIU=";
-    })
-    (fetchurl {
-      url = "${coreutilsLiveBootstrap}/patches/mbstate.patch";
-      hash = "sha256-Zt82tfrBA3aJeFklgIlutqbaqLHObnYV0O5kh99MTAQ=";
-    })
-    (fetchurl {
-      url = "${coreutilsLiveBootstrap}/patches/ls-strcmp.patch";
-      hash = "sha256-z00Tisou0/ei56/aYCpCUnxp8z4AVfg99lz5xuWC2qM=";
-    })
-    (fetchurl {
-      url = "${coreutilsLiveBootstrap}/patches/touch-dereference.patch";
-      hash = "sha256-aVaUjT9bH5lYtUKyAq01Y7ir5PYAuHWO8A30+Sx3wcs=";
-    })
-    (fetchurl {
-      url = "${coreutilsLiveBootstrap}/patches/expr-strcmp.patch";
-      hash = "sha256-uRQq7+4ZzMDAiJMxoiJtOnTBYTykj/iOxPfwphgRKD8=";
-    })
-    (fetchurl {
-      url = "${coreutilsLiveBootstrap}/patches/sort-locale.patch";
-      hash = "sha256-Y3laKPe2n9eU9nw8Fr6wYM76zaf2Jqaodi3YRlpLRzY=";
-    })
-    (fetchurl {
-      url = "${coreutilsLiveBootstrap}/patches/uniq-fopen.patch";
-      hash = "sha256-H7KY6se4qB4flIg/ZxqwGiPBV3NNwIcdsHfNPsuxuqk=";
-    })
+    archives."modechange.patch"
+    archives."mbstate.patch"
+    archives."ls-strcmp.patch"
+    archives."touch-dereference.patch"
+    archives."expr-strcmp.patch"
+    archives."sort-locale.patch"
+    archives."uniq-fopen.patch"
   ];
-
-  nyaccVersion = "4.0.0";
-  nyaccTarball = archive "nyacc-${nyaccVersion}.tar.gz";
 }

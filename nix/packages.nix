@@ -4,7 +4,6 @@
   apple-sdk,
   cctools,
   darwin,
-  fetchurl,
   gcc,
   gcc_latest,
   gnumake,
@@ -17,7 +16,7 @@ let
   inherit (stdenv) hostPlatform;
   supportedSystems = [ "x86_64-darwin" ];
   root = ./.;
-  sources = import ./sources.nix { inherit fetchurl gcc_latest; };
+  sources = import ./sources.nix;
   stages = import ./stage0/intel-packages.nix;
 
   # Each recipe declares the subset of these inputs it uses. Keep the
@@ -46,21 +45,35 @@ let
     };
     gccTools = call ./scripts/darwin/gcc-tools.nix;
   };
-  gccSource = version: tarball: call ./gcc-source.nix { inherit version tarball; };
+  gccSource = import ./gcc-source.nix;
+  modernSource =
+    version: tarball:
+    gccSource version [
+      tarball
+      sources.gccModernGmpTarball
+      sources.gccModernMpfrTarball
+      sources.gccModernMpcTarball
+      sources.gccModernIslTarball
+    ];
 
   packages = stages // {
     coreutils-boot = call ./coreutils;
-    gcc46-source = call ./gcc-4.6/source.nix;
+    gcc46-source = gccSource sources.gcc46Version [
+      sources.gcc46Tarball
+      sources.gcc46GmpTarball
+      sources.gcc46MpfrTarball
+      sources.gcc46MpcTarball
+    ];
     gcc46-macho-libgcc = call ./gcc-4.6/macho-libgcc.nix;
     gcc46-cxx = call ./gcc-4.6/cxx.nix;
 
-    gcc10-source = gccSource sources.gcc10Version sources.gcc10Tarball;
+    gcc10-source = modernSource sources.gcc10Version sources.gcc10Tarball;
     gcc10 = call ./gcc-10;
     gnupatch = call ./gnupatch;
 
     # Build the latest compiler once with in-tree arithmetic libraries.
     # Use it to build those libraries separately, then repeat the build.
-    gcc-latest-source = gccSource sources.gccLatestVersion sources.gccLatestTarball;
+    gcc-latest-source = modernSource sources.gccLatestVersion sources.gccLatestTarball;
     gcc-latest = call ./gcc-latest;
     bootstrap-gmp = call ./bootstrap-deps/gmp.nix;
     bootstrap-mpfr = call ./bootstrap-deps/mpfr.nix;
@@ -84,5 +97,6 @@ let
   };
   tests = import ./checks.nix (context // packages // hello // examples);
 in
+assert gcc_latest.version == sources.gccLatestVersion;
 assert hostPlatform.system == "x86_64-darwin";
 packages // examples // hello // { inherit tests; }

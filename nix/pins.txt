@@ -1,0 +1,12 @@
+e6738e29597f733270731aa90600f37ffdc045079dfc27ec7e8192cc81085c3e  https://ftp.gnu.org/gnu/gcc/gcc-16.2.0/gcc-16.2.0.tar.xz
+0d5f60154382fee10b114a1c34e785d8b1f492073ae2d3a6f7b147687b366aa0  https://ftp.gnu.org/gnu/hello/hello-2.12.3.tar.gz
+3240c7959c5347c8ed347e3c4201c0337bf4240d5cf09d68889e58eeaba30e17  https://ftp.gnu.org/gnu/patch/patch-2.8.1.tar.xz
+c27ce75e3f62455f4facf4f3fd55bc9e3877d0ab1d5c0426c94da168cc349883  https://ftp.gnu.org/gnu/coreutils/coreutils-5.0.tar.gz
+cdd19bf9679b3aa458e57d5b417aabce5268e0d1142d5a33d519bbce58274f5a  https://raw.githubusercontent.com/fosslinux/live-bootstrap/390b0f2633f1fbcf0da8120fae580df6ab81e178/steps/coreutils-5.0/mk/main.mk
+82c430dddce862d0697c5c344963380ab661f60a86fefcd529cee3a19d63a885  https://raw.githubusercontent.com/fosslinux/live-bootstrap/390b0f2633f1fbcf0da8120fae580df6ab81e178/steps/coreutils-5.0/patches/modechange.patch
+66df36b5fac103768978592580896eb6a6daa8b1ce6e7615d0ee6487df4c4c04  https://raw.githubusercontent.com/fosslinux/live-bootstrap/390b0f2633f1fbcf0da8120fae580df6ab81e178/steps/coreutils-5.0/patches/mbstate.patch
+cf4d138aca2ed3f7a2e7afda602a42527c69f33e0055f83df65cf9c6e582daa3  https://raw.githubusercontent.com/fosslinux/live-bootstrap/390b0f2633f1fbcf0da8120fae580df6ab81e178/steps/coreutils-5.0/patches/ls-strcmp.patch
+6956948d3f5b1f9958b542b202ad3563b8abe4f600b8758ef00df4f92c77c1cb  https://raw.githubusercontent.com/fosslinux/live-bootstrap/390b0f2633f1fbcf0da8120fae580df6ab81e178/steps/coreutils-5.0/patches/touch-dereference.patch
+b9142aefee19ccc0c0889331a2226d3a74c1613ca48ff88ec4f7f0a61811283f  https://raw.githubusercontent.com/fosslinux/live-bootstrap/390b0f2633f1fbcf0da8120fae580df6ab81e178/steps/coreutils-5.0/patches/expr-strcmp.patch
+63795a28f7b69fd794f67c3c16beb060cefacda7f626a6a8762dd8465a4b4736  https://raw.githubusercontent.com/fosslinux/live-bootstrap/390b0f2633f1fbcf0da8120fae580df6ab81e178/steps/coreutils-5.0/patches/sort-locale.patch
+1fb298eac7b8a81e1f94883f671ab01a23c157734dc0871db077cd3ecbb1baa9  https://raw.githubusercontent.com/fosslinux/live-bootstrap/390b0f2633f1fbcf0da8120fae580df6ab81e178/steps/coreutils-5.0/patches/uniq-fopen.patch
