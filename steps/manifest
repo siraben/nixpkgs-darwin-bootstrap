@@ -12,6 +12,7 @@
 06-macho-patcher-early        tools            macho-patcher
 07-cc-arch                    tools            cc_arch-darwin
 08-m2                         tools            M2-darwin
+08b-macho-sign                tools            macho-sign
 09-blood-elf-macho            tools            blood-macho-0
 10-m1-0                       tools            M1-0
 11-hex2-1                     tools            hex2-1
@@ -20,7 +21,7 @@
 14-kaem                       tools            kaem
 14b-boot-patch                tools            boot-patch
 14c-m1-split                  tools            m1-split
-14d-macho-sign                tools            macho-sign
+14d-check-tools               tools
 
 # Build Mes and use its Scheme compiler to translate C.
 15-mes-source                 mes

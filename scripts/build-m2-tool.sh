@@ -52,8 +52,10 @@ m2_compile_hex2() {
 
 m2_assemble() {
     if [ "$1" = M0-darwin ]; then
+        # The signer already uses the full runtime before M1 exists.
+        runtime=${2:-core}
         catm-darwin combined.M1 \
-            "$amd64/amd64_defs.M1" "$amd64/libc-core-Darwin.M1" "$tool.M1"
+            "$amd64/amd64_defs.M1" "$amd64/libc-$runtime-Darwin.M1" "$tool.M1"
         M0-darwin combined.M1 "$tool.hex2"
     else
         "$1" --architecture amd64 --little-endian \

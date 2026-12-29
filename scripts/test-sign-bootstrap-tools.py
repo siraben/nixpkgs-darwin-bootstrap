@@ -1,4 +1,4 @@
-"""Verify Intel signatures with Darwin after building through step 14d."""
+"""Verify Intel signatures with Darwin after building through step 08b."""
 
 import hashlib
 import os
@@ -49,7 +49,7 @@ class SigningTests(unittest.TestCase):
         self.assertEqual(self.sign(enabled="0").returncode, 0)
         self.assertEqual(self.tool.read_bytes(), before)
 
-    @unittest.skipUnless((TARGET / "bin/macho-sign").is_file(), "requires step 14d")
+    @unittest.skipUnless((TARGET / "bin/macho-sign").is_file(), "requires step 08b")
     def test_signed_image(self):
         before = self.tool.read_bytes()
         inode = self.tool.stat().st_ino
@@ -93,7 +93,7 @@ class SigningTests(unittest.TestCase):
         self.assertEqual(self.tool.read_bytes(), before)
         self.assertEqual(script.read_text(), "#!/bin/sh\nexit 0\n")
 
-    @unittest.skipUnless((TARGET / "bin/macho-sign").is_file(), "requires step 14d")
+    @unittest.skipUnless((TARGET / "bin/macho-sign").is_file(), "requires step 08b")
     def test_reject_seed(self):
         # The fixed seed has no signable LINKEDIT layout; callers must keep
         # it untouched rather than silently accepting a failed signature.

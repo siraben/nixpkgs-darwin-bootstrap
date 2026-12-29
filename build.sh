@@ -19,7 +19,7 @@ fail() {
     exit 2
 }
 
-# The signer is built in step 14d. The seed always keeps its original bytes.
+# The signer is built in step 08b. The seed always keeps its original bytes.
 export BOOT_SIGN_EXECUTABLES="${BOOT_SIGN_EXECUTABLES:-1}"
 BOOT_METRICS=${BOOT_METRICS:-1}
 BOOT_TIMINGS_FILE=${BOOT_TIMINGS_FILE:-}
