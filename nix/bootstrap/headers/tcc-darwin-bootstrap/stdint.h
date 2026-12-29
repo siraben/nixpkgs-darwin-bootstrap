@@ -1,5 +1,6 @@
 #ifndef _DARWIN_BOOTSTRAP_STDINT_H
 #define _DARWIN_BOOTSTRAP_STDINT_H
+#include <limits.h>
 typedef signed char int8_t;
 typedef unsigned char uint8_t;
 typedef short int16_t;
@@ -28,8 +29,6 @@ typedef long long intmax_t;
 typedef unsigned long long uintmax_t;
 typedef long intptr_t;
 typedef unsigned long uintptr_t;
-#define UINT_MAX 4294967295U
-#define ULONG_MAX 18446744073709551615UL
 #define UINT8_MAX 255U
 #define INT8_MAX 127
 #define INT8_MIN (-INT8_MAX - 1)
