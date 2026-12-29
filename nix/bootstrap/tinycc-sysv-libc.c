@@ -14,8 +14,6 @@ FILE *stderr = (FILE *)2;
 FILE *__stdinp = (FILE *)0;
 FILE *__stdoutp = (FILE *)1;
 FILE *__stderrp = (FILE *)2;
-static char *malloc_cur = (char *)-1;
-static char *malloc_end = (char *)-1;
 
 extern long write(int fd, const void *buf, unsigned long n);
 extern long read(int fd, void *buf, unsigned long n);
@@ -90,16 +88,82 @@ void *__va_arg(__va_list_struct *ap, enum __va_arg_type arg_type, int size, int 
     return ap->overflow_arg_area - size;
 }
 
-void *malloc(size_t n) { size_t need = (n + 31) & ~15; if (malloc_cur == (char *)-1 || malloc_cur + need > malloc_end) { size_t chunk = need > 16777216 ? need : 16777216; char *mem = mmap(0, chunk, 3, 0x1002, -1, 0); if ((long)mem < 0) return 0; malloc_cur = mem; malloc_end = mem + chunk; } unsigned long *p = (unsigned long *)malloc_cur; malloc_cur += need; p[0] = need - 16; p[1] = 0; return p + 2; }
-void free(void *p) { }
+/* These are short-lived build programs. Hand out each byte once from
+ * an anonymous, zero-filled mapping and release it at process exit.
+ * A two-word header keeps the following payload aligned to 16 bytes. */
+struct allocation {
+    size_t size;
+    size_t capacity;
+};
 
-void *memcpy(void *, const void *, size_t);
-void *memmove(void *, const void *, size_t);
-void *memset(void *, int, size_t);
-void *calloc(size_t n, size_t z) { size_t bytes = n * z; void *p = malloc(bytes); if (p) memset(p, 0, bytes); return p; }
+enum { CHUNK_SIZE = 16 * 1024 * 1024 };
+static char *next_free;
+static size_t remaining;
+
+static void *out_of_memory(void) {
+    errno = 12; /* ENOMEM */
+    return 0;
+}
+
+static size_t aligned_size(size_t n) {
+    /* Leave room for the header and for rounding to a multiple of 16.
+     * Pointer differences within an allocation must fit a signed long. */
+    if (n > ((size_t)-1 >> 1) - sizeof(struct allocation) - 15) return 0;
+    return (n + 15) & ~(size_t)15;
+}
+
+void *malloc(size_t n) {
+    size_t capacity = aligned_size(n);
+    if (n && !capacity) return out_of_memory();
+    size_t need = sizeof(struct allocation) + capacity;
+    if (need > remaining) {
+        size_t chunk = need > CHUNK_SIZE ? need : CHUNK_SIZE;
+        /* PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON */
+        char *base = mmap(0, chunk, 3, 0x1002, -1, 0);
+        if ((long)base < 0) return out_of_memory();
+        next_free = base;
+        remaining = chunk;
+    }
+    struct allocation *block = (struct allocation *)next_free;
+    next_free += need;
+    remaining -= need;
+    block->size = n;
+    block->capacity = capacity;
+    return block + 1;
+}
+
+void free(void *p) {}
+
+void *calloc(size_t count, size_t size) {
+    if (size && count > (size_t)-1 / size) return out_of_memory();
+    /* No storage is recycled, so malloc already returns zeroed bytes. */
+    return malloc(count * size);
+}
+
+void *realloc(void *p, size_t n) {
+    if (!p) return malloc(n);
+    struct allocation *block = (struct allocation *)p - 1;
+    if (n > block->capacity) {
+        size_t capacity = aligned_size(n);
+        if (!capacity) return out_of_memory();
+        size_t extra = capacity - block->capacity;
+        /* A growing array at the end of this mapping need not move. */
+        if ((char *)p + block->capacity != next_free || extra > remaining) {
+            void *copy = malloc(n);
+            if (copy) memcpy(copy, p, block->size);
+            return copy;
+        }
+        next_free += extra;
+        remaining -= extra;
+        block->capacity = capacity;
+    }
+    block->size = n;
+    return p;
+}
+
 int memcmp(const void *, const void *, size_t);
 void *memchr(const void *, int, size_t);
-void *realloc(void *p, size_t n) { void *q = malloc(n); if (p && q) { size_t old = ((unsigned long *)p)[-2]; memcpy(q, p, old < n ? old : n); } return q; }
+
 void *bsearch(const void *key, const void *base, size_t n, size_t size, int (*cmp)(const void *, const void *)) { const char *b = base; while (n) { size_t mid = n / 2; const void *p = b + mid * size; int c = cmp(key, p); if (c == 0) return (void *)p; if (c > 0) { b = (const char *)p + size; n -= mid + 1; } else n = mid; } return 0; }
 size_t strlen(const char *s) { const char *p = s; while (*p) p++; return p - s; }
 char *strcpy(char *d, const char *s) { char *r = d; while ((*d++ = *s++)); return r; }

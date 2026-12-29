@@ -114,6 +114,14 @@ int main(void)
     snprintf(buffer, sizeof(buffer), "%#8x|%-#8x|%#08o|%08d|%-08d|",
              12, 12, 12, -12, -12);
     puts(buffer);
+    /* Overflow must leave a growing array and its original contents intact. */
+    char *items = calloc(4, 1);
+    if (!items || items[3] || calloc((size_t)-1, 2)) return 35;
+    items[3] = 42;
+    if (realloc(items, (size_t)-1) || items[3] != 42) return 36;
+    items = realloc(items, 64);
+    if (!items || items[3] != 42) return 37;
+
     int result = check_streams();
     if (result) return result;
 
