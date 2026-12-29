@@ -71,6 +71,8 @@ int fstatat(int, const char *, struct stat *, int);
 int lstat(const char *, struct stat *);
 #endif
 int chmod(const char *, mode_t);
+int fchmod(int, mode_t);
+int mkfifo(const char *, mode_t);
 int chown(const char *, unsigned int, unsigned int);
 int mkdir(const char *, mode_t);
 int mknod(const char *, mode_t, dev_t);
@@ -82,6 +84,9 @@ int mknod(const char *, mode_t, dev_t);
 #define S_IFBLK 0060000
 #define S_IFCHR 0020000
 #define S_IFSOCK 0140000
+#define S_ISUID 04000
+#define S_ISGID 02000
+#define S_ISVTX 01000
 #define S_IRWXU 0700
 #define S_IRWXG 0070
 #define S_IRWXO 0007

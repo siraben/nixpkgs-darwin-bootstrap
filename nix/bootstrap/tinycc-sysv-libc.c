@@ -1726,6 +1726,14 @@ int geteuid(void) { return bsd_call(25); }
 int access(const char *path, int mode) { return checked(bsd_call(33, path, mode)); }
 int getegid(void) { return bsd_call(43); }
 int getgid(void) { return bsd_call(47); }
+int setuid(unsigned int uid) { return checked(bsd_call(23, uid)); }
+int setgid(unsigned int gid) { return checked(bsd_call(181, gid)); }
+int mkfifo(const char *path, int mode) { return checked(bsd_call(132, path, mode)); }
+int gethostname(char *name, size_t size)
+{
+    int key[] = {1, 10}; /* CTL_KERN, KERN_HOSTNAME */
+    return sysctl(key, 2, name, &size, 0, 0);
+}
 int symlink(const char *from, const char *to)
 {
     return checked(bsd_call(57, from, to));
@@ -1835,7 +1843,31 @@ int mkstemp(char *path)
     return -1;
 }
 
-int isatty(int fd) { return 0; }
+/* Darwin's ioctl numbers encode direction, record size, group and
+ * operation. sys/ttycom.h uses group 't' and a 72-byte struct termios. */
+int ioctl(int fd, unsigned long request, void *arg)
+{
+    return checked(bsd_call(54, fd, request, arg));
+}
+int tcgetattr(int fd, void *settings)
+{
+    return ioctl(fd, 0x40487413, settings); /* TIOCGETA */
+}
+int tcsetattr(int fd, int when, const void *settings)
+{
+    /* TIOCSETA, TIOCSETAW and TIOCSETAF correspond to the three delays. */
+    if (when < 0 || when > 2)
+    {
+        errno = 22; /* EINVAL */
+        return -1;
+    }
+    return ioctl(fd, 0x80487414UL + when, (void *)settings);
+}
+int isatty(int fd)
+{
+    unsigned long settings[9];
+    return tcgetattr(fd, settings) == 0;
+}
 char *ttyname(int fd) { return 0; }
 int sleep(unsigned int seconds) { return 0; }
 int nanosleep(const void *req, void *rem) { return 0; }
