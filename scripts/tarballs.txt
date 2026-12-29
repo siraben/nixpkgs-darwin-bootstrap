@@ -5,8 +5,8 @@ dd16fb1d67bfab79a72f5e8390735c49e3e8e70b4945a15ab1f81ddb78658fb3  https://ftp.gn
 936162c0312886c21581002b79932829aa048cfaf9937c6265aeaa14f1cd1775  https://ftp.gnu.org/gnu/gmp/gmp-4.3.2.tar.bz2
 c7e75a08a8d49d2082e4caee1591a05d11b9d5627514e678f02d66a124bcf2ba  https://www.mpfr.org/mpfr-2.4.2/mpfr-2.4.2.tar.bz2
 e664603757251fd8a352848276497a4c79b7f8b21fd8aedd5cc0598a38fee3e4  https://gcc.gnu.org/pub/gcc/infrastructure/mpc-0.8.1.tar.gz
-c9297d5bcd7cb43f3dfc2fed5389e948c9312fd962ef6a4ce455cff963ebe4f1  https://ftp.gnu.org/gnu/gcc/gcc-10.4.0/gcc-10.4.0.tar.xz
-fd4829912cddd12f84181c3451cc752be224643e87fac497b69edddadc49b4f2  https://ftp.gnu.org/gnu/gmp/gmp-6.2.1.tar.xz
+25109543fdf46f397c347b5d8b7a2c7e5694a5a51cce4b9c6e1ea8a71ca307c1  https://ftp.gnu.org/gnu/gcc/gcc-10.5.0/gcc-10.5.0.tar.xz
+a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898  https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz
 b67ba0383ef7e8a8563734e2e889ef5ec3c3b898a01d00fa0a6869ad81c6ce01  https://ftp.gnu.org/gnu/mpfr/mpfr-4.2.2.tar.xz
-ab642492f5cf882b74aa0cb730cd410a81edcdbec895183ce930e706c1c759b8  https://ftp.gnu.org/gnu/mpc/mpc-1.3.1.tar.gz
-fcf78dd9656c10eb8cf9fbd5f59a0b6b01386205fe1934b3b287a0a1898145c0  https://gcc.gnu.org/pub/gcc/infrastructure/isl-0.24.tar.bz2
+91204cd32f164bd3b7c992d4a6a8ce6519511aadab30f78b6982d0bf8d73e931  https://ftp.gnu.org/gnu/mpc/mpc-1.4.1.tar.xz
+e8cd19c1647f98eeb331542b057507e6ed7159288ae0012781d7a481992a16ff  https://libisl.sourceforge.io/isl-0.28.1.tar.xz

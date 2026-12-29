@@ -57,14 +57,12 @@ let
     gcc46MpcTarball
     gcc10Version
     gcc10Tarball
-    gcc10GmpVersion
-    gcc10GmpTarball
     gccLatestVersion
     gccLatestTarball
     gnuHelloVersion
     gnuHelloTarball
-    gccLatestGmpVersion
-    gccLatestGmpTarball
+    gccModernGmpVersion
+    gccModernGmpTarball
     gccModernMpfrVersion
     gccModernMpfrTarball
     gccModernMpcVersion
@@ -147,8 +145,8 @@ let
     inherit apple-sdk darwin cctools fetchurl findutils gnutar gnumake gzip lib perl;
     inherit stdenv runCommand hostPlatform supportedSystems arch source;
     inherit stage0-posix stage0Sources mesVersion mesTarball gcc46Version gcc46Tarball;
-    inherit gcc46GmpTarball gcc46MpfrTarball gcc46MpcTarball gcc10Version gcc10Tarball gcc10GmpVersion;
-    inherit gcc10GmpTarball gccLatestVersion gccLatestTarball gccLatestGmpVersion gccLatestGmpTarball gccModernMpfrVersion;
+    inherit gcc46GmpTarball gcc46MpfrTarball gcc46MpcTarball gcc10Version gcc10Tarball;
+    inherit gccLatestVersion gccLatestTarball gccModernGmpVersion gccModernGmpTarball gccModernMpfrVersion;
     inherit gccModernMpfrTarball gccModernMpcVersion gccModernMpcTarball gccModernIslVersion gccModernIslTarball gnumakeVersion;
     inherit gnumakeTarball gnupatchVersion gnupatchTarball coreutilsVersion coreutilsLiveBootstrap coreutilsTarball;
     inherit coreutilsMakefile coreutilsPatches mesNyacc;
@@ -236,7 +234,7 @@ let
     gnupatch  = callPhase ./gnupatch;
     coreutils-boot = callPhase ./coreutils;
 
-    ## bootstrap-deps — GMP/MPFR/MPC/ISL built by the chain GCC-15 (gcc-latest)
+    ## bootstrap-deps — GMP/MPFR/MPC/ISL built by the chain gcc-latest
     bootstrap-gmp  = callPhase ./bootstrap-deps/gmp.nix;
     bootstrap-mpfr = callPhase ./bootstrap-deps/mpfr.nix;
     bootstrap-mpc  = callPhase ./bootstrap-deps/mpc.nix;
@@ -252,11 +250,17 @@ let
     gcc46-cxx = callPhase ./gcc-4.6/cxx.nix;
 
     ## gcc-10 — GCC 4.6 builds GCC 10
-    gcc10-source    = callPhase ./gcc-10/source.nix;
+    gcc10-source = callPhase ./gcc-source.nix {
+      version = gcc10Version;
+      tarball = gcc10Tarball;
+    };
     gcc10 = callPhase ./gcc-10;
 
     ## gcc-latest — GCC 10 builds gcc_latest + strict re-bootstrap
-    gcc-latest-source           = callPhase ./gcc-latest/source.nix;
+    gcc-latest-source = callPhase ./gcc-source.nix {
+      version = gccLatestVersion;
+      tarball = gccLatestTarball;
+    };
     gcc-latest        = callPhase ./gcc-latest;
     gcc-latest-strict = callPhase ./gcc-latest/strict.nix;
 

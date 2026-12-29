@@ -5,8 +5,8 @@
   cctools,
   gnumake,
   bootstrap-gnumake,
-  gccLatestGmpVersion,
-  gccLatestGmpTarball,
+  gccModernGmpVersion,
+  gccModernGmpTarball,
   gcc-latest,
   root,
   ...
@@ -22,8 +22,8 @@
 ## runtimes GCCs (gcc46-cxx, gcc10) cannot build external software.
 ##
 let
-  version = gccLatestGmpVersion;
-  tarball = gccLatestGmpTarball;
+  version = gccModernGmpVersion;
+  tarball = gccModernGmpTarball;
 in
 runCommand "gmp-${version}" {
   nativeBuildInputs = [ perl ];

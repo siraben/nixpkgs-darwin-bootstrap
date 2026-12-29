@@ -17,17 +17,14 @@ rec {
 
   gcc46MpcTarball = archive "mpc-0.8.1.tar.gz";
 
-  gcc10Version = "10.4.0";
+  gcc10Version = "10.5.0";
   gcc10Tarball = archive "gcc-${gcc10Version}.tar.xz";
-
-  gcc10GmpVersion = "6.2.1";
-  gcc10GmpTarball = archive "gmp-${gcc10GmpVersion}.tar.xz";
 
   gccLatestVersion = gcc_latest.version;
 
   gccLatestTarball = fetchurl {
     url = "mirror://gnu/gcc/gcc-${gccLatestVersion}/gcc-${gccLatestVersion}.tar.xz";
-    hash = "sha256-Q4/ZloJrDIJIWinaA6ctcdbjVBqD7HAt9Ccfb+Al0k4=";
+    hash = "sha256-5nOOKVl/czJwcxqpBgDzf/3ARQed/CfsfoGSzIEIXD4=";
   };
 
   gnuHelloVersion = "2.12.2";
@@ -37,21 +34,17 @@ rec {
     hash = "sha256-WpqZbcKSzCTc9BHO6H6S9qrluNE72caBm0x6nc4IGKs=";
   };
 
-  gccLatestGmpVersion = "6.3.0";
-
-  gccLatestGmpTarball = fetchurl {
-    url = "mirror://gnu/gmp/gmp-${gccLatestGmpVersion}.tar.xz";
-    hash = "sha256-o8K4AgG4nmhhb0rTC8Zq7kknw85Q4zkpyoGdXENTiJg=";
-  };
+  gccModernGmpVersion = "6.3.0";
+  gccModernGmpTarball = archive "gmp-${gccModernGmpVersion}.tar.xz";
 
   gccModernMpfrVersion = "4.2.2";
   gccModernMpfrTarball = archive "mpfr-${gccModernMpfrVersion}.tar.xz";
 
-  gccModernMpcVersion = "1.3.1";
-  gccModernMpcTarball = archive "mpc-${gccModernMpcVersion}.tar.gz";
+  gccModernMpcVersion = "1.4.1";
+  gccModernMpcTarball = archive "mpc-${gccModernMpcVersion}.tar.xz";
 
-  gccModernIslVersion = "0.24";
-  gccModernIslTarball = archive "isl-${gccModernIslVersion}.tar.bz2";
+  gccModernIslVersion = "0.28.1";
+  gccModernIslTarball = archive "isl-${gccModernIslVersion}.tar.xz";
 
   gnumakeVersion = "4.4.1";
   gnumakeTarball = archive "make-${gnumakeVersion}.tar.gz";

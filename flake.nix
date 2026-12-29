@@ -2,18 +2,23 @@
   description = "Darwin minimal bootstrap (stage0-posix → mes → TinyCC → GCC), nixpkgs-style";
 
   inputs = {
+    # Nixpkgs 26.05 is the last release that still supports Intel Macs.
+    nixpkgs-intel.url = "github:NixOS/nixpkgs/nixpkgs-26.05-darwin";
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
   };
 
   outputs =
-    { self, nixpkgs }:
+    { self, nixpkgs, nixpkgs-intel }:
     let
       systems = [
         "aarch64-darwin"
         "x86_64-darwin"
       ];
       forAllSystems = nixpkgs.lib.genAttrs systems;
-      pkgsFor = system: import nixpkgs { inherit system; };
+      pkgsFor = system:
+        import (if system == "x86_64-darwin" then nixpkgs-intel else nixpkgs) {
+          inherit system;
+        };
       # Default packages still target Intel. Apple silicon needs Rosetta
       # and extra-platforms = x86_64-darwin for those builds. The native
       # outputs below use their own seed and never pass through pkgsFor.

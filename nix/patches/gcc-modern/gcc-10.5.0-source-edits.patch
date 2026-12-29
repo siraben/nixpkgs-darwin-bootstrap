@@ -1,4 +1,3 @@
-diff -ru a/gcc/c/Make-lang.in b/gcc/c/Make-lang.in
 --- a/gcc/c/Make-lang.in
 +++ b/gcc/c/Make-lang.in
 @@ -114,7 +114,7 @@
@@ -10,7 +9,6 @@ diff -ru a/gcc/c/Make-lang.in b/gcc/c/Make-lang.in
  
  C_SELFTEST_FLAGS = -xc $(SELFTEST_FLAGS)
  C_SELFTEST_DEPS = cc1$(exeext) $(SELFTEST_DEPS)
-diff -ru a/gcc/c-family/c-opts.c b/gcc/c-family/c-opts.c
 --- a/gcc/c-family/c-opts.c
 +++ b/gcc/c-family/c-opts.c
 @@ -1167,7 +1167,7 @@
@@ -31,7 +29,6 @@ diff -ru a/gcc/c-family/c-opts.c b/gcc/c-family/c-opts.c
  
    if (deps_stream && deps_stream != out_stream && deps_stream != stdout
        && (ferror (deps_stream) || fclose (deps_stream)))
-diff -ru a/gcc/configure b/gcc/configure
 --- a/gcc/configure
 +++ b/gcc/configure
 @@ -11673,7 +11673,7 @@
@@ -43,7 +40,6 @@ diff -ru a/gcc/configure b/gcc/configure
  
  fi
  rm -f core conftest.err conftest.$ac_objext conftest.$ac_ext
-diff -ru a/gcc/cp/Make-lang.in b/gcc/cp/Make-lang.in
 --- a/gcc/cp/Make-lang.in
 +++ b/gcc/cp/Make-lang.in
 @@ -168,7 +168,7 @@
@@ -55,7 +51,6 @@ diff -ru a/gcc/cp/Make-lang.in b/gcc/cp/Make-lang.in
  
  CPP_SELFTEST_DEPS = cc1plus$(exeext) $(SELFTEST_DEPS)
  CPP_SELFTEST_FLAGS = -xc++ $(SELFTEST_FLAGS)
-diff -ru a/gcc/diagnostic.c b/gcc/diagnostic.c
 --- a/gcc/diagnostic.c
 +++ b/gcc/diagnostic.c
 @@ -112,20 +112,6 @@
@@ -90,10 +85,9 @@ diff -ru a/gcc/diagnostic.c b/gcc/diagnostic.c
    
    if (value <= 0) 
      value = INT_MAX;
-diff -ru a/gcc/gcc.c b/gcc/gcc.c
 --- a/gcc/gcc.c
 +++ b/gcc/gcc.c
-@@ -8004,18 +8004,10 @@
+@@ -8006,18 +8006,10 @@
  
    if (print_sysroot_headers_suffix)
      {
@@ -116,27 +110,26 @@ diff -ru a/gcc/gcc.c b/gcc/gcc.c
      }
  
    if (print_help_list)
-diff -ru a/libcpp/identifiers.c b/libcpp/identifiers.c
 --- a/libcpp/identifiers.c
 +++ b/libcpp/identifiers.c
-@@ -108,9 +108,10 @@
+@@ -106,11 +106,12 @@
+   /* If it's a macro, it cannot have been poisoned.  */
+   return node && cpp_macro_p (node);
  }
 -
  /* We don't need a proxy since the hash table's identifier comes first
     in cpp_hashnode.  However, in case this is ever changed, we have a
     static assertion for it.  */
 -extern char proxy_assertion_broken[offsetof (struct cpp_hashnode, ident) == 0 ? 1 : -1];
--
 +
 +/* boot: gcc-4.6 cc1plus rejects this C-style offsetof array bound.
 +   cpp_hashnode still keeps ident first in libcpp/include/cpplib.h.  */
-+
+ 
  /* For all nodes in the hashtable, callback CB with parameters PFILE,
     the node, and V.  */
-diff -ru a/gcc/opts-common.c b/gcc/opts-common.c
 --- a/gcc/opts-common.c
 +++ b/gcc/opts-common.c
-@@ -1517,7 +1517,7 @@
+@@ -1519,7 +1519,7 @@
  	{
  	  vec<cl_deferred_option> *v
  	    = (vec<cl_deferred_option> *) *(void **) flag_var;
@@ -145,7 +138,6 @@ diff -ru a/gcc/opts-common.c b/gcc/opts-common.c
  	  if (!v)
  	    v = XCNEW (vec<cl_deferred_option>);
  	  v->safe_push (p);
-diff -ru a/gcc/pretty-print.c b/gcc/pretty-print.c
 --- a/gcc/pretty-print.c
 +++ b/gcc/pretty-print.c
 @@ -1330,7 +1330,7 @@
@@ -157,31 +149,28 @@ diff -ru a/gcc/pretty-print.c b/gcc/pretty-print.c
  		pp_quoted_string (pp, str, 1);
  	      }
  	    break;
-diff -ru a/gmp/Makefile.in b/gmp/Makefile.in
 --- a/gmp/Makefile.in
 +++ b/gmp/Makefile.in
-@@ -572,7 +572,7 @@
- LIBGMPXX_LT_CURRENT = 10
- LIBGMPXX_LT_REVISION = 1
- LIBGMPXX_LT_AGE = 6
+@@ -573,7 +573,7 @@
+ LIBGMPXX_LT_CURRENT = 11
+ LIBGMPXX_LT_REVISION = 0
+ LIBGMPXX_LT_AGE = 7
 -SUBDIRS = tests mpn mpz mpq mpf printf scanf rand cxx demos tune doc
 +SUBDIRS = mpn mpz mpq mpf printf scanf rand cxx
  
  # Put asl.h here for now.
  
-diff -ru a/libgcc/config.host b/libgcc/config.host
 --- a/libgcc/config.host
 +++ b/libgcc/config.host
-@@ -228,7 +228,7 @@
+@@ -246,7 +246,7 @@
+       echo "Warning: libgcc configured to support macOS 10.5" 1>&2
        ;;
    esac
-   tmake_file="$tmake_file t-slibgcc-darwin"
 -  extra_parts="crt3.o libd10-uwfef.a crttms.o crttme.o libemutls_w.a"
 +  extra_parts="libd10-uwfef.a"
    ;;
  *-*-dragonfly*)
    tmake_file="$tmake_file t-crtstuff-pic t-libgcc-pic t-eh-dw2-dip"
-diff -ru a/libgcc/configure b/libgcc/configure
 --- a/libgcc/configure
 +++ b/libgcc/configure
 @@ -5060,16 +5060,7 @@
@@ -221,7 +210,6 @@ diff -ru a/libgcc/configure b/libgcc/configure
  
  fi
  
-diff -ru a/libiberty/fopen_unlocked.c b/libiberty/fopen_unlocked.c
 --- a/libiberty/fopen_unlocked.c
 +++ b/libiberty/fopen_unlocked.c
 @@ -72,7 +72,7 @@
@@ -233,10 +221,9 @@ diff -ru a/libiberty/fopen_unlocked.c b/libiberty/fopen_unlocked.c
  #include <stdio_ext.h>
  #endif
  
-diff -ru a/libiberty/hashtab.c b/libiberty/hashtab.c
 --- a/libiberty/hashtab.c
 +++ b/libiberty/hashtab.c
-@@ -44,8 +44,12 @@
+@@ -44,7 +44,11 @@
  #include <string.h>
  #endif
  #ifdef HAVE_MALLOC_H
@@ -244,12 +231,10 @@ diff -ru a/libiberty/hashtab.c b/libiberty/hashtab.c
 +#include <stdlib.h>
 +#else
  #include <malloc.h>
- #endif
 +#endif
+ #endif
  #ifdef HAVE_LIMITS_H
  #include <limits.h>
- #endif
-diff -ru a/libiberty/pex-unix.c b/libiberty/pex-unix.c
 --- a/libiberty/pex-unix.c
 +++ b/libiberty/pex-unix.c
 @@ -55,7 +55,7 @@
@@ -270,7 +255,6 @@ diff -ru a/libiberty/pex-unix.c b/libiberty/pex-unix.c
  #include <vfork.h>
  #endif
  #if defined(VMS) && defined (__LONG_POINTERS)
-diff -ru a/libiberty/physmem.c b/libiberty/physmem.c
 --- a/libiberty/physmem.c
 +++ b/libiberty/physmem.c
 @@ -25,20 +25,20 @@
@@ -307,7 +291,6 @@ diff -ru a/libiberty/physmem.c b/libiberty/physmem.c
  # include <sys/systemcfg.h>
  #endif
  
-diff -ru a/libiberty/setproctitle.c b/libiberty/setproctitle.c
 --- a/libiberty/setproctitle.c
 +++ b/libiberty/setproctitle.c
 @@ -20,7 +20,7 @@
@@ -319,19 +302,17 @@ diff -ru a/libiberty/setproctitle.c b/libiberty/setproctitle.c
  #include <sys/types.h>
  #include <sys/prctl.h>
  #endif
-diff -ru a/mpc/Makefile.in b/mpc/Makefile.in
 --- a/mpc/Makefile.in
 +++ b/mpc/Makefile.in
-@@ -376,7 +376,7 @@
+@@ -388,7 +388,7 @@
  top_builddir = @top_builddir@
  top_srcdir = @top_srcdir@
  ACLOCAL_AMFLAGS = -I m4
 -SUBDIRS = src tests doc tools
 +SUBDIRS = src
+ pkgconfigdir = $(libdir)/pkgconfig
+ pkgconfig_DATA = mpc.pc
  EXTRA_HEADERS = src/mpc-log.h
- include_HEADERS = src/mpc.h @MPC_LOG_H@
- EXTRA_DIST = doc/fdl-1.3.texi src/mpc-log.h
-diff -ru a/mpfr/Makefile.in b/mpfr/Makefile.in
 --- a/mpfr/Makefile.in
 +++ b/mpfr/Makefile.in
 @@ -406,7 +406,7 @@

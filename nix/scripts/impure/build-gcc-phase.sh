@@ -124,7 +124,7 @@ case "$phase" in
       "$nix_root/scripts/gcc-modern/driver.sh" \
       "$cctools/bin" \
       "$out" \
-      10.4.0 \
+      10.5.0 \
       gcc10
     ;;
   phase46)
@@ -141,7 +141,7 @@ case "$phase" in
       "$nix_root/scripts/gcc-modern/driver.sh" \
       "$cctools/bin" \
       "$out" \
-      "${GCC_LATEST_VERSION:-15.2.0}" \
+      "${GCC_LATEST_VERSION:-16.2.0}" \
       gcc-latest
     ;;
 esac
