@@ -1,5 +1,5 @@
-/* The M2libc version already buffers stdio. The TinyCC runtime uses one
- * system call per byte, so adapt the same splitter to block transfers. */
+/* TinyCC leaves standard streams unbuffered so stdio and raw system
+ * calls can share them. Copy assembly in blocks, as M2libc does. */
 #include "boot-stream.h"
 #define fgetc stream_get
 #define fputc(c, f) stream_put(c)

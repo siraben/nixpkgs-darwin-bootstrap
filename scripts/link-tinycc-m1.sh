@@ -14,13 +14,11 @@ fi
 test "$#" -gt 0
 {
     cat "$CRT1" "$SYSCALLS"
-    for input do m1-split --code < "$input"; done
-    printf ':ELF_data\n:HEX2_data\n'
-    for input do m1-split --data < "$input"; done
+    m1-split --merge "$@"
 } > "$program-combined.M1"
 
 M1 --architecture amd64 --little-endian \
-   -f "$program-combined.M1" -o "$program.hex2"
+    -f "$program-combined.M1" -o "$program.hex2"
 hex2 --architecture amd64 --little-endian --base-address 0x1000000 \
     -f "$LOWDATA" \
     -f "$program.hex2" -o "$program"

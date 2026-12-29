@@ -11,33 +11,9 @@ for source in mes/__init_io mes/eputs mes/oputs mes/globals stdlib/exit \
 done
 /bin/sh "$MESCC_OBJECTS" "$@" puts-smoke.c puts-smoke.M1
 
-# Hex2 needs one boundary between code and data. The globals object
-# consists entirely of data and the exit table starts at a real symbol.
-: >libc-mini.code.M1
-: >libc-mini.data.M1
-for file in m1/*.M1; do
-    case "$file" in
-        m1/globals.M1)
-            cat "$file" >>libc-mini.data.M1
-            continue
-            ;;
-        m1/exit.M1) label=:__call_at_exit ;;
-        *) label=:ELF_data ;;
-    esac
-    "$M1_SPLIT" --code --split-label "$label" <"$file" >>libc-mini.code.M1
-    "$M1_SPLIT" --data --split-label "$label" <"$file" >>libc-mini.data.M1
-done
-
-# Use the same sections for the library and its first client.
-combine() {
-    cat libc-mini.code.M1
-    if [ "$#" -gt 0 ]; then "$M1_SPLIT" --code <"$1"; fi
-    printf ':ELF_data\n:HEX2_data\n'
-    cat libc-mini.data.M1
-    if [ "$#" -gt 0 ]; then "$M1_SPLIT" --data <"$1"; fi
-}
-combine >libc-mini.M1
-combine puts-smoke.M1 >puts-smoke-combined.M1
+# Put the client's code before the library's data.
+"$M1_SPLIT" --merge m1/*.M1 > libc-mini.M1
+"$M1_SPLIT" --merge libc-mini.M1 puts-smoke.M1 > puts-smoke-combined.M1
 
 # This startup calls __init_io, main and exit in that order.
 "$M1" --architecture amd64 --little-endian \

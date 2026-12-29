@@ -267,3 +267,14 @@
 +  long dist = (char *) src - (char *) dest;
    long t;
    long a;
+--- a/module/mescc/M1.scm
++++ b/module/mescc/M1.scm
+@@ -332,5 +332,5 @@
+     (for-each write-function (filter cdr functions))
+-    (when (assoc-ref functions "main")
+-      (display "\n\n:ELF_data\n") ;; FIXME
+-      (display "\n\n:HEX2_data\n"))
++    ;; The Darwin linker combines translation units after compilation.
++    ;; Mark the boundary in every object, including libraries without main.
++    (display "\n\n:ELF_data\n:HEX2_data\n")
+     (when verbose?

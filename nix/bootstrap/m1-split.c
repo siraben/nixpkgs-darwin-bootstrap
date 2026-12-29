@@ -1,97 +1,101 @@
-/* Split M1 at :ELF_data, dropping both section markers. An explicit
- * --split-label also starts the data section and is itself data, even
- * if it is :ELF_data. Mes libc uses this for :__call_at_exit.
- *
- * --clean-mescc removes only lines consisting of a single '<'. Keep all
- * other bytes, including an unterminated last line, for later assembly.
- *
- * M2-Planet builds the first copy before Mes. TinyCC builds the next
- * copy for large links. Only buffer enough to recognize whole markers:
- * one data line in GCC's combined M1 can exceed 90 MiB. */
-
+/* Hex2 needs all code before all data. MesCC and elf64-to-m1 mark
+ * each object's boundary with :ELF_data followed by :HEX2_data.
+ * Read objects in link order once for each section. Only buffer a
+ * marker and one extra byte, even if a data line is many MiB long. */
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
-int usage(void)
+#define CODE 0
+#define DATA 1
+
+int copy_section(FILE *input, int wanted)
 {
-	fputs("usage: m1-split --clean-mescc | --code|--data [--split-label :name]\n", stderr);
-	return 2;
+    char prefix[12];
+    int section = CODE;
+    int c = fgetc(input);
+    while (c != EOF)
+    {
+        int n = 0;
+        while (n < 11 && c != EOF && c != '\n')
+        {
+            prefix[n++] = c;
+            c = fgetc(input);
+        }
+        prefix[n] = 0;
+
+        int emit = section == wanted;
+        if (strcmp(prefix, ":ELF_data") == 0)
+        {
+            if (section == DATA) return 1;
+            section = DATA;
+            emit = 0;
+        }
+        if (strcmp(prefix, ":HEX2_data") == 0) emit = 0;
+        /* Some MesCC outputs contain '<' alone on a progress line. */
+        if (strcmp(prefix, "<") == 0) emit = 0;
+
+        int i;
+        if (emit)
+        {
+            for (i = 0; i < n; i++)
+                fputc(prefix[i], stdout);
+        }
+        while (c != EOF && c != '\n')
+        {
+            if (emit) fputc(c, stdout);
+            c = fgetc(input);
+        }
+        /* An unterminated record must not swallow the next object's label. */
+        if (emit) fputc('\n', stdout);
+        if (c != EOF) c = fgetc(input);
+    }
+    return section != DATA;
+}
+
+int merge(int argc, char **argv)
+{
+    int section;
+    for (section = CODE; section <= DATA; section++)
+    {
+        if (section == DATA)
+        {
+            char *boundary = ":ELF_data\n:HEX2_data\n";
+            while (*boundary)
+                fputc(*boundary++, stdout);
+        }
+        int i;
+        for (i = 2; i < argc; i++)
+        {
+            FILE *input = fopen(argv[i], "r");
+            int status = 1;
+            if (input != NULL)
+            {
+                status = copy_section(input, section);
+                if (fclose(input)) status = 1;
+            }
+            if (status)
+            {
+                fputs("m1-split: cannot read one code/data boundary in ", stderr);
+                fputs(argv[i], stderr);
+                fputs("\n", stderr);
+                return 1;
+            }
+        }
+    }
+    return 0;
 }
 
 int main(int argc, char **argv)
 {
-	int clean;
-	int want_data;
-	int data;
-	int limit;
-	char *label;
-	char *buf;
-	int c;
-	int n;
-	int emit;
-	int i;
-
-	if (argc != 2 && argc != 4) return usage();
-	clean = strcmp(argv[1], "--clean-mescc") == 0;
-	want_data = strcmp(argv[1], "--data") == 0;
-	if (!clean && !want_data && strcmp(argv[1], "--code") != 0) return usage();
-
-	limit = 11;
-	label = NULL;
-	if (argc == 4) {
-		if (clean || strcmp(argv[2], "--split-label") != 0) return usage();
-		label = argv[3];
-		if (label[0] != ':') return usage();
-		if (strlen(label) >= limit) limit = strlen(label) + 1;
-	}
-	buf = calloc(limit + 1, sizeof(char));
-	if (buf == NULL) return 1;
-
-	data = 0;
-	c = fgetc(stdin);
-	while (c != EOF) {
-		n = 0;
-		while (n < limit && c != EOF && c != '\n') {
-			buf[n] = c;
-			n = n + 1;
-			c = fgetc(stdin);
-		}
-		buf[n] = 0;
-
-		if (clean) {
-			emit = strcmp(buf, "<") != 0;
-		} else {
-			emit = data == want_data;
-			if (strcmp(buf, ":ELF_data") == 0) {
-				data = 1;
-				emit = 0;
-			}
-			if (strcmp(buf, ":HEX2_data") == 0) emit = 0;
-			if (label != NULL) {
-				if (strcmp(buf, label) == 0) {
-					data = 1;
-					emit = want_data;
-				}
-			}
-		}
-		if (emit) {
-			i = 0;
-			while (i < n) {
-				fputc(buf[i], stdout);
-				i = i + 1;
-			}
-		}
-		while (c != EOF && c != '\n') {
-			if (emit) fputc(c, stdout);
-			c = fgetc(stdin);
-		}
-		/* Split output is concatenated with other objects, so every
-		 * emitted record needs a terminating newline. */
-		if (emit) {
-			if (!clean || c == '\n') fputc('\n', stdout);
-		}
-		if (c != EOF) c = fgetc(stdin);
-	}
-	return 0;
+    if (argc == 2)
+    {
+        if (strcmp(argv[1], "--code") == 0) return copy_section(stdin, CODE);
+        if (strcmp(argv[1], "--data") == 0) return copy_section(stdin, DATA);
+    }
+    if (argc > 2)
+    {
+        if (strcmp(argv[1], "--merge") == 0) return merge(argc, argv);
+    }
+    fputs("usage: m1-split --code | --data | --merge FILE ...\n", stderr);
+    return 2;
 }

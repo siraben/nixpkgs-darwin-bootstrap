@@ -42,10 +42,9 @@ MES_PREFIX="$mes_source" \
     -D TCC_VERSION="\"0.9.28-darwin-bootstrap\"" \
     -D ONE_SOURCE=1 \
     "$tinycc_src/tcc.c" \
-    >tcc-mescc.stdout 2>tcc-mescc.stderr
+    > tcc-mescc.stdout 2> tcc-mescc.stderr
 
 test -s tcc.M1
-# Remove Mes progress markers from the assembly stream.
-"$6" --clean-mescc <tcc.M1 >tcc.clean
+"$6" --merge tcc.M1 > tcc.clean
 mv tcc.clean tcc.M1
 grep -q '^:main' tcc.M1

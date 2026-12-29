@@ -61,9 +61,9 @@ for source; do
     esac
     if [ ! -f "$MES_PREFIX/$mapped" ]; then mapped=$source; fi
     object="m1/$(printf %s "${mapped%.c}" | tr / -).M1"
-    printf '%s -> %s\n' "$source" "$mapped" >>logs/sources.map
-    printf '%s\n' "$object" >>logs/objects.list
-    printf '%s %s\n' "$mapped" "$object" >>"logs/worker-$((count % jobs))"
+    printf '%s -> %s\n' "$source" "$mapped" >> logs/sources.map
+    printf '%s\n' "$object" >> logs/objects.list
+    printf '%s %s\n' "$mapped" "$object" >> "logs/worker-$((count % jobs))"
     count=$((count + 1))
 done
 
@@ -85,7 +85,7 @@ compile_list() {
 pids=
 set +f
 for list in logs/worker-*; do
-    compile_list <"$list" &
+    compile_list < "$list" &
     pids="$pids $!"
 done
 status=0
@@ -94,31 +94,20 @@ for pid in $pids; do
 done
 if [ "$status" -ne 0 ]; then exit 1; fi
 
-# The globals unit is all data. The exit table starts at a real symbol,
-# which must survive the split. Drop the old archive's section markers.
-emit_section() {
-    if [ -n "$base" ]; then "$M1_SPLIT" "$1" <"$base/libc.M1"; fi
-    while IFS= read -r object; do
-        case "${object##*/}" in
-            lib-mes-globals.M1) if [ "$1" = --data ]; then cat "$object"; fi ;;
-            lib-stdlib-exit.M1) "$M1_SPLIT" "$1" --split-label :__call_at_exit <"$object" ;;
-            *) "$M1_SPLIT" "$1" --split-label :ELF_data <"$object" ;;
-        esac
-    done <logs/objects.list
-}
-
-{
-    emit_section --code
-    printf ':ELF_data\n:HEX2_data\n'
-    emit_section --data
-} >"$archive"
+# Keep the order of the source list, independent of worker scheduling.
+set --
+if [ -n "$base" ]; then set -- "$base/libc.M1"; fi
+while IFS= read -r object; do
+    set -- "$@" "$object"
+done < logs/objects.list
+"$M1_SPLIT" --merge "$@" > "$archive"
 for symbol in $symbols __sys_call4 ELF_data; do
     grep -q "^:$symbol" "$archive"
 done
 cp "$archive" "$dest/"
 for log in sources.map objects.list; do
     if [ -n "$base" ]; then
-        cat "$base/$log" "logs/$log" >"$dest/$log"
+        cat "$base/$log" "logs/$log" > "$dest/$log"
     else
         cp "logs/$log" "$dest/"
     fi
