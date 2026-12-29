@@ -322,7 +322,10 @@ package_modern_compiler() {
   chmod +x "$out/bin/gcc"
   ln -sf gcc "$out/bin/g++"
 
+  printf '#error deliberate-stop\n' > reject.c
+  printf '#define VALUE 42\n' > answer.h
   cat > smoke.c <<'C'
+#include "answer.h"
 int answer(void) { return VALUE; }
 C
   cat > smoke.cc <<'CXX'
@@ -334,15 +337,22 @@ int main() {
 CXX
   for tool in gcc g++; do
     "$out/bin/$tool" -dumpversion > "$bootstrap_share/$tool-version.stdout"
-    "$out/bin/$tool" -DVALUE=42 -E smoke.c > smoke.i
+    "$out/bin/$tool" -E smoke.c > smoke.i
     grep -q 'return 42' smoke.i
+    "$out/bin/$tool" -MM smoke.c > smoke.d
+    grep -q 'answer[.]h' smoke.d
+    if "$out/bin/$tool" -E reject.c > /dev/null 2> reject.log; then
+      echo "$tool ignored #error" >&2
+      exit 1
+    fi
+    grep -q deliberate-stop reject.log
     if "$out/bin/$tool" -E -include missing-bootstrap-header.h smoke.c > /dev/null 2> missing.log; then
       echo "$tool accepted a missing header" >&2
       exit 1
     fi
     grep -q missing-bootstrap-header.h missing.log
   done
-  "$out/bin/gcc" -c -DVALUE=42 smoke.c -o smoke.o
+  "$out/bin/gcc" -c smoke.c -o smoke.o
   "$out/bin/g++" smoke.cc smoke.o -o "$bootstrap_share/smoke"
   "$bootstrap_share/smoke"
 }

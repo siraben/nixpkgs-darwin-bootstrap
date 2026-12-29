@@ -9,26 +9,6 @@
  
  C_SELFTEST_FLAGS = -xc $(SELFTEST_FLAGS)
  C_SELFTEST_DEPS = cc1$(exeext) $(SELFTEST_DEPS)
---- a/gcc/c-family/c-opts.c
-+++ b/gcc/c-family/c-opts.c
-@@ -1167,7 +1167,7 @@
-     {
-       c_finish_options ();
-       preprocess_file (parse_in);
--      return false;
-+      exit (0);
-     }
- 
-   return true;
-@@ -1254,7 +1254,7 @@
- 
-   /* For performance, avoid tearing down cpplib's internal structures
-      with cpp_destroy ().  */
--  cpp_finish (parse_in, deps_stream);
-+  if (!flag_preprocess_only) cpp_finish (parse_in, deps_stream);
- 
-   if (deps_stream && deps_stream != out_stream && deps_stream != stdout
-       && (ferror (deps_stream) || fclose (deps_stream)))
 --- a/gcc/configure
 +++ b/gcc/configure
 @@ -11673,7 +11673,7 @@
