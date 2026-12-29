@@ -6,7 +6,6 @@ static char *text = message;
 
 int main(void)
 {
-    if (text != message)
-        return 1;
+    if (text != message) return 1;
     return (int)strlen(text);
 }

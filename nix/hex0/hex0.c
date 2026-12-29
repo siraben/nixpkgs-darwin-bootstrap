@@ -14,28 +14,33 @@ static int nybble(int c)
 static void skip_comment(FILE *input)
 {
     int c;
-    do {
+    do
+    {
         c = fgetc(input);
     } while (c != EOF && c != '\n' && c != '\r');
 }
 
 int main(int argc, char **argv)
 {
-    if (argc < 2 || argc > 3) {
+    if (argc < 2 || argc > 3)
+    {
         fprintf(stderr, "usage: hex0 INPUT [OUTPUT]\n");
         return 2;
     }
 
     FILE *input = fopen(argv[1], "r");
-    if (input == NULL) {
+    if (input == NULL)
+    {
         perror(argv[1]);
         return 1;
     }
 
     FILE *output = stdout;
-    if (argc == 3) {
+    if (argc == 3)
+    {
         output = fopen(argv[2], "wb");
-        if (output == NULL) {
+        if (output == NULL)
+        {
             perror(argv[2]);
             fclose(input);
             return 1;
@@ -45,26 +50,33 @@ int main(int argc, char **argv)
 
     int high = -1;
     int c;
-    while ((c = fgetc(input)) != EOF) {
-        if (c == '#' || c == ';') {
+    while ((c = fgetc(input)) != EOF)
+    {
+        if (c == '#' || c == ';')
+        {
             skip_comment(input);
             continue;
         }
         int value = nybble(c);
-        if (value < 0) {
+        if (value < 0)
+        {
             if (isspace(c)) continue;
             fprintf(stderr, "invalid hex0 character: 0x%02x\n", (unsigned char)c);
             return 1;
         }
-        if (high < 0) {
+        if (high < 0)
+        {
             high = value;
-        } else {
+        }
+        else
+        {
             fputc((high << 4) | value, output);
             high = -1;
         }
     }
 
-    if (high >= 0) {
+    if (high >= 0)
+    {
         fputs("odd number of hex digits\n", stderr);
         return 1;
     }

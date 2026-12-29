@@ -32,11 +32,13 @@ static void *checked_alloc(size_t bytes)
 
 static int stream_get(FILE *f)
 {
-    if (cursor == available) {
+    if (cursor == available)
+    {
         if (!input_block) input_block = checked_alloc(BLOCK);
         available = fread(input_block, 1, BLOCK, f);
         cursor = 0;
-        if (!available) {
+        if (!available)
+        {
             if (ferror(f)) stream_fail("input error");
             return EOF;
         }
@@ -63,6 +65,7 @@ static void stream_put(int c)
 
 static void stream_string(const char *s)
 {
-    while (*s) stream_put(*s++);
+    while (*s)
+        stream_put(*s++);
 }
 #endif
