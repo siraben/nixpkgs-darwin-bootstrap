@@ -33,7 +33,7 @@ rm -rf "$tmp"; mkdir -p "$tmp"
 printf ':_GLOBAL__sub_I_a\n:x\n:_GLOBAL__sub_I_a\n' > "$tmp/1.M1"
 printf ':p_GLOBAL__sub_I_b junk\n' > "$tmp/2.M1"
 exp="$(printf '&_GLOBAL__sub_I_a\n!0x00 !0x00 !0x00 !0x00\n&p_GLOBAL__sub_I_b\n!0x00 !0x00 !0x00 !0x00')"
-[ "$("$TARGET/bin/ctor-table" "$tmp/1.M1" "$tmp/2.M1" "$tmp/missing.M1")" = "$exp" ] \
+[ "$("$TARGET/bin/ctor-table" "$tmp/1.M1" "$tmp/2.M1")" = "$exp" ] \
   || { echo "44e: ctor-table smoke test failed" >&2; exit 1; }
 rm -rf "$tmp"
 

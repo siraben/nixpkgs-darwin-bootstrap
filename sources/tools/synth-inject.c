@@ -1,33 +1,13 @@
-/* synth-inject — inject precise cross-object `:<sym>_plus_<hex>` synth-label
- * definitions into a combined (whitespace-flattened) M1 stream.
- *
- * Link-path role: the tcc-darwin-cc wrapper's @SYNTH_INJECT_BIN@ hook — per
- * link the wrapper flattens the combined M1 to one token per line with tr
- * and runs this tool on that file.  Built in step 44g by tcc-darwin-cc
- * itself.  Replaces host awk (synth-inject.awk) in the link path; the awk
- * stays as the fallback and as the byte-comparison reference in step 44g's
- * smoke test.
- *
- * Chain-built C port of synth-inject.awk (byte-identical).  elf64-to-m1 emits a
- * synthetic label for every `sym+offset` reference but can only DEFINE the ones
- * it predicts; a cross-object reference whose offset the defining object never
- * relocates (e.g. a C++ vtable slot `_ZTV...sym_plus_730`) is left undefined and
- * hex2 rejects it.  This pass scans the whole link for `&sym_plus_<hex>` /
- * `%sym_plus_<hex>` references with no matching `:sym_plus_<hex>` def and injects
- * the def at the right byte (position of `:sym` + <hex>).
- *
- * Usage: synth-inject <combined.tok.M1>   (one token per line; we read the file
- * THREE times via fopen+rewind — freopen hangs in the chain libc, but
- * fopen/fseek/rewind work.)  Output to stdout.
- */
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
+/* Resolve cross-object references to <symbol>_plus_<hex>. Record the
+ * references, remove existing definitions, then insert missing labels
+ * at the appropriate byte offsets. Tokenize the input on each pass so
+ * very long M1 data lines never need to be stored or preprocessed. */
+#include "boot-stream.h"
 
 /* ---------- small string hash set ---------- */
 #define NB 65536
 typedef struct SNode { char *key; struct SNode *next; } SNode;
-static SNode *set_refd[NB], *set_defd[NB];
+static SNode **set_refd, **set_defd;
 
 static unsigned hash_str(const char *s) {
 	unsigned h = 5381; int c;
@@ -51,7 +31,7 @@ static void set_add(SNode **t, const char *k) {
 
 /* ---------- string -> string map (need: base -> " hex1 hex2 ...") ---------- */
 typedef struct MNode { char *key, *val; struct MNode *next; } MNode;
-static MNode *need[NB];
+static MNode **need;
 static int nneed;
 static MNode *need_find(const char *k) {
 	MNode *n = need[hash_str(k)];
@@ -82,7 +62,7 @@ static void need_append(const char *base, const char *hex) {
 
 /* ---------- long -> string map (sched: position -> "\x01lab1\x01lab2") ------ */
 typedef struct LNode { long key; char *val; struct LNode *next; } LNode;
-static LNode *sched[NB];
+static LNode **sched;
 static LNode *sched_find(long k) {
 	LNode *n = sched[(unsigned long) k & (NB - 1)];
 	for (; n; n = n->next) if (n->key == k) return n;
@@ -161,27 +141,63 @@ static long plus_pos(const char *lab) {
  * records: empty fields are ignored by the caller anyway). */
 static int next_token(FILE *f, char *buf, int cap) {
 	int c, n = 0;
-	do { c = fgetc(f); } while (c == ' ' || c == '\t' || c == '\n');
+	do { c = stream_get(f); } while (c == ' ' || c == '\t' || c == '\n');
 	if (c == EOF) return -1;
 	while (c != EOF && c != ' ' && c != '\t' && c != '\n') {
-		if (n < cap - 1) buf[n++] = (char) c;
-		c = fgetc(f);
+		if (n >= cap - 1) stream_fail("synth-inject: token too long");
+		buf[n++] = (char) c;
+		c = stream_get(f);
 	}
 	buf[n] = '\0';
 	return n;
 }
 
-static char tokbuf[1 << 20];
+#define TOKEN_SIZE (1 << 20)
+static char *tokbuf;
+
+static void restart(FILE *f) {
+    if (fseek(f, 0, SEEK_SET) != 0) stream_fail("synth-inject: cannot rewind");
+    stream_reset();
+}
+
+static void emit(const char *token) {
+    stream_string(token);
+    stream_put('\n');
+}
+
+static void flush_at(long pos) {
+    LNode *node = sched_find(pos);
+    char *p;
+    if (!node) return;
+    p = node->val;
+    while (*p) {
+        char *label;
+        while (*p == '\x01') p++;
+        if (!*p) break;
+        label = p;
+        while (*p && *p != '\x01') p++;
+        if (*p) *p++ = 0;
+        stream_put(':');
+        emit(label);
+    }
+    sched_delete(pos);
+}
 
 int main(int argc, char **argv) {
 	FILE *f;
 	long pos = 0;
-	if (argc < 2) { fprintf(stderr, "usage: synth-inject <combined.tok.M1>\n"); return 2; }
+	if (argc != 2) { fprintf(stderr, "usage: synth-inject <combined.M1>\n"); return 2; }
+	tokbuf = checked_alloc(TOKEN_SIZE);
+	set_refd = calloc(NB, sizeof(*set_refd));
+	set_defd = calloc(NB, sizeof(*set_defd));
+	need = calloc(NB, sizeof(*need));
+	sched = calloc(NB, sizeof(*sched));
+	if (!set_refd || !set_defd || !need || !sched) stream_fail("synth-inject: out of memory");
 	f = fopen(argv[1], "rb");
 	if (!f) { fprintf(stderr, "synth-inject: cannot open %s\n", argv[1]); return 1; }
 
 	/* pass A1: referenced _plus_ labels */
-	while (next_token(f, tokbuf, sizeof tokbuf) >= 0) {
+	while (next_token(f, tokbuf, TOKEN_SIZE) >= 0) {
 		char c = tokbuf[0];
 		if (c == '&' || c == '%') {
 			char *lab = tokbuf + 1, *gt = strchr(lab, '>');
@@ -190,8 +206,8 @@ int main(int argc, char **argv) {
 		}
 	}
 	/* pass A2: which referenced labels are defined */
-	rewind(f);
-	while (next_token(f, tokbuf, sizeof tokbuf) >= 0) {
+	restart(f);
+	while (next_token(f, tokbuf, TOKEN_SIZE) >= 0) {
 		if (tokbuf[0] == ':') {
 			char *lab = tokbuf + 1;
 			if (set_has(set_refd, lab)) set_add(set_defd, lab);
@@ -217,95 +233,39 @@ int main(int argc, char **argv) {
 		}
 	}
 
-	/* pass B */
-	rewind(f);
-	if (nneed == 0) {
-		/* fast path: copy verbatim, but as awk does — one record (token) per
-		 * line, terminated by a newline.  The input is already one token per
-		 * line, so re-emitting each token preserves bytes (and adds a final
-		 * newline if the input lacked one, matching awk). */
-		int len;
-		while ((len = next_token(f, tokbuf, sizeof tokbuf)) >= 0)
-			printf("%s\n", tokbuf);
-		fclose(f);
-		return 0;
-	}
-	while (next_token(f, tokbuf, sizeof tokbuf) >= 0) {
-		char c = tokbuf[0];
-		int b;
-		if (c == ':') {
-			LNode *s;
-			MNode *m;
-			/* flush_at(pos) */
-			s = sched_find(pos);
-			if (s) {
-				char *p = s->val, *start;
-				for (;;) {
-					while (*p == '\x01') p++;
-					if (!*p) break;
-					start = p;
-					while (*p && *p != '\x01') p++;
-					{ char save = *p; *p = '\0'; if (*start) printf(":%s\n", start); *p = save; }
-				}
-				sched_delete(pos);
-			}
-			printf(":%s\n", tokbuf + 1);
-			m = need_find(tokbuf + 1);
-			if (m) {
-				char *p = m->val, *start;
-				for (;;) {
-					while (*p == ' ') p++;
-					if (!*p) break;
-					start = p;
-					while (*p && *p != ' ') p++;
-					{
-						char save = *p; *p = '\0';
-						if (*start) {
-							long tp = pos + h2i(start);
-							char lab[1 << 16];
-							snprintf(lab, sizeof lab, "%s_plus_%s", tokbuf + 1, start);
-							sched_append(tp, lab);
-						}
-						*p = save;
-					}
-				}
-			}
-			continue;
-		}
-		b = tokbytes(tokbuf);
-		if (b == 0) { printf("%s\n", tokbuf); continue; }
-		/* flush_at(pos) then emit */
-		{
-			LNode *s = sched_find(pos);
-			if (s) {
-				char *p = s->val, *start;
-				for (;;) {
-					while (*p == '\x01') p++;
-					if (!*p) break;
-					start = p;
-					while (*p && *p != '\x01') p++;
-					{ char save = *p; *p = '\0'; if (*start) printf(":%s\n", start); *p = save; }
-				}
-				sched_delete(pos);
-			}
-		}
-		printf("%s\n", tokbuf);
-		pos += b;
-	}
-	/* END: flush_at(pos) */
-	{
-		LNode *s = sched_find(pos);
-		if (s) {
-			char *p = s->val, *start;
-			for (;;) {
-				while (*p == '\x01') p++;
-				if (!*p) break;
-				start = p;
-				while (*p && *p != '\x01') p++;
-				{ char save = *p; *p = '\0'; if (*start) printf(":%s\n", start); *p = save; }
-			}
+	/* Emit one token per line. A label consumes no bytes. */
+	restart(f);
+	while (next_token(f, tokbuf, TOKEN_SIZE) >= 0) {
+		int bytes = tokbytes(tokbuf);
+		MNode *m;
+		char *p;
+		if (nneed && (tokbuf[0] == ':' || bytes)) flush_at(pos);
+		emit(tokbuf);
+		pos += bytes;
+		if (!nneed || tokbuf[0] != ':') continue;
+		m = need_find(tokbuf + 1);
+		if (!m) continue;
+		p = m->val;
+		while (*p) {
+			char *start, *lab, save;
+			size_t size;
+			while (*p == ' ') p++;
+			if (!*p) break;
+			start = p;
+			while (*p && *p != ' ') p++;
+			save = *p;
+			*p = 0;
+			size = strlen(tokbuf + 1) + strlen(start) + 7;
+			lab = checked_alloc(size);
+			strcpy(lab, tokbuf + 1);
+			strcat(lab, "_plus_");
+			strcat(lab, start);
+			sched_append(pos + h2i(start), lab);
+			*p = save;
 		}
 	}
+	flush_at(pos);
+	stream_flush();
 	fclose(f);
 	return 0;
 }
