@@ -93,6 +93,8 @@ if ! grep -q DARWIN_BOOTSTRAP_ASSUME_MPFR src/mpc/configure; then
   chmod +x src/mpc/configure
 fi
 
+# These can add directories even when the driver uses -nostdinc.
+unset CPATH C_INCLUDE_PATH CPLUS_INCLUDE_PATH OBJC_INCLUDE_PATH
 export CC="$gcc46/bin/gcc"
 export CPP="$CC -E"
 export CC_FOR_BUILD="$CC"
@@ -1108,23 +1110,51 @@ EOF
   chmod +x "$out/bin/$tool"
 }
 
+# Check the search list reported by each real preprocessor. A missing
+# bootstrap header must not be silently supplied by an SDK or the host.
+check_header_search() {
+  local lang=$1 command=$2 line in_list=0 found=0
+  local log="$bootstrap_share/libstdcxx-headers.$lang.log"
+  printf '#include <stddef.h>\n' > "headers.$lang"
+  LC_ALL=C $command -v "headers.$lang" > /dev/null 2> "$log" || {
+    cat "$log" >&2
+    return 1
+  }
+  while IFS= read -r line; do
+    case "$line" in
+      '#include <...> search starts here:') in_list=1; continue ;;
+      'End of search list.') break ;;
+    esac
+    [ "$in_list" = 1 ] || continue
+    case "${line# }" in
+      "$target_include") found=1 ;;
+      "$tools/include"|"$tools/include-fixed"|"$out/$target/include"|"$out/$target/sys-include") ;;
+      *) echo "unexpected $lang include directory:$line" >&2; return 1 ;;
+    esac
+  done < "$log"
+  [ "$found" = 1 ] && [ "$line" = 'End of search list.' ]
+}
+
 configure_direct_libstdcxx() {
   [ -f "$target/libstdc++-v3/Makefile" ] && return 0
   write_direct_cxx_wrapper
   mkdir -p "$target/libstdc++-v3"
   local sdk
   sdk="$(sdk_path)"
-  local direct_cxx="$PWD/gcc/cxx-bootstrap"
   (
+    # Keep all four configure commands on the same header search path.
+    local tools="$PWD/gcc" flags
+    flags="-nostdinc -B$tools/ -B$out/$target/bin/ -B$out/$target/lib/"
+    flags="$flags -isystem $target_include -isystem $out/$target/include -isystem $out/$target/sys-include"
+    export CC="$tools/xgcc $flags" CXX="$tools/cxx-bootstrap $flags"
+    export CPP="$CC -E" CXXCPP="$CXX -E"
     cd "$target/libstdc++-v3"
+    check_header_search c "$CPP"
+    check_header_search cc "$CXXCPP"
     env \
-      PATH="$PWD/../../gcc:$PATH" \
+      PATH="$tools:$PATH" \
       AS="$GCC46_BOOTSTRAP_AS" \
       LD="$GCC46_BOOTSTRAP_LD" \
-      CC="$PWD/../../gcc/xgcc -B$PWD/../../gcc/ -B$out/$target/bin/ -B$out/$target/lib/ -isystem $target_include -isystem $out/$target/include -isystem $out/$target/sys-include" \
-      CXX="$direct_cxx -B$PWD/../../gcc/ -B$out/$target/bin/ -B$out/$target/lib/ -isystem $target_include -isystem $out/$target/include -isystem $out/$target/sys-include" \
-      CPP="$PWD/../../gcc/xgcc -B$PWD/../../gcc/ -B$out/$target/bin/ -B$out/$target/lib/ -isystem $target_include -isystem $out/$target/include -isystem $out/$target/sys-include -E" \
-      CXXCPP="$direct_cxx -B$PWD/../../gcc/ -B$out/$target/bin/ -B$out/$target/lib/ -isystem $target_include -isystem $out/$target/include -isystem $out/$target/sys-include -E" \
       CFLAGS="$cxx_cflags_for_target" \
       CXXFLAGS="$cxx_cflags_for_target" \
       LDFLAGS="-nostartfiles -nodefaultlibs -L$PWD/../../gcc -lgcc -Wl,-syslibroot,$sdk -lSystem" \
