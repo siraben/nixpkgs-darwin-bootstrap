@@ -415,19 +415,8 @@ The Nix chain in detail:
 
 ## Maintainer scripts
 
-Helper scripts under `nix/scripts/` regenerate derived committed inputs
-when their upstream sources change:
-
-- [compare-ports.sh](nix/scripts/stage0/compare-ports.sh) prints a unified
-  diff of M0 and the first C compiler against a pinned stage0-posix-amd64 checkout.
-- `nix/scripts/refactor/` — one-shot layout-refactor tools kept for
-  future passes.
-
-These particular Python and `awk` regenerators are design-time tools.  That
-does not clear the promoted chains of host semantic processing: the shell
-step-53b/pre-44 boundaries and the Nix GCC Perl/`gawk` boundaries are separately
-documented above and in `docs/BOOTSTRAP-REVIEW.md`.  The deferred native aarch64
-candidate path is outside the reviewed promoted chain.
+[compare-ports.sh](nix/scripts/stage0/compare-ports.sh) compares the Darwin
+ports of M0 and the first C compiler with a pinned stage0-posix-amd64 checkout.
 
 ## aarch64 status
 

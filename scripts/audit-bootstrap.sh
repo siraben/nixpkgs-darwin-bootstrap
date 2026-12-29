@@ -156,7 +156,6 @@ fi
     find "$ROOT"/steps "$ROOT"/scripts "$ROOT"/nix -type f \
         ! -path '*/vendor/*' \
         ! -path '*/scripts/impure/*' \
-        ! -path '*/scripts/refactor/*' \
         ! -path '*/scripts/stage0/legacy/*' \
         ! -name 'audit-bootstrap.sh' \
         ! -name 'time-nix-e2e.sh' \
