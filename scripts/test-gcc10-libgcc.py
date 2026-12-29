@@ -20,7 +20,8 @@ class LibgccTests(unittest.TestCase):
             libgcc.mkdir(parents=True)
             (gcc / "libgcc.a").write_bytes(b"previous installed archive")
             (libgcc / "libgcc.a").write_bytes(b"stale incomplete archive")
-            make = target / "fake-make"
+            make = target / "bin/make"
+            make.parent.mkdir()
             make.write_text(
                 "#!/bin/sh\n"
                 'printf "%s\\n" "$@" >> "$TARGET/make-args"\n'
@@ -31,19 +32,14 @@ class LibgccTests(unittest.TestCase):
             make.chmod(0o755)
             result = subprocess.run(
                 ["/bin/sh", str(ROOT / "scripts/gcc10-build-libgcc.sh")],
-                env=dict(
-                    os.environ, ROOT=str(ROOT), TARGET=str(target), MAKE=str(make)
-                ),
+                # An ambient Make must not replace the bootstrap one.
+                env=dict(os.environ, ROOT=str(ROOT), TARGET=str(target), MAKE="/usr/bin/false"),
                 capture_output=True,
                 text=True,
                 check=False,
             )
-            self.assertEqual(
-                result.returncode, 19 if configure_failure else 23, result.stderr
-            )
-            self.assertEqual(
-                (gcc / "libgcc.a").read_bytes(), b"previous installed archive"
-            )
+            self.assertEqual(result.returncode, 19 if configure_failure else 23, result.stderr)
+            self.assertEqual((gcc / "libgcc.a").read_bytes(), b"previous installed archive")
             if not configure_failure:
                 arguments = (target / "make-args").read_text().splitlines()
                 self.assertIn("libgcc.a", arguments)
@@ -97,9 +93,7 @@ class GoalTests(unittest.TestCase):
                 text=True,
                 check=False,
             )
-            self.assertEqual(
-                result.returncode, 0 if bootstrap_archive else 1, result.stderr
-            )
+            self.assertEqual(result.returncode, 0 if bootstrap_archive else 1, result.stderr)
             if not bootstrap_archive:
                 self.assertIn("did not load _divdi3.o", result.stderr)
                 self.assertNotIn("GOAL PASS", result.stdout)

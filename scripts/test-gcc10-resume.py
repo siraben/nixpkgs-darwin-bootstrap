@@ -1,6 +1,5 @@
 """Maintainer-only tests for the GCC 10 resume tool's environment contract."""
 
-import os
 import pathlib
 import shutil
 import subprocess
@@ -15,7 +14,7 @@ class ResumeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory)
             (root / "scripts").mkdir()
-            for name in ["gcc10-env.sh", "gcc10-resume-make.sh"]:
+            for name in ["gcc-elf-tools.sh", "gcc10-env.sh", "gcc10-resume-make.sh"]:
                 shutil.copy(ROOT / "scripts" / name, root / "scripts" / name)
             target = root / ("scratch target" if custom_target else "target")
             build = target / "work/gcc10-all-gcc/build"
@@ -26,15 +25,10 @@ class ResumeTests(unittest.TestCase):
             (target / "bin").mkdir()
             make = target / "bin/make"
             make.write_text(
-                "#!/bin/sh\npwd > cwd.txt\nenv > env.txt\n"
-                'printf "%s\\n" "$@" > args.txt\nexit 23\n'
+                '#!/bin/sh\npwd > cwd.txt\nenv > env.txt\nprintf "%s\\n" "$@" > args.txt\nexit 23\n'
             )
             make.chmod(0o755)
-            env = {
-                k: v
-                for k, v in os.environ.items()
-                if k not in {"ROOT", "TARGET", "MAKE", "TCC_DARWIN_CACHE_DIR"}
-            }
+            env = {"PATH": "/usr/bin:/bin"}
             if custom_target:
                 env["TARGET"] = str(target)
             result = subprocess.run(
@@ -50,10 +44,12 @@ class ResumeTests(unittest.TestCase):
                 build.resolve(),
             )
             actual = dict(
-                line.split("=", 1)
-                for line in (build / "env.txt").read_text().splitlines()
+                line.split("=", 1) for line in (build / "env.txt").read_text().splitlines()
             )
             self.assertEqual(actual["CC"], str(target / "bin/tcc-darwin-cc"))
+            for name in ("AS", "LD", "NM", "STRIP", "DSYMUTIL", "LIPO", "OTOOL"):
+                self.assertEqual(actual[name], "false")
+            self.assertNotIn("-fpermissive", actual["CXXFLAGS"].split())
             self.assertEqual(actual["CXX"], str(target / "gcc46-cxx/bin/g++"))
             self.assertEqual(actual["AR_FOR_BUILD"], str(target / "bin/boot-ar"))
             self.assertEqual(
@@ -68,11 +64,7 @@ class ResumeTests(unittest.TestCase):
             self.assertIn("NATIVE_SYSTEM_HEADER_DIR=" + actual["GCC10_SYS"], arguments)
             # The top makefile resets MAKEOVERRIDES. Only the actual words
             # forwarded to gcc/ can disable specs and header regeneration.
-            [targets] = [
-                arg.split("=", 1)[1]
-                for arg in arguments
-                if arg.startswith("TARGET-gcc=")
-            ]
+            [targets] = [arg.split("=", 1)[1] for arg in arguments if arg.startswith("TARGET-gcc=")]
             self.assertEqual(
                 targets.split(),
                 ["cc1", "xgcc", "libgcc-support", "GCC_PASSES=xgcc", "STMP_FIXINC="],
