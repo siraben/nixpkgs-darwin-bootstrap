@@ -203,6 +203,7 @@ let
         ++ [
           "nix/bootstrap/headers/tcc-darwin-bootstrap/setjmp.h"
           "sources/tcc-darwin/headers"
+          "scripts/check-tinycc.sh"
           "scripts/compile-tinycc.sh"
           "scripts/tinycc-generation.sh"
           "sources/tools/elf64-to-m1.c"

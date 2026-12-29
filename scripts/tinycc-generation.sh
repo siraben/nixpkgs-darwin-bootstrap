@@ -66,22 +66,11 @@ test ! -s version.stderr
 # the final pair on a small, independent input as well.
 case "$generation" in
     boot2 | boot3)
-        cp "$SOURCES/tinycc-fixtures/hello.c" .
-        "./$program" -c hello.c -o hello.o
-        check_elf hello.o
+        /bin/sh "$ROOT/scripts/check-tinycc.sh" "./$program"
         ;;
 esac
 
 if [ "$generation" = boot3 ]; then
-    # TinyCC uses setjmp for error recovery. A syntax error must produce
-    # an ordinary diagnostic, even after the switch from the Mes runtime.
-    printf '#error bootstrap-diagnostic\n' > reject.c
-    status=0
-    "./$program" -c reject.c -o reject.o 2> reject.log || status=$?
-    test "$status" = 1
-    grep -q bootstrap-diagnostic reject.log
-    test ! -e reject.o
-
     # The driver signs installed copies with different identifiers. Compare
     # the full unsigned files here while both work directories still exist.
     reference="$TARGET/work/tinycc-boot2-link"

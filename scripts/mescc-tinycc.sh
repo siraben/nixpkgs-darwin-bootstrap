@@ -31,6 +31,7 @@ compile() {
         -I "$MES_PREFIX/include" \
         -D BOOTSTRAP=1 \
         -D HAVE_LONG_LONG=1 \
+        -D HAVE_SETJMP=1 \
         -D TCC_TARGET_X86_64=1 \
         -D inline= \
         -D CONFIG_TCCDIR="\"\"" \
