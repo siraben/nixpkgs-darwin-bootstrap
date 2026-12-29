@@ -1,36 +1,98 @@
 #!/bin/sh
-# Mes defines libc+tcc as the regular libc followed by extra sources.
-# Compile each translation unit once. Keep Mes's order in both sections
-# even when independent compilations finish out of order.
+# Mes defines three overlapping source lists. Compile the small libraries
+# in one interpreter, reuse their objects in libc, then extend libc for TCC.
 set -eu
 # shellcheck source=scripts/mescc-environment.sh
 . "$ROOT/scripts/mescc-environment.sh"
 variant=$1
-cp "$2" config.sh
-dest=$3
-base=${4:-}
-mkdir -p m1 logs "$dest"
-# shellcheck source=nix/mescc-libc/fixtures/libc-config.sh
-. ./config.sh
+case "$variant" in libc-mini | libc | libc-tcc) ;; *) exit 2 ;; esac
+work="$TARGET/work/$variant"
+dest="$TARGET/share/$variant"
+rm -rf "$work"
+mkdir -p "$work/m1" "$work/logs" "$dest"
+cd "$work"
+
+# Mes lists the Unix sources under Linux. Use that list for its order
+# only. Every kernel-specific entry must have a Darwin implementation.
+cat > config.sh << 'CONFIG'
+mes_cpu=x86_64
+mes_kernel=linux
+compiler=mescc
+mes_libc=mes
+CONFIG
 # shellcheck source=/dev/null
 . "$MES_PREFIX/build-aux/configure-lib.sh"
 
-# These two upstream variables are whitespace-separated source lists.
-# Split them into arguments without expanding wildcard characters.
-: "${libc_SOURCES:?}" "${libc_tcc_SOURCES:?}"
+# MesCC derives string labels from the output path. Give the same source
+# the same name in every batch, including the two different write.c files.
+select_source() {
+    case "$1" in
+        lib/linux/*) mapped=lib/darwin/${1#lib/linux/} ;;
+        *) mapped=$1 ;;
+    esac
+    if [ ! -f "$MES_PREFIX/$mapped" ]; then
+        echo "missing Mes source for $1: $mapped" >&2
+        exit 1
+    fi
+    object="m1/$(printf %s "${mapped%.c}" | tr / -).M1"
+}
+
+# The order in the list determines the order in both link sections.
+# An existing library, if supplied, precedes the new objects.
+merge_objects() {
+    merge_list=$1
+    shift
+    while IFS= read -r entry; do
+        set -- "$@" "$entry"
+    done < "$merge_list"
+    "$M1_SPLIT" --merge "$@"
+}
+
+# Upstream lists contain whitespace-separated file names.
 set -f
+if [ "$variant" = libc-mini ]; then
+    # Both libraries need globals.c. Keep each library's own link order.
+    queued=
+    set --
+    for library in libc-mini libmescc; do
+        case "$library" in
+            libc-mini) inputs=${libc_mini_SOURCES:?} ;;
+            libmescc) inputs=${libmescc_SOURCES:?} ;;
+        esac
+        for source in $inputs; do
+            select_source "$source"
+            echo "$object" >> "logs/$library.list"
+            case " $queued " in *" $object "*) continue ;; esac
+            queued="$queued $object"
+            set -- "$@" "$MES_PREFIX/$mapped" "$object"
+        done
+    done
+    /bin/sh "$MESCC_OBJECTS" "$@" \
+        "$SOURCES/mescc-libc-fixtures/libc-mini-puts-smoke.c" puts-smoke.M1
+    for library in libc-mini libmescc; do
+        mkdir -p "$TARGET/share/$library"
+        merge_objects "logs/$library.list" > "$TARGET/share/$library/$library.M1"
+    done
+    grep -q '^:__raise$' "$TARGET/share/libmescc/libmescc.M1"
+    grep -q '^:__sys_call_internal$' "$TARGET/share/libmescc/libmescc.M1"
+    cp puts-smoke.M1 "$dest/"
+    exit 0
+fi
+
+base=
 case "$variant" in
     libc)
         # shellcheck disable=SC2086
-        set -- $libc_SOURCES
+        set -- ${libc_SOURCES:?}
         archive=libc.M1
         symbols='write _open3'
         ;;
     libc-tcc)
-        test -s "${base:?missing Mes libc}/libc.M1"
+        base="$TARGET/share/libc"
+        test -s "$base/libc.M1"
         # shellcheck disable=SC2086
-        set -- $libc_tcc_SOURCES
-        for source in $libc_SOURCES; do
+        set -- ${libc_tcc_SOURCES:?}
+        for source in ${libc_SOURCES:?}; do
             if [ "${1:-}" != "$source" ]; then
                 echo "Mes libc+tcc no longer starts with libc at $source" >&2
                 exit 1
@@ -40,21 +102,19 @@ case "$variant" in
         archive=libc+tcc.M1
         symbols='fprintf setjmp'
         ;;
-    *) exit 2 ;;
 esac
 
-# Keep one list per worker. Each list interleaves early and late files
-# so the few large translation units do not all land on the same core.
+# Keep one list per worker. Interleave large and small files, but merge
+# objects in source order independently of the worker count.
 count=0
 for source; do
-    mapped=$source
-    case "$source" in
-        lib/linux/*) mapped=lib/darwin/${source#lib/linux/} ;;
-    esac
-    if [ ! -f "$MES_PREFIX/$mapped" ]; then mapped=$source; fi
-    object="m1/$(printf %s "${mapped%.c}" | tr / -).M1"
+    select_source "$source"
     printf '%s -> %s\n' "$source" "$mapped" >> logs/sources.map
     printf '%s\n' "$object" >> logs/objects.list
+    if [ "$variant" = libc ] && [ -s "$TARGET/work/libc-mini/$object" ]; then
+        cp "$TARGET/work/libc-mini/$object" "$object"
+        continue
+    fi
     printf '%s %s\n' "$mapped" "$object" >> "logs/worker-$((count % mescc_jobs))"
     count=$((count + 1))
 done
@@ -78,13 +138,9 @@ compile_list() {
 set +f
 mescc_parallel compile_list logs/worker-*
 
-# Keep the order of the source list, independent of worker scheduling.
 set --
 if [ -n "$base" ]; then set -- "$base/libc.M1"; fi
-while IFS= read -r object; do
-    set -- "$@" "$object"
-done < logs/objects.list
-"$M1_SPLIT" --merge "$@" > "$archive"
+merge_objects logs/objects.list "$@" > "$archive"
 for symbol in $symbols __sys_call4 ELF_data; do
     grep -q "^:$symbol" "$archive"
 done

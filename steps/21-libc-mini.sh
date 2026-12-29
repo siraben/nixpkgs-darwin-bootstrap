@@ -1,26 +1,12 @@
 #!/bin/sh
-# Link and run our first MesCC program with a C library.
+# Compile the small libraries and run puts through the first one.
 set -eu
-# shellcheck source=scripts/mescc-environment.sh
-. "$ROOT/scripts/mescc-environment.sh"
-work="$TARGET/work/libc-mini"
-rm -rf "$work"
-mkdir -p "$work"
-cd "$work"
-
-mkdir -p m1
-cp "$SOURCES/mescc-libc-fixtures/libc-mini-puts-smoke.c" puts-smoke.c
-set --
-for source in mes/__init_io mes/eputs mes/oputs mes/globals stdlib/exit \
-    darwin/x86_64-mes-mescc/_exit darwin/x86_64-mes-mescc/_write \
-    stdlib/puts string/strlen mes/write; do
-    set -- "$@" "$MES_PREFIX/lib/$source.c" "m1/${source##*/}.M1"
-done
-/bin/sh "$MESCC_OBJECTS" "$@" puts-smoke.c puts-smoke.M1
+/bin/sh "$ROOT/scripts/build-mescc-libc.sh" libc-mini
 
 # Put the client's code before the library's data.
-"$M1_SPLIT" --merge m1/*.M1 > libc-mini.M1
-"$M1_SPLIT" --merge libc-mini.M1 puts-smoke.M1 > puts-smoke-combined.M1
+cd "$TARGET/work/libc-mini"
+MES_PREFIX="$TARGET/mes-source"
+"$TARGET/bin/m1-split" --merge "$TARGET/share/libc-mini/libc-mini.M1" puts-smoke.M1 > puts-smoke-combined.M1
 
 # This startup calls __init_io, main and exit in that order.
 M1 --architecture amd64 --little-endian \
@@ -33,6 +19,3 @@ M1 --architecture amd64 --little-endian \
 ./puts-smoke > puts-smoke.stdout 2> puts-smoke.stderr
 test "$(cat puts-smoke.stdout)" = libc-mini
 test ! -s puts-smoke.stderr
-
-install -d "$TARGET/share/libc-mini"
-cp libc-mini.M1 puts-smoke.M1 "$TARGET/share/libc-mini/"

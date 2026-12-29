@@ -35,7 +35,6 @@
 21-libc-mini                  libc
 22-tinycc-source              tinycc-m1
 23-tinycc-mescc-m1            tinycc-m1
-24-libmescc                   libc
 25-libc                       libc
 26-libc-tcc                   libc-tcc
 

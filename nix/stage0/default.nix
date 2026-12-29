@@ -88,7 +88,6 @@ let
     "scripts/mescc-objects.sh"
     "scripts/mescc-environment.sh"
     "scripts/build-mescc-libc.sh"
-    "scripts/mescc-libc-step.sh"
     "sources/mescc-libc-fixtures"
     "nix/mescc-libc/fixtures"
   ];
@@ -152,7 +151,6 @@ let
       steps = stepsFor "libc";
       files = libcFiles ++ [
         "scripts/link-hex2.sh"
-        "scripts/build-libmescc.sh"
         "scripts/pad-macho.sh"
         "sources/stage0-posix/M2libc/amd64/MACHO-amd64-lowdata.hex2"
       ];
