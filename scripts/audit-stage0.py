@@ -14,6 +14,8 @@ SEEDS = {"x86_64-darwin": "amd64", "aarch64-darwin": "aarch64"}
 MES = "mes-0.28.tar.gz"
 MAKE = "make-4.4.1.tar.gz"
 EXPAND = "darwin-stage0-expand-response-params"
+BYACC = "darwin-stage0-byacc"
+BYACC_SRC = "byacc-20260126.tgz"
 COREUTILS = "darwin-stage0-coreutils"
 COREUTILS_PATCHES = (
     "modechange.patch",
@@ -128,6 +130,8 @@ EDGES = {
     MAKE: set(),
     **{src: set() for src in COREUTILS_FILES},
     COREUTILS: {"darwin-stage0-make", *COREUTILS_FILES},
+    BYACC_SRC: set(),
+    BYACC: {"darwin-stage0-text-tools", BYACC_SRC},
     EXPAND: {"darwin-stage0-tools"},
     "darwin-stage0-make": {"darwin-stage0-cc", MAKE},
     **{src: set() for src in TEXT_SOURCES | GCC46_SOURCES},
@@ -336,7 +340,7 @@ def audit(data, target, system, seed_system=None):
         host = set(env.get("__impureHostDeps", "").split())
         if name.startswith("darwin-stage0-gcc46"):
             allowed = HOST | CONFIGURE
-        elif name == "darwin-stage0-text-tools":
+        elif name in {"darwin-stage0-text-tools", BYACC}:
             allowed = HOST
         else:
             allowed = HOST | {"/usr/bin/grep"}
@@ -397,11 +401,21 @@ def audit(data, target, system, seed_system=None):
             continue
         check(drv["builder"] == "/bin/sh" and len(drv["args"]) == 1, f"wrong builder for {name}")
         script = store_path(drv["args"][0])
-        if name == COREUTILS:
+        if name in {COREUTILS, BYACC}:
             outputs = {
                 node_name(graph[store_path(d)]): graph[store_path(d)]["env"]["out"] for d in deps
             }
-            files[name] = coreutils_inputs(script, sources, env, outputs)
+            if name == COREUTILS:
+                files[name] = coreutils_inputs(script, sources, env, outputs)
+            else:
+                check(
+                    env["tools"] == outputs["darwin-stage0-text-tools"]
+                    and env["src"] == outputs[BYACC_SRC]
+                    and sources == {script}
+                    and script.read_bytes() == (ROOT / "nix/byacc/build.sh").read_bytes(),
+                    "wrong Berkeley Yacc inputs",
+                )
+                files[name] = 1
             continue
         tree = store_path(env["inputs"])
         recipe = "builder.sh"

@@ -11,3 +11,4 @@ cf4d138aca2ed3f7a2e7afda602a42527c69f33e0055f83df65cf9c6e582daa3  https://raw.gi
 b9142aefee19ccc0c0889331a2226d3a74c1613ca48ff88ec4f7f0a61811283f  https://raw.githubusercontent.com/fosslinux/live-bootstrap/390b0f2633f1fbcf0da8120fae580df6ab81e178/steps/coreutils-5.0/patches/expr-strcmp.patch
 63795a28f7b69fd794f67c3c16beb060cefacda7f626a6a8762dd8465a4b4736  https://raw.githubusercontent.com/fosslinux/live-bootstrap/390b0f2633f1fbcf0da8120fae580df6ab81e178/steps/coreutils-5.0/patches/sort-locale.patch
 1fb298eac7b8a81e1f94883f671ab01a23c157734dc0871db077cd3ecbb1baa9  https://raw.githubusercontent.com/fosslinux/live-bootstrap/390b0f2633f1fbcf0da8120fae580df6ab81e178/steps/coreutils-5.0/patches/uniq-fopen.patch
+b618c5fb44c2f5f048843db90f7d1b24f78f47b07913c8c7ba8c942d3eb24b00  https://invisible-island.net/archives/byacc/byacc-20260126.tgz
