@@ -13,27 +13,35 @@ RUNS="${RUNS:-1}"
 MAX_ATTEMPTS="${MAX_ATTEMPTS:-$RUNS}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 LOGDIR="${LOGDIR:-/private/tmp/nixpkgs-darwin-bootstrap-shell-e2e-$STAMP}"
-TARGET_ROOT="${TARGET_ROOT:-/private/tmp/nixpkgs-darwin-bootstrap-shell-benchmark-target}"
+export TARGET_ROOT="${TARGET_ROOT:-/private/tmp/nixpkgs-darwin-bootstrap-shell-$STAMP-$$}"
 KEEP_TARGET="${KEEP_TARGET:-0}"
 
 case "$RUNS" in
-  ''|*[!0-9]*|0)
+  '' | *[!0-9]* | 0)
     echo "RUNS must be a positive integer (got '$RUNS')" >&2
     exit 2
     ;;
 esac
 case "$MAX_ATTEMPTS" in
-  ''|*[!0-9]*|0) echo "MAX_ATTEMPTS must be a positive integer" >&2; exit 2 ;;
+  '' | *[!0-9]* | 0)
+    echo "MAX_ATTEMPTS must be a positive integer" >&2; exit 2
+    ;;
 esac
-[ "$MAX_ATTEMPTS" -ge "$RUNS" ] || { echo "MAX_ATTEMPTS must be at least RUNS" >&2; exit 2; }
+[ "$MAX_ATTEMPTS" -ge "$RUNS" ] || {
+  echo "MAX_ATTEMPTS must be at least RUNS" >&2; exit 2
+}
 case "$KEEP_TARGET" in
-  0|1) ;;
-  *) echo "KEEP_TARGET must be 0 or 1 (got '$KEEP_TARGET')" >&2; exit 2 ;;
+  0 | 1) ;;
+  *)
+    echo "KEEP_TARGET must be 0 or 1 (got '$KEEP_TARGET')" >&2; exit 2
+    ;;
 esac
 case "$TARGET_ROOT" in
   /private/tmp/nixpkgs-darwin-bootstrap-shell-*)
     case "${TARGET_ROOT#/private/tmp/}" in
-      */*) echo "TARGET_ROOT must be a direct child of /private/tmp" >&2; exit 2 ;;
+      */*)
+        echo "TARGET_ROOT must be a direct child of /private/tmp" >&2; exit 2
+        ;;
     esac
     ;;
   *)
@@ -42,12 +50,17 @@ case "$TARGET_ROOT" in
     ;;
 esac
 
-# A clean campaign must not inherit partial-build controls or external caches.
-unset BOOT_START_FROM BOOT_STOP_AFTER BOOT_METRICS_DIR
-unset MAKE GCC10_BUILD TCC_DARWIN_CACHE_DIR SDKROOT MACOSX_DEPLOYMENT_TARGET
-unset CONFIG_SITE CC CXX CPP CXXCPP CFLAGS CXXFLAGS AR RANLIB CFLAGS_FOR_TARGET
-export BOOT_METRICS=0
-export BOOT_SIGN_EXECUTABLES=1
+# Use a clean environment for every sample, including the final driver
+# check. Preserve just the worker settings, home, temporary area and clock.
+jobs=${BOOT_JOBS:-2}
+build_env=(
+  PATH=/usr/bin:/bin HOME="$HOME" TMPDIR="${TMPDIR:-/tmp}" TZ="${TZ:-America/New_York}"
+  TARGET="$TARGET_ROOT" BOOT_METRICS=0 BOOT_SIGN_EXECUTABLES=1
+  BOOT_JOBS="$jobs"
+  BOOT_MESCC_JOBS="${BOOT_MESCC_JOBS:-$jobs}"
+  BOOT_GCC46_JOBS="${BOOT_GCC46_JOBS:-$jobs}"
+  BOOT_GCC10_JOBS="${BOOT_GCC10_JOBS:-$jobs}"
+)
 
 mkdir -p "$LOGDIR/accepted"
 benchmark_require_disk_headroom "$LOGDIR/disk-headroom.tsv" /private/tmp
@@ -64,51 +77,31 @@ benchmark_record_harness_files "$LOGDIR/harness-files.tsv" \
   "$ROOT/scripts/tarballs.txt" \
   "$ROOT/scripts/tarball-sha256s.sh" \
   "$ROOT/scripts/gcc10-goal-test.sh"
-benchmark_record_input_tree "$LOGDIR/shell-input-files.tsv" \
-  "$ROOT/build.sh" "$ROOT/seed" "$ROOT/sources" "$ROOT/steps" \
-  "$ROOT/scripts/build-mescc-libc.sh" \
-  "$ROOT/scripts/unpack-gcc.sh" \
-  "$ROOT/scripts/check-boot-patch.sh" \
-  "$ROOT/scripts/mescc-libc-step.sh" \
-  "$ROOT/scripts/check-m1-split.sh" \
-  "$ROOT/scripts/check-cc-arch.sh" \
-  "$ROOT/scripts/check-kaem.sh" \
-  "$ROOT/scripts/build-m2-tool.sh" \
-  "$ROOT/scripts/boot-ar" \
-  "$ROOT/scripts/boot-ranlib" \
-  "$ROOT/scripts/build-tinycc-tools.sh" \
-  "$ROOT/scripts/check-tinycc-driver.sh" \
-  "$ROOT/scripts/check-tinycc-tools.sh" \
-  "$ROOT/scripts/mescc-tinycc.sh" \
-  "$ROOT/scripts/compile-tinycc.sh" \
-  "$ROOT/scripts/link-tinycc-m1.sh" \
-  "$ROOT/scripts/tinycc-generation.sh" \
-  "$ROOT/scripts/pad-macho.sh" \
-  "$ROOT/scripts/prepare-target.sh" \
-  "$ROOT/scripts/run-bootstrap-step.sh" \
-  "$ROOT/scripts/sign-bootstrap-tools.sh" \
-  "$ROOT/scripts/fetch-sources.sh" \
-  "$ROOT/scripts/gcc10-build-libgcc.sh" \
-  "$ROOT/scripts/gcc10-env.sh" \
-  "$ROOT/scripts/gcc10-goal-test.sh" \
-  "$ROOT/scripts/gxx-cpp" \
-  "$ROOT/scripts/build-gcc46.sh" \
-  "$ROOT/scripts/build-gcc46-libstdcxx.sh" \
-  "$ROOT/scripts/build-gnumake.sh" \
-  "$ROOT/scripts/tarballs.txt" \
-  "$ROOT/scripts/tarball-sha256s.sh" \
-  "$ROOT/scripts/verify-seed.sh" \
-  "$ROOT/scripts/tcc-cpp"
+
+# Record the actual files on disk. Following sources/ includes the
+# vendored code and patches it shares with Nix. A second pass catches
+# edits during the build, including changes to a running shell script.
+record_shell_inputs() {
+  benchmark_record_input_tree "$1" \
+    "$ROOT/build.sh" "$ROOT/seed" "$ROOT/sources" "$ROOT/steps" \
+    "$ROOT"/scripts/*.sh "$ROOT/scripts/boot-ranlib" \
+    "$ROOT/scripts/gxx-cpp" "$ROOT/scripts/tcc-cpp" "$ROOT/scripts/tarballs.txt" \
+    "$ROOT"/nix/patches/gcc-modern/gcc-10.*.patch
+}
+
+record_shell_inputs "$LOGDIR/shell-input-files.tsv"
 
 record_environment() {
   local output="$1"
   {
     echo "started=$(date -Iseconds)"
-    echo "commit=$(git -C "$ROOT" rev-parse HEAD)"
-    echo "describe=$(git -C "$ROOT" describe --always --dirty)"
+    if [ -e "$ROOT/.git" ]; then
+      echo "commit=$(git -C "$ROOT" rev-parse HEAD)"
+      echo "describe=$(git -C "$ROOT" describe --always --dirty)"
+    fi
     echo "root=$ROOT"
     echo "runs=$RUNS"
-    echo "boot_sign_executables=$BOOT_SIGN_EXECUTABLES"
+    printf 'build_env_%s\n' "${build_env[@]}"
     echo "target_root=$TARGET_ROOT"
     echo "uname=$(uname -a)"
     echo "macos=$(sw_vers -productVersion) build=$(sw_vers -buildVersion)"
@@ -118,7 +111,7 @@ record_environment() {
     echo "ncpu=$(sysctl -n hw.ncpu) physical=$(sysctl -n hw.physicalcpu) logical=$(sysctl -n hw.logicalcpu)"
     echo "active_power_mode=$(benchmark_power_mode)"
     echo "required_power_mode=${BENCHMARK_REQUIRED_POWER_MODE:-unlocked}"
-    pmset -g therm 2>/dev/null | sed 's/^/thermal_/' || true
+    pmset -g therm 2> /dev/null | sed 's/^/thermal_/' || true
   } > "$output"
 }
 
@@ -162,17 +155,14 @@ while ((accepted < RUNS)); do
   benchmark_start_monitor "$run_dir/workload-monitor.tsv"
   started="$(date -Iseconds)"
   start_ns="$(date +%s%N)"
-  set +e
-  TARGET="$TARGET_ROOT" \
-  BOOT_TIMINGS_FILE="$run_dir/stages.tsv" \
-  BOOT_TIMING_DIR="$run_dir/stages" \
+  rc=0
+  /usr/bin/env -i "${build_env[@]}" \
+    BOOT_TIMINGS_FILE="$run_dir/stages.tsv" BOOT_TIMING_DIR="$run_dir/stages" \
     /usr/bin/time -l -o "$run_dir/total.time" /bin/sh "$ROOT/build.sh" \
-      > "$run_dir/build.log" 2>&1
-  rc=$?
+    > "$run_dir/build.log" 2>&1 || rc=$?
   end_ns="$(date +%s%N)"
   ended="$(date -Iseconds)"
   benchmark_stop_monitor
-  set -e
   benchmark_record_memory_state "$run_dir/memory-after-workload.txt"
   /bin/df -k "$TARGET_ROOT" > "$run_dir/disk-after-workload.txt"
   elapsed="$(awk -v start="$start_ns" -v end="$end_ns" 'BEGIN { printf "%.9f", (end - start) / 1000000000 }')"
@@ -196,12 +186,15 @@ while ((accepted < RUNS)); do
 
   goal_rc=125
   if [ "$rc" -eq 0 ]; then
-    set +e
-    TARGET="$TARGET_ROOT" /usr/bin/time -l -o "$run_dir/goal.time" \
-      /bin/sh "$ROOT/scripts/gcc10-goal-test.sh" \
-      > "$run_dir/goal.log" 2>&1
-    goal_rc=$?
-    set -e
+    goal_rc=0
+    /usr/bin/env -i "${build_env[@]}" \
+      /usr/bin/time -l -o "$run_dir/goal.time" /bin/sh "$ROOT/scripts/gcc10-goal-test.sh" \
+      > "$run_dir/goal.log" 2>&1 || goal_rc=$?
+    record_shell_inputs "$run_dir/shell-input-files.tsv"
+    if ! cmp "$LOGDIR/shell-input-files.tsv" "$run_dir/shell-input-files.tsv"; then
+      echo "shell inputs changed during the campaign. See $run_dir" >&2
+      exit 1
+    fi
     reports=$(cd "$run_dir" && pwd)
     (
       cd "$TARGET_ROOT"
