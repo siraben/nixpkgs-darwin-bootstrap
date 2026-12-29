@@ -14,8 +14,6 @@ FILE *stderr = (FILE *)2;
 FILE *__stdinp = (FILE *)0;
 FILE *__stdoutp = (FILE *)1;
 FILE *__stderrp = (FILE *)2;
-static int ungot_fd = -1;
-static int ungot_ch = -1;
 static char *malloc_cur = (char *)-1;
 static char *malloc_end = (char *)-1;
 
@@ -311,23 +309,169 @@ static int format_buffer_va(char *b, size_t n, const char *fmt, __va_list_struct
     if (n) b[pos < n ? pos : n - 1] = 0;
     return pos;
 }
+
+/* FILE handles encode descriptors, with 0, 1 and 2 reserved for stdio.
+ * Keep the indicators separately. Make's stdin reader tests both after
+ * every short read. An empty pipe and an I/O error are different cases. */
+struct stream_state {
+    int eof;
+    int error;
+    int pushback;  /* zero is empty, otherwise one plus the byte */
+};
+
+static struct stream_state standard[3];
+static struct stream_state *opened;
+static size_t capacity;
+
+static struct stream_state *state(FILE *f) {
+    long handle = (long)f;
+    if (handle < 3) return standard + handle;
+    return opened + file_fd(f);
+}
+
+FILE *fdopen(int fd, const char *mode) {
+    if (fd < 0) {
+        errno = 9; /* EBADF */
+        return 0;
+    }
+    if ((size_t)fd >= capacity) {
+        size_t count = 2 * (size_t)fd + 16;
+        struct stream_state *next = realloc(opened, count * sizeof(*next));
+        if (!next) {
+            errno = 12; /* ENOMEM */
+            return 0;
+        }
+        opened = next;
+        capacity = count;
+    }
+    memset(&opened[fd], 0, sizeof(*opened));
+    return (FILE *)((long)fd + 3);
+}
+
+FILE *fopen(const char *path, const char *mode) {
+    int flags = 0;
+    if (*mode == 'w') flags = 0x601; /* O_WRONLY | O_CREAT | O_TRUNC */
+    if (*mode == 'a') flags = 0x209; /* O_WRONLY | O_CREAT | O_APPEND */
+    if (strchr(mode, '+')) flags = (flags & ~1) | 2;
+    int fd = open(path, flags, 0666);
+    if (fd < 0) return 0;
+    FILE *f = fdopen(fd, mode);
+    if (!f) close(fd);
+    return f;
+}
+
+void clearerr(FILE *f) {
+    struct stream_state *s = state(f);
+    s->error = s->eof = 0;
+}
+int feof(FILE *f) { return state(f)->eof; }
+int ferror(FILE *f) { return state(f)->error; }
+
+static void stream_error(FILE *f, int code) {
+    state(f)->error = 1;
+    errno = code;
+}
+
+size_t fread(void *buf, size_t size, size_t count, FILE *f) {
+    if (!size || !count) return 0;
+    struct stream_state *s = state(f);
+    if (s->eof) return 0;
+    if (count > (size_t)-1 / size) {
+        stream_error(f, 22); /* EINVAL */
+        return 0;
+    }
+
+    unsigned char *p = buf;
+    size_t total = size * count, done = 0;
+    if (s->pushback) {
+        p[done++] = s->pushback - 1;
+        s->pushback = 0;
+    }
+    while (done < total) {
+        long n = read(file_fd(f), p + done, total - done);
+        if (n == -4) continue; /* EINTR */
+        if (n < 0) {
+            stream_error(f, -n);
+            break;
+        }
+        if (!n) {
+            s->eof = 1;
+            break;
+        }
+        done += n;
+    }
+    return done / size;
+}
+
+size_t fwrite(const void *buf, size_t size, size_t count, FILE *f) {
+    if (!size || !count) return 0;
+    if (count > (size_t)-1 / size) {
+        stream_error(f, 22);
+        return 0;
+    }
+    const char *p = buf;
+    size_t total = size * count, done = 0;
+    while (done < total) {
+        long n = write(file_fd(f), p + done, total - done);
+        if (n == -4) continue;
+        if (n <= 0) {
+            stream_error(f, n ? -n : 5); /* EIO */
+            break;
+        }
+        done += n;
+    }
+    return done / size;
+}
+
+int ungetc(int c, FILE *f) {
+    struct stream_state *s = state(f);
+    if (c < 0 || s->pushback) return -1;
+    s->pushback = (unsigned char)c + 1;
+    s->eof = 0;
+    return (unsigned char)c;
+}
+
+int getc(FILE *f) {
+    unsigned char ch;
+    return fread(&ch, 1, 1, f) == 1 ? ch : -1;
+}
+
+int fseek(FILE *f, long offset, int whence) {
+    struct stream_state *s = state(f);
+    if (whence == 1 && s->pushback) offset--;
+    long pos = lseek(file_fd(f), offset, whence);
+    if (pos < 0) {
+        errno = -pos;
+        return -1;
+    }
+    s->eof = s->pushback = 0;
+    return 0;
+}
+
+long ftell(FILE *f) {
+    long pos = lseek(file_fd(f), 0, 1);
+    if (pos < 0) {
+        errno = -pos;
+        return -1;
+    }
+    return pos - (state(f)->pushback != 0);
+}
+
+void rewind(FILE *f) {
+    fseek(f, 0, 0);
+    clearerr(f);
+}
+
 int vfprintf(FILE *f, const char *fmt, void *args) {
     char small[4096], *buf = small;
     __va_list_struct *ap = args, saved = *ap;
     int n = format_buffer_va(buf, sizeof(small), fmt, ap);
-    int sent = 0;
     if (n < 0) return -1;
     if (n >= sizeof(small)) {
         buf = malloc((size_t)n + 1);
         if (!buf || format_buffer_va(buf, (size_t)n + 1, fmt, &saved) != n) return -1;
     }
-    while (sent < n) {
-        long written = write(file_fd(f), buf + sent, n - sent);
-        if (written == -4) continue;
-        if (written <= 0) return -1;
-        sent += written;
-    }
-    return n;
+    return fwrite(buf, 1, n, f) == (size_t)n ? n : -1;
 }
 int printf(const char *fmt, ...) {
     __va_list_struct ap;
@@ -341,29 +485,26 @@ int fprintf(FILE *f, const char *fmt, ...) {
 }
 void perror(const char *s) { if (s) { write(2, s, strlen(s)); write(2, ": ", 2); } write(2, "error\n", 6); }
 
-int fputs(const char *s, FILE *f) { return write(file_fd(f), s, strlen(s)); }
+int fputs(const char *s, FILE *f) {
+    size_t n = strlen(s);
+    return fwrite(s, 1, n, f) == n ? 0 : -1;
+}
 int puts(const char *s) { int r = write(1, s, strlen(s)); write(1, "\n", 1); return r + 1; }
-int fputc(int c, FILE *f) { char ch = c; return write(file_fd(f), &ch, 1); }
+int fputc(int c, FILE *f) {
+    unsigned char ch = c;
+    return fwrite(&ch, 1, 1, f) == 1 ? ch : -1;
+}
 int putc(int c, FILE *f) { return fputc(c, f); }
 int putchar(int c) { return fputc(c, stdout); }
-int getc(FILE *f) { unsigned char ch; int fd = file_fd(f); if (ungot_fd == fd && ungot_ch >= 0) { ch = ungot_ch; ungot_ch = -1; return ch; } return read(fd, &ch, 1) == 1 ? ch : -1; }
 int fgetc(FILE *f) { return getc(f); }
 int getchar(void) { return getc(stdin); }
 char *fgets(char *s, int n, FILE *f) { int i = 0, c; if (n <= 0) return 0; while (i + 1 < n && (c = getc(f)) >= 0) { s[i++] = c; if (c == '\n') break; } if (i == 0) return 0; s[i] = 0; return s; }
-int ungetc(int c, FILE *f) { ungot_fd = file_fd(f); ungot_ch = c; return c; }
-size_t fwrite(const void *p, size_t z, size_t n, FILE *f) { long r = write(file_fd(f), p, z * n); return r < 0 ? 0 : r / z; }
-size_t fread(void *p, size_t z, size_t n, FILE *f) { long r = read(file_fd(f), p, z * n); return r < 0 ? 0 : r / z; }
-FILE *fdopen(int fd, const char *m) { return (FILE *)(long)(fd + 3); }
 int fileno(FILE *f) { return file_fd(f); }
-FILE *fopen(const char *p, const char *m) { int flags = 0; if (m && m[0] == 'w') flags = 0x601; long fd = open(p, flags, 0666); return fd < 0 ? 0 : (FILE *)(fd + 3); }
 FILE *fopen_unlocked(const char *p, const char *m) { return fopen(p, m); }
 FILE *freopen(const char *p, const char *m, FILE *f) { if (f) close(file_fd(f)); return fopen(p, m); }
 int fclose(FILE *f) { return close(file_fd(f)); }
 int fflush(FILE *f) { return 0; }
 void setbuf(FILE *f, char *b) { }
-void clearerr(FILE *f) { }
-int feof(FILE *f) { return 0; }
-int ferror(FILE *f) { return 0; }
 void clearerr_unlocked(FILE *f) { clearerr(f); }
 int feof_unlocked(FILE *f) { return feof(f); }
 int ferror_unlocked(FILE *f) { return ferror(f); }
@@ -380,10 +521,7 @@ int getc_unlocked(FILE *f) { return getc(f); }
 int putchar_unlocked(int c) { return putchar(c); }
 int putc_unlocked(int c, FILE *f) { return putc(c, f); }
 int setvbuf(FILE *f, char *b, int mode, size_t size) { return 0; }
-int fseek(FILE *f, long o, int w) { return lseek(file_fd(f), o, w) < 0 ? -1 : 0; }
 int fseeko(FILE *f, long o, int w) { return fseek(f, o, w); }
-long ftell(FILE *f) { return lseek(file_fd(f), 0, 1); }
-void rewind(FILE *f) { fseek(f, 0, 0); }
 FILE *popen(const char *cmd, const char *mode) { return 0; }
 int pclose(FILE *f) { return -1; }
 
@@ -539,7 +677,6 @@ int fchown(int fd, unsigned int uid, unsigned int gid) { return 0; }
 int mkdir(const char *p, int mode) { return stat_result(sys_mkdir(p, mode)); }
 int utime(const char *p, const void *times) { return 0; }
 int utimes(const char *p, const void *times) { return 0; }
-char *mktemp(char *template) { return template; }
 char *getenv(const char *n) { size_t len; char **e; if (!n || !*n) return 0; len = strlen(n); for (e = environ; e && *e; e++) if (!strncmp(*e, n, len) && (*e)[len] == '=') return *e + len + 1; return 0; }
 /* Darwin has no getcwd syscall; recover the path of "." via
    fcntl(F_GETPATH) on a directory fd, like Apple libc does.  GNU Make's
@@ -572,6 +709,29 @@ int getegid(void) { return 0; }
 int getgid(void) { return 0; }
 extern long sys_getpid(void);
 int getpid(void) { return sys_getpid(); }
+
+/* The name only reduces collisions. O_EXCL is what reserves the file. */
+int mkstemp(char *path) {
+    static unsigned serial;
+    size_t length = strlen(path);
+    if (length < 6 || strcmp(path + length - 6, "XXXXXX")) {
+        errno = 22;
+        return -1;
+    }
+
+    unsigned pid = getpid();
+    for (int attempt = 0; attempt < 256; ++attempt) {
+        unsigned value = (pid << 8) + serial++;
+        for (int i = 0; i < 6; ++i) {
+            path[length - i - 1] = "0123456789abcdefghijklmnopqrstuvwxyz"[value % 36];
+            value /= 36;
+        }
+        int fd = open(path, 0xa02, 0600); /* O_RDWR | O_CREAT | O_EXCL */
+        if (fd >= 0 || errno != 17) return fd;
+    }
+    return -1;
+}
+
 int isatty(int fd) { return 0; }
 char *ttyname(int fd) { return 0; }
 int sleep(unsigned int seconds) { return 0; }

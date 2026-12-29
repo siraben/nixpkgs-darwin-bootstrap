@@ -1,4 +1,4 @@
-/* Radix padding, including GCC genopinit's exact %#08x formatting case. */
+/* The bootstrap libc must run both Make and the GCC code generators. */
 #include <stdio.h>
 #include <math.h>
 #include <string.h>
@@ -21,6 +21,24 @@ static int emit(const char *format, ...)
     result = vfprintf(stdout, format, args);
     va_end(args);
     return result;
+}
+
+static int check_streams(void)
+{
+    char data[4];
+    FILE *out = fopen("test-data", "w");
+    if (!out || fwrite("abc", 1, 3, out) != 3) return 14;
+    if (getc(out) != EOF || !ferror(out) || feof(out)) return 15;
+    clearerr(out);
+    if (ferror(out) || fclose(out)) return 16;
+
+    FILE *in = fopen("test-data", "r");
+    if (!in || fread(data, 0, 2, in) || ftell(in) != 0) return 17;
+    if (fread(data, 2, 2, in) != 1 || !feof(in) || ferror(in)) return 18;
+    if (memcmp(data, "abc", 3) || ungetc('c', in) != 'c' || feof(in)) return 19;
+    if (ftell(in) != 2 || getc(in) != 'c' || getc(in) != EOF) return 20;
+    if (fseek(in, 0, SEEK_SET) || feof(in) || getc(in) != 'a') return 21;
+    return fclose(in) ? 22 : 0;
 }
 
 int main(void)
@@ -52,6 +70,7 @@ int main(void)
     if (f.bits != 0x3f800000) return 13;
     printf("%.2f %.2f %.0f %.16f\n", 0.125, -0.375, 9.5, 0.69314718055994530942);
 
+    /* Include GCC genopinit's exact %#08x formatting case. */
     fputs("FIRST", stdout);
     fputs("SECOND\n", stdout);
     printf("%02x %02x %04x %04X %04o %#o %#X\n",
@@ -62,5 +81,5 @@ int main(void)
     snprintf(buffer, sizeof(buffer), "%#8x|%-#8x|%#08o|%08d|%-08d|",
              12, 12, 12, -12, -12);
     puts(buffer);
-    return 0;
+    return check_streams();
 }

@@ -65,6 +65,7 @@ long atol(const char *);
 long long atoll(const char *);
 int putenv(char *);
 char *mktemp(char *);
+int mkstemp(char *);
 void *bsearch(const void *, const void *, size_t, size_t, int (*)(const void *, const void *));
 void qsort(void *, size_t, size_t, int (*)(const void *, const void *));
 #ifdef __cplusplus
