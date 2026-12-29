@@ -52,3 +52,9 @@ for tool in sed grep egrep fgrep yacc gawk; do
     install "bin/$tool" "$TARGET/bin/$tool"
 done
 ln -sf gawk "$TARGET/bin/awk"
+
+# Bash's syntax generator needs getopt, and [[ string =~ pattern ]] needs
+# regcomp and regexec. Keep the same objects we just linked into grep.
+support="$TARGET/share/grep"
+mkdir -p "$support"
+cp grep/src/getopt.o grep/src/regex.o grep/src/regex.h "$support/"
