@@ -192,14 +192,17 @@ prepare_archive() {
 }
 
 split_object() {
-    local object="$1" prefix="$2" stem="$3"
-    # Publish complete files only. Concurrent jobs may compute the same
-    # member, but none can consume partially written M1.
+    local object="$1" prefix="$2" stem="$3" suffix=
+    # Only archive members can be shared by concurrent links. Publish
+    # each completed fragment atomically in the shared cache.
+    case "$stem" in "$tmp"/*) ;; *) suffix=.$$ ;; esac
     if [ ! -f "$stem.code" ] || [ ! -f "$stem.data" ]; then
         "$tools/elf64-to-m1" --prefix "$prefix" --split "$object" \
-            "$stem.code.$$" "$stem.data.$$"
-        mv "$stem.code.$$" "$stem.code"
-        mv "$stem.data.$$" "$stem.data"
+            "$stem.code$suffix" "$stem.data$suffix"
+        if [ -n "$suffix" ]; then
+            mv "$stem.code$suffix" "$stem.code"
+            mv "$stem.data$suffix" "$stem.data"
+        fi
     fi
     code_files+=("$stem.code")
     data_files+=("$stem.data")
@@ -284,10 +287,12 @@ size=$("$tools/macho-layout" "$share/MACHO-amd64-lowdata.hex2" \
     "$tmp/macho.hex2" < "$tmp/layout")
 "$tools/hex2" --architecture amd64 --little-endian --base-address 0x600000 \
     -f "$tmp/macho.hex2" -f "$tmp/combined.hex2" -o "$tmp/program"
-sh "$tools/pad-macho.sh" "$tmp/program" "$size"
-chmod +x "$tmp/program"
-# Keep the basename for signatures and publish only after a successful link.
-mkdir "$tmp/signed"
-mv "$tmp/program" "$tmp/signed/${out##*/}"
-"$tools/sign" "$tmp/signed/${out##*/}"
-mv -f "$tmp/signed/${out##*/}" "$out"
+"$tools/macho-layout" --pad "$tmp/program" "$size"
+# The signer writes a new executable. Publish only after it succeeds.
+if [ "${BOOT_SIGN_EXECUTABLES:-1}" = 1 ]; then
+    "$tools/macho-sign" "$tmp/program" "$tmp/signed"
+    mv -f "$tmp/signed" "$out"
+else
+    chmod +x "$tmp/program"
+    mv -f "$tmp/program" "$out"
+fi

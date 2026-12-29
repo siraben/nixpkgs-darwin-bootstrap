@@ -76,3 +76,10 @@ for meta in '610001 DATA_END=610002' '610000 DATA_END=600000' 'X DATA_END=1'; do
     if printf 'DATA_VMADDR=%s\n' "$meta" |
         "$bin/macho-layout" "$template" bad.hex2 2> /dev/null; then exit 1; fi
 done
+
+# Padding may fill the last segment. It must never truncate the image.
+"$bin/macho-layout" --pad header.hex2 65536
+test "$(wc -c < header.hex2)" -eq 65536
+printf x >> header.hex2
+if "$bin/macho-layout" --pad header.hex2 65536 2> /dev/null; then exit 1; fi
+test "$(wc -c < header.hex2)" -eq 65537

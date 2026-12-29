@@ -6,7 +6,6 @@ must still run with the chain-built compiler.
 
 import os
 import pathlib
-import shutil
 import subprocess
 import tempfile
 import unittest
@@ -57,8 +56,6 @@ class WrapperInstallTests(unittest.TestCase):
             )
             scripts = root / "scripts"
             scripts.mkdir()
-            for name in ["sign-bootstrap-tools.sh", "pad-macho.sh"]:
-                shutil.copy(ROOT / "scripts" / name, scripts / name)
             (scripts / "check-tinycc-driver.sh").write_text(
                 'set -e\n"$1" hello.c -o hello\n'
                 "status=0\n./hello || status=$?\n"

@@ -71,8 +71,7 @@ case "$generation" in
 esac
 
 if [ "$generation" = boot3 ]; then
-    # The driver signs installed copies with different identifiers. Compare
-    # the full unsigned files here while both work directories still exist.
+    # Compare complete images before the driver signs the installed copies.
     reference="$TARGET/work/tinycc-boot2-link"
     cmp "$reference/tinycc-sysv-libc.o" tinycc-sysv-libc.o
     cmp "$reference/tcc-boot2" "$program"

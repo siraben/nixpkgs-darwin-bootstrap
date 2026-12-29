@@ -302,7 +302,6 @@ let
         "scripts/check-m1-split.sh"
         "scripts/check-tinycc-driver.sh"
         "scripts/check-tinycc-tools.sh"
-        "scripts/pad-macho.sh"
         "sources/stage0-posix/M2libc/amd64/MACHO-amd64-lowdata.hex2"
         "sources/stage0-posix/M2libc/bootstrappable.c"
         "sources/stage0-posix/M2libc/bootstrappable.h"

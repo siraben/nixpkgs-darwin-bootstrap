@@ -12,8 +12,6 @@ cp -R "$SOURCES/tcc-darwin/headers/." "$out/include/tcc-darwin-bootstrap/"
 cp "$SOURCES/tcc-darwin/crt1-tcc-sysv.M1" "$share/"
 cp "$SOURCES/bootstrap-c/tinycc-sysv-syscalls-amd64-darwin.M1" "$share/syscalls.M1"
 cp "$SOURCES/stage0-posix/M2libc/amd64/MACHO-amd64-lowdata.hex2" "$share/"
-cp "$ROOT/scripts/pad-macho.sh" "$out/libexec/"
-install "$ROOT/scripts/sign-bootstrap-tools.sh" "$out/libexec/sign"
 for tool in macho-sign tcc-boot3 elf64-to-m1 m1-to-hex2 hex2 boot-ar \
     select-members ctor-table macho-layout; do
     test -x "$TARGET/bin/$tool" || {
