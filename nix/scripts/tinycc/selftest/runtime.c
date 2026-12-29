@@ -23,6 +23,19 @@ static struct
     int (*fn)(int);
 } table[] = {{"inc", inc}};
 
+static int check_temporary_names(void)
+{
+    char file[] = "temp-XXXXXX", dir[] = "temp-XXXXXX";
+    struct stat st;
+    int fd = mkstemp(file);
+    if (fd < 0 || fstat(fd, &st) || (st.st_mode & 0777) != 0600) return 59;
+    if (!mkdtemp(dir) || stat(dir, &st) || !S_ISDIR(st.st_mode) ||
+        (st.st_mode & 0777) != 0700)
+        return 60;
+    if (close(fd) || unlink(file) || rmdir(dir)) return 61;
+    return 0;
+}
+
 static int emit(const char *format, ...)
 {
     va_list args;
@@ -214,7 +227,9 @@ int main(void)
     if (!items || items[0] || items[5]) return 58;
     free(items);
 
-    int result = check_signals();
+    int result = check_temporary_names();
+    if (result) return result;
+    result = check_signals();
     if (result) return result;
     result = check_jump();
     if (result) return result;

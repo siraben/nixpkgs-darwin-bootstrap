@@ -1871,7 +1871,9 @@ int getentropy(void *buffer, size_t length)
     return checked(bsd_call(500, buffer, length));
 }
 
-int mkstemp(char *path)
+/* Both interfaces reserve the name as they create it. Only a collision
+ * warrants a retry. Keep other errors from the failing system call. */
+static int create_temporary(char *path, int directory)
 {
     size_t length = strlen(path);
     if (length < 6 || strcmp(path + length - 6, "XXXXXX"))
@@ -1889,11 +1891,15 @@ int mkstemp(char *path)
             path[length - i - 1] = "0123456789abcdefghijklmnopqrstuvwxyz"[value % 36];
             value /= 36;
         }
-        int fd = open(path, 0xa02, 0600); /* O_RDWR | O_CREAT | O_EXCL */
+        /* O_RDWR | O_CREAT | O_EXCL */
+        int fd = directory ? mkdir(path, 0700) : open(path, 0xa02, 0600);
         if (fd >= 0 || errno != 17) return fd;
     }
     return -1;
 }
+
+int mkstemp(char *path) { return create_temporary(path, 0); }
+char *mkdtemp(char *path) { return create_temporary(path, 1) == 0 ? path : 0; }
 
 /* Darwin's ioctl numbers encode direction, record size, group and
  * operation. sys/ttycom.h uses group 't' and a 72-byte struct termios. */
