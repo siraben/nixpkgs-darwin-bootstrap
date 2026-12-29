@@ -73,6 +73,9 @@ static int check_streams(void)
 
 int main(void)
 {
+    /* Formatting, puts and exit must all use the same stream buffer. */
+    static char output[17];
+    if (setvbuf(stdout, output, _IOFBF, sizeof(output))) return 34;
     char buffer[128], *end;
     union { double d; unsigned long bits; } d;
     union { float f; unsigned int bits; } f;

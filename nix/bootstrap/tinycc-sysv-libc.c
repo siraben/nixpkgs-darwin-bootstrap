@@ -313,23 +313,25 @@ static int format_buffer_va(char *b, size_t n, const char *fmt, __va_list_struct
 /* FILE handles encode descriptors, with 0, 1 and 2 reserved for stdio.
  * Keep the indicators separately. Make's stdin reader tests both after
  * every short read. An empty pipe and an I/O error are different cases. */
-/* The linker reads and writes one byte at a time. Buffer sequential files
- * in blocks, and keep the standard streams, pipes opened with fdopen,
- * append and update modes direct so they can share a descriptor. */
+/* Buffer sequential files. Pipes and standard streams may share a
+ * descriptor with another process, so only buffer them on request. */
 enum { DIRECT, INPUT, OUTPUT };
+enum { UNBUFFERED, LINE_BUFFERED, FULLY_BUFFERED };
 enum { BLOCK_SIZE = 8192 };
 
 struct stream_state {
-    unsigned char *block;
+    int direction;
+    unsigned char *storage; /* retained across opens of this descriptor */
+    unsigned char *block;   /* active buffer, possibly owned by the caller */
+    size_t size;
     size_t next;   /* bytes consumed on input or pending on output */
     size_t limit;  /* number of valid bytes on input */
-    int buffering;
     int eof;
     int error;
     int pushback;  /* zero is empty, otherwise one plus the byte */
 };
 
-static struct stream_state standard[3];
+static struct stream_state standard[3] = {{INPUT}, {OUTPUT}, {OUTPUT}};
 static struct stream_state *opened;
 static size_t capacity;
 
@@ -357,10 +359,40 @@ FILE *fdopen(int fd, const char *mode) {
     }
     /* The bump allocator cannot reclaim storage. Reuse this descriptor's
      * block across all the headers the compiler opens in sequence. */
-    unsigned char *block = opened[fd].block;
-    memset(&opened[fd], 0, sizeof(*opened));
-    opened[fd].block = block;
+    struct stream_state *s = &opened[fd];
+    unsigned char *storage = s->storage;
+    memset(s, 0, sizeof(*s));
+    s->storage = storage;
+    if (!strchr(mode, '+')) s->direction = *mode == 'r' ? INPUT : OUTPUT;
     return (FILE *)((long)fd + 3);
+}
+
+/* As in stdio.h, the buffer must be selected before the first I/O.
+ * Direct writes also make each completed line visible in line mode. */
+int setvbuf(FILE *f, char *buffer, int mode, size_t size) {
+    struct stream_state *s = state(f);
+    if (s->next || s->limit || s->pushback) return -1;
+    if (mode == UNBUFFERED || mode == LINE_BUFFERED) {
+        s->block = 0;
+        s->size = 0;
+        return 0;
+    }
+    if (mode != FULLY_BUFFERED || s->direction == DIRECT) return -1;
+    if (!buffer) {
+        if (!s->storage) s->storage = malloc(BLOCK_SIZE);
+        if (!s->storage) return -1;
+        buffer = (char *)s->storage;
+        size = BLOCK_SIZE;
+    }
+    if (!size) return -1;
+    s->block = (unsigned char *)buffer;
+    s->size = size;
+    return 0;
+}
+
+void setbuf(FILE *f, char *buffer) {
+    /* BUFSIZ in the bootstrap stdio.h. */
+    setvbuf(f, buffer, buffer ? FULLY_BUFFERED : UNBUFFERED, 1024);
 }
 
 FILE *fopen(const char *path, const char *mode) {
@@ -375,11 +407,8 @@ FILE *fopen(const char *path, const char *mode) {
         close(fd);
         return 0;
     }
-    if (*mode != 'a' && !strchr(mode, '+')) {
-        struct stream_state *s = state(f);
-        if (!s->block) s->block = malloc(BLOCK_SIZE);
-        if (s->block) s->buffering = *mode == 'r' ? INPUT : OUTPUT;
-    }
+    if (*mode != 'a' && !strchr(mode, '+'))
+        setvbuf(f, 0, FULLY_BUFFERED, 0);
     return f;
 }
 
@@ -421,8 +450,8 @@ size_t fread(void *buf, size_t size, size_t count, FILE *f) {
             continue;
         }
         /* Large reads go straight into the caller's storage. */
-        int fill = s->buffering == INPUT && wanted < BLOCK_SIZE;
-        long n = fill ? read(file_fd(f), s->block, BLOCK_SIZE)
+        int fill = s->direction == INPUT && wanted < s->size;
+        long n = fill ? read(file_fd(f), s->block, s->size)
                       : read(file_fd(f), p + done, wanted);
         if (n == -4) continue; /* EINTR */
         if (n < 0) {
@@ -457,7 +486,7 @@ static size_t write_bytes(FILE *f, const unsigned char *p, size_t total) {
 
 static int flush_output(FILE *f) {
     struct stream_state *s = state(f);
-    if (s->buffering != OUTPUT || !s->next) return 0;
+    if (s->direction != OUTPUT || !s->next) return 0;
     size_t written = write_bytes(f, s->block, s->next);
     s->next -= written;
     if (!s->next) return 0;
@@ -473,9 +502,9 @@ size_t fwrite(const void *buf, size_t size, size_t count, FILE *f) {
     }
     struct stream_state *s = state(f);
     size_t total = size * count;
-    if (s->buffering == OUTPUT) {
-        if (total > BLOCK_SIZE - s->next && flush_output(f)) return 0;
-        if (total < BLOCK_SIZE) {
+    if (s->direction == OUTPUT && s->block) {
+        if (total > s->size - s->next && flush_output(f)) return 0;
+        if (total < s->size) {
             memcpy(s->block + s->next, buf, total);
             s->next += total;
             return count;
@@ -559,11 +588,11 @@ int fputs(const char *s, FILE *f) {
     size_t n = strlen(s);
     return fwrite(s, 1, n, f) == n ? 0 : -1;
 }
-int puts(const char *s) { int r = write(1, s, strlen(s)); write(1, "\n", 1); return r + 1; }
+
 int fputc(int c, FILE *f) {
     struct stream_state *s = state(f);
     unsigned char ch = c;
-    if (s->buffering == OUTPUT && s->next < BLOCK_SIZE) {
+    if (s->direction == OUTPUT && s->next < s->size) {
         s->block[s->next++] = ch;
         return ch;
     }
@@ -571,6 +600,9 @@ int fputc(int c, FILE *f) {
 }
 int putc(int c, FILE *f) { return fputc(c, f); }
 int putchar(int c) { return fputc(c, stdout); }
+int puts(const char *s) {
+    return fputs(s, stdout) < 0 ? -1 : putchar('\n');
+}
 int fgetc(FILE *f) { return getc(f); }
 int getchar(void) { return getc(stdin); }
 char *fgets(char *s, int n, FILE *f) { int i = 0, c; if (n <= 0) return 0; while (i + 1 < n && (c = getc(f)) >= 0) { s[i++] = c; if (c == '\n') break; } if (i == 0) return 0; s[i] = 0; return s; }
@@ -578,21 +610,22 @@ int fileno(FILE *f) { return file_fd(f); }
 FILE *fopen_unlocked(const char *p, const char *m) { return fopen(p, m); }
 int fflush(FILE *f) {
     if (!f) {
-        int result = 0;
+        int result = flush_output(stdout);
+        if (flush_output(stderr)) result = -1;
         for (size_t fd = 0; fd < capacity; fd++) {
-            if (opened[fd].buffering == OUTPUT && flush_output((FILE *)(fd + 3)))
+            if (flush_output((FILE *)(fd + 3)))
                 result = -1;
         }
         return result;
     }
     struct stream_state *s = state(f);
-    if (s->buffering == INPUT && adjustment(s)) return fseek(f, 0, 1);
+    if (s->direction == INPUT && adjustment(s)) return fseek(f, 0, 1);
     return flush_output(f);
 }
 
 int fclose(FILE *f) {
     int result = flush_output(f);
-    state(f)->buffering = DIRECT;
+    state(f)->direction = DIRECT;
     long r = close(file_fd(f));
     if (r < 0) {
         errno = -r;
@@ -606,17 +639,6 @@ FILE *freopen(const char *p, const char *m, FILE *f) {
     return fopen(p, m);
 }
 
-int setvbuf(FILE *f, char *b, int mode, size_t size) {
-    /* The bootstrap headers use 2 for full buffering. For line buffering,
-     * immediate writes also make every completed line visible. */
-    if (mode != 2) {
-        if (fflush(f)) return -1;
-        state(f)->buffering = DIRECT;
-    }
-    return 0;
-}
-
-void setbuf(FILE *f, char *b) { setvbuf(f, b, b ? 2 : 0, 0); }
 void clearerr_unlocked(FILE *f) { clearerr(f); }
 int feof_unlocked(FILE *f) { return feof(f); }
 int ferror_unlocked(FILE *f) { return ferror(f); }

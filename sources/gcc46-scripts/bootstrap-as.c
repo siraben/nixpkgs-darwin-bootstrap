@@ -322,6 +322,10 @@ int main(void) {
     static char raw[8192], line[8192], tmp[8192];
     int skip_section = 0;
 
+    /* The compiler and the assembler each have one end of these pipes.
+     * Read and write whole blocks while translating one line at a time. */
+    if (setvbuf(stdin, NULL, _IOFBF, 0) || setvbuf(stdout, NULL, _IOFBF, 0))
+        return 1;
     while (fgets(raw, sizeof raw, stdin)) {
         size_t len = strlen(raw);
         if (len && raw[len - 1] == '\n') raw[--len] = 0;
@@ -570,5 +574,5 @@ int main(void) {
 
         puts(line);
     }
-    return 0;
+    return ferror(stdin) || fflush(stdout) || ferror(stdout);
 }
