@@ -10,7 +10,7 @@ import unittest
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 GUARD = runpy.run_path(str(Path(__file__).parents[1] / "scripts/guard-build.py"))
 
@@ -49,3 +49,10 @@ class GuardTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "stream ended"):
                 GUARD["watch"](args, events, io.StringIO())
             launch.assert_not_called()
+
+    def test_stop_preserves_status_after_the_child_exits(self):
+        process = Mock(pid=123)
+        process.poll.return_value = -15
+        with patch("os.killpg", side_effect=[None, PermissionError()]):
+            GUARD["stop_group"](process)
+        process.wait.assert_called_once()

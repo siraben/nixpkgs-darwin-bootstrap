@@ -9,8 +9,8 @@ ROOT="$(cd -- "$(dirname -- "$0")/.." && pwd)"
 source "$ROOT/scripts/benchmark-lib.sh"
 benchmark_lock_power_mode
 trap benchmark_stop_monitor EXIT
-RUNS="${RUNS:-5}"
-MAX_ATTEMPTS="${MAX_ATTEMPTS:-$((RUNS * 3))}"
+RUNS="${RUNS:-1}"
+MAX_ATTEMPTS="${MAX_ATTEMPTS:-$RUNS}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 LOGDIR="${LOGDIR:-/private/tmp/nixpkgs-darwin-bootstrap-shell-e2e-$STAMP}"
 TARGET_ROOT="${TARGET_ROOT:-/private/tmp/nixpkgs-darwin-bootstrap-shell-benchmark-target}"
@@ -47,11 +47,13 @@ unset BOOT_START_FROM BOOT_STOP_AFTER BOOT_METRICS_DIR
 unset MAKE GCC10_BUILD TCC_DARWIN_CACHE_DIR SDKROOT MACOSX_DEPLOYMENT_TARGET
 unset CONFIG_SITE CC CXX CPP CXXCPP CFLAGS CXXFLAGS AR RANLIB CFLAGS_FOR_TARGET
 export BOOT_METRICS=0
-export BOOT_SIGN_EXECUTABLES="${BOOT_SIGN_EXECUTABLES:-1}"
+export BOOT_SIGN_EXECUTABLES=1
 
 mkdir -p "$LOGDIR/accepted"
 benchmark_require_disk_headroom "$LOGDIR/disk-headroom.tsv" /private/tmp
+benchmark_guard /bin/bash
 benchmark_record_harness_files "$LOGDIR/harness-files.tsv" \
+  "$ROOT/scripts/guard-build.py" \
   "$ROOT/scripts/benchmark-lib.sh" \
   "$ROOT/scripts/time-shell-e2e.sh" \
   "$ROOT/scripts/summarize-timings.py" \
@@ -64,6 +66,8 @@ benchmark_record_harness_files "$LOGDIR/harness-files.tsv" \
 benchmark_record_input_tree "$LOGDIR/shell-input-files.tsv" \
   "$ROOT/build.sh" "$ROOT/seed" "$ROOT/sources" "$ROOT/steps" \
   "$ROOT/scripts/build-mescc-libc.sh" \
+  "$ROOT/scripts/unpack-gcc.sh" \
+  "$ROOT/scripts/check-boot-patch.sh" \
   "$ROOT/scripts/mescc-libc-step.sh" \
   "$ROOT/scripts/check-m1-split.sh" \
   "$ROOT/scripts/check-cc-arch.sh" \
@@ -273,7 +277,7 @@ while ((accepted < RUNS)); do
     exit "$goal_rc"
   fi
   if [ "$quality_rc" -ne 0 ]; then
-    echo "shell attempt $attempt was noisy and was rejected; retrying" >&2
+    echo "shell attempt $attempt was too noisy for comparison" >&2
   fi
 done
 

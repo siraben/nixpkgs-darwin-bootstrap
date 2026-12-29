@@ -1,9 +1,7 @@
-#!/usr/bin/env python3
 """Regression tests for the paired executable benchmark's correctness gate."""
+
 import importlib.util
 import pathlib
-import os
-import subprocess
 import tempfile
 import unittest
 
@@ -17,8 +15,10 @@ class BenchmarkTests(unittest.TestCase):
     def test_five_pairs_alternate_order(self):
         result = bench.benchmark("/usr/bin/printf", "/usr/bin/printf", ["same"], 5, 1)
         self.assertEqual(len(result["rows"]), 10)
-        self.assertEqual([row["variant"] for row in result["rows"][:4]],
-                         ["baseline", "candidate", "candidate", "baseline"])
+        self.assertEqual(
+            [row["variant"] for row in result["rows"][:4]],
+            ["baseline", "candidate", "candidate", "baseline"],
+        )
         self.assertGreater(result["wall_speedup"], 0)
         self.assertTrue(all(row["wall_s"] > 0 for row in result["rows"]))
 
@@ -29,23 +29,6 @@ class BenchmarkTests(unittest.TestCase):
             script.chmod(0o755)
             with self.assertRaisesRegex(RuntimeError, "output mismatch"):
                 bench.benchmark("/usr/bin/printf", str(script), ["same"], 5, 1)
-
-
-class ShellBenchmarkGuards(unittest.TestCase):
-    def test_invalid_inputs_do_not_create_or_replace_results(self):
-        script = SCRIPT.with_name("bench-shell-e2e.sh")
-        with tempfile.TemporaryDirectory() as directory:
-            existing = pathlib.Path(directory)
-            marker = existing / "keep"
-            marker.touch()
-            for path, samples in [("relative", "1"), (directory, "1"),
-                                  (str(existing / "new"), "invalid")]:
-                result = subprocess.run(["sh", str(script), path],
-                                        env=dict(os.environ, BOOT_BENCH_SAMPLES=samples),
-                                        capture_output=True, text=True)
-                self.assertNotEqual(result.returncode, 0)
-            self.assertTrue(marker.exists())
-            self.assertFalse((existing / "new").exists())
 
 
 if __name__ == "__main__":

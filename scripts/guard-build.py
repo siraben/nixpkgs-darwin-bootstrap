@@ -80,6 +80,11 @@ def stop_group(process):
         os.killpg(process.pid, signal.SIGKILL)
     except ProcessLookupError:
         pass
+    except PermissionError:
+        # After TERM the group can briefly contain only protected system
+        # helpers. Preserve the guard's stop status if our child exited.
+        if process.poll() is None:
+            raise
     process.wait()
 
 
@@ -173,6 +178,8 @@ def main():
     for sig in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, lambda number, frame: sys.exit(128 + number))
 
+    # A timing harness can recognize its supervisor after re-exec.
+    os.environ["DARWIN_BUILD_GUARD_PID"] = str(os.getpid())
     with open(args.report, "x", encoding="utf-8") as report:
         events = queue.Queue()
         with subprocess.Popen(

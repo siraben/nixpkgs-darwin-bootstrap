@@ -1,6 +1,15 @@
 #!/bin/sh
 # Host-side helpers shared by benchmark harnesses.  Not in the trust path.
 
+# Supervise the whole run, including the final goal test. Start the
+# timer inside the guard so the initial log scan stays out of the sample.
+benchmark_guard() {
+  if [ "${DARWIN_BUILD_GUARD_PID:-}" != "$PPID" ]; then
+    export LOGDIR
+    exec python3 "$ROOT/scripts/guard-build.py" --report "$LOGDIR/taskgated.tsv" -- "$1" "$0"
+  fi
+}
+
 benchmark_record_harness_files() {
   manifest_output="$1"
   shift

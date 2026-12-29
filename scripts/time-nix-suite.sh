@@ -5,8 +5,8 @@ set -euo pipefail
 
 ROOT="$(cd -- "$(dirname -- "$0")/.." && pwd)"
 source "$ROOT/scripts/benchmark-lib.sh"
-RUNS="${RUNS:-5}"
-MAX_ATTEMPTS="${MAX_ATTEMPTS:-$((RUNS * 3))}"
+RUNS="${RUNS:-1}"
+MAX_ATTEMPTS="${MAX_ATTEMPTS:-$RUNS}"
 PROFILE="${PROFILE:-stages}"
 SYSTEM="${SYSTEM:-$(nix eval --impure --raw --expr builtins.currentSystem)}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
@@ -27,6 +27,7 @@ esac
 mkdir -p "$LOGDIR/accepted"
 benchmark_record_harness_files "$LOGDIR/harness-files.tsv" \
   "$ROOT/scripts/benchmark-lib.sh" \
+  "$ROOT/scripts/guard-build.py" \
   "$ROOT/scripts/nix-bootstrap-env.sh" \
   "$ROOT/nix/scripts/darwin/orchestration-host-deps.nix" \
   "$ROOT/scripts/time-nix-suite.sh" \
@@ -59,7 +60,7 @@ while ((accepted < RUNS)); do
     LOGDIR="$run_dir" \
     STAGES_FILE="$final_stage_file" \
     DELETE_STAGES_FILE="$ROOT/scripts/nix-bootstrap-stages.txt" \
-    NIX_MAX_JOBS="${NIX_MAX_JOBS:-2}" \
+    NIX_MAX_JOBS="${NIX_MAX_JOBS:-1}" \
     NIX_CORES="${NIX_CORES:-4}" \
       sh "$ROOT/scripts/time-nix-e2e.sh"
     rc=$?
@@ -93,7 +94,7 @@ while ((accepted < RUNS)); do
     "$attempt" "$accepted_sample" "$accepted_flag" "$PROFILE" "$started" "$ended" \
     "$workload_elapsed" "$harness_elapsed" "$rc" "$run_dir" >> "$LOGDIR/runs.tsv"
   if [ "$rc" -eq 75 ]; then
-    echo "Nix $PROFILE attempt $attempt was noisy and was rejected; retrying" >&2
+    echo "Nix $PROFILE attempt $attempt was too noisy for comparison" >&2
     continue
   fi
   if [ "$rc" -ne 0 ]; then

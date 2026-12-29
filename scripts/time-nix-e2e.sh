@@ -5,7 +5,6 @@ set -eu
 
 ROOT="$(cd -- "$(dirname -- "$0")/.." && pwd)"
 . "$ROOT/scripts/benchmark-lib.sh"
-. "$ROOT/scripts/nix-bootstrap-env.sh"
 benchmark_lock_power_mode
 SYSTEM="${SYSTEM:-$(nix eval --impure --raw --expr builtins.currentSystem)}"
 FLAKE_REF="${FLAKE_REF:-.}"
@@ -58,6 +57,8 @@ for numeric_setting in "$NIX_MAX_JOBS" "$NIX_CORES"; do
 done
 
 mkdir -p "$LOGDIR/stages"
+benchmark_guard /bin/sh
+. "$ROOT/scripts/nix-bootstrap-env.sh"
 
 {
   echo "started=$(date -Iseconds)"
@@ -105,6 +106,7 @@ else
   cp "$LOGDIR/stages.txt" "$LOGDIR/delete-stages.txt"
 fi
 benchmark_record_harness_files "$LOGDIR/harness-files.tsv" \
+  "$ROOT/scripts/guard-build.py" \
   "$ROOT/scripts/benchmark-lib.sh" \
   "$ROOT/scripts/nix-bootstrap-env.sh" \
   "$ROOT/nix/scripts/darwin/orchestration-host-deps.nix" \
