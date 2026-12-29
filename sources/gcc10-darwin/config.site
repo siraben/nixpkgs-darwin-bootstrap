@@ -1,21 +1,7 @@
-# Pre-set dependency-style cache vars for gcc-10 sub-configures.
-# gcc's config/depstand.m4 (ZW_PROG_COMPILER_DEPENDENCIES) probes the depmode
-# UNCONDITIONALLY and makes a "none" result fatal ("no usable dependency style
-# found"), even with --disable-dependency-tracking. Our chain-built tcc/g++ do
-# not emit .Po dependency files, so every depmode probe fails. Forcing gcc3 is
-# safe because dependency tracking is disabled at build time (no -MD flags are
-# ever passed). config.site is sourced by every subdir configure (gcc, libgcc,
-# libatomic), so this applies uniformly.
+# GCC probes dependency file generation even with dependency tracking
+# disabled. The bootstrap drivers do not implement every dependency flag.
+# Select the GCC convention for the unused rules in generated Makefiles.
 am_cv_CC_dependencies_compiler_type=gcc3
 am_cv_CXX_dependencies_compiler_type=gcc3
 am_cv_GCJ_dependencies_compiler_type=gcc3
 am_cv_OBJC_dependencies_compiler_type=gcc3
-
-# Skip automake's "whether make supports nested variables" probe.  It runs
-# `make -f -`, feeding a tiny makefile through a here-doc PIPE; the chain-built
-# GNU make spools `-f -` stdin to a temp file and blocks forever waiting for an
-# EOF that never arrives on that pipe, wedging the in-tree gmp sub-configure on
-# a clean from-seed build (a warm tree skips it via a cached config.cache).
-# The chain make IS GNU make 4.4.1, which supports nested variables, so forcing
-# the answer is correct.  Applies to every subdir configure via config.site.
-am_cv_make_support_nested_variables=yes
