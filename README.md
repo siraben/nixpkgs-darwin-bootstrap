@@ -418,9 +418,8 @@ The Nix chain in detail:
 Helper scripts under `nix/scripts/` regenerate derived committed inputs
 when their upstream sources change:
 
-- `nix/scripts/stage0/regen-preported.sh` — regenerates the committed
-  `nix/M2libc/amd64/*.hex2` from
-  the awk port scripts in `nix/scripts/stage0/`.
+- [compare-ports.sh](nix/scripts/stage0/compare-ports.sh) prints a unified
+  diff of M0 and the first C compiler against a pinned stage0-posix-amd64 checkout.
 - `nix/scripts/refactor/` — one-shot layout-refactor tools kept for
   future passes.
 

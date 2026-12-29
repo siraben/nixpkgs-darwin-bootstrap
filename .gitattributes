@@ -3,3 +3,5 @@
 nix/hex0/sources/*.hex0 whitespace=-blank-at-eol
 # A blank context line in a unified diff consists of a single space.
 *.patch whitespace=-blank-at-eol
+# The literal tab and newline in weird_string_0 are compiler input.
+nix/M2libc/amd64/cc_amd64_darwin.M1 whitespace=-blank-at-eol

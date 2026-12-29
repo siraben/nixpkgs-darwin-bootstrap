@@ -18,9 +18,15 @@ the byte after the instruction. In hex2, each one-character label
 corresponds to the longer name in its comment. Both programs receive
 argv in rsi and test the carry flag after Darwin system calls.
 
-The AMD64 port includes the upstream checks for incomplete C input.
-The expanded cc_arch source comes from cc_amd64.M1, copyright Jeremiah
-Orians and Andrius Štikonas, under GPL-3.0-or-later.
+M0 expands the [first C compiler](../../nix/M2libc/amd64/cc_amd64_darwin.M1)
+directly. Compare it with `cc_amd64.M1` at the AMD64 revision above.
+The port changes the entry point, file operations, heap and string checks.
+It marks the writable type table with `:ELF_data`. Keep the literal tab
+and newline in `weird_string_0` when editing the source.
+
+Run [compare-ports.sh](../../nix/scripts/stage0/compare-ports.sh) with a
+local stage0-posix-amd64 checkout to review both M0 and the compiler as
+a patch against the pinned revision.
 
 The Darwin overlays live in [nix/M2libc](../../nix/M2libc). The Intel
 tree also carries a Mach-O header with a low data segment. The full

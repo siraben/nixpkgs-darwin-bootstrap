@@ -117,7 +117,6 @@ names packages.bootstrap-tools [
 ]
 // names packages.boot-patch [ "mescc-tools/boot-patch" ]
 // names packages.macho-patcher [ "mescc-tools/macho-patcher" ]
-// names packages.cc-arch-helper [ "mescc-tools/cc-arch-helper" ]
 // names packages.mes-source [ "mes/source" ]
 // names packages.tinycc-darwin-cc [ "tinycc/darwin-cc" ]
 // names packages.bootstrap-gmp [ "bootstrap-deps/gmp" ]

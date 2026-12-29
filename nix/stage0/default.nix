@@ -117,7 +117,7 @@ let
         "sources/MACHO-amd64.hex2"
         "sources/amd64_defs.M1"
         "sources/catm_AMD64_darwin.hex2"
-        "sources/cc_arch-0-darwin.hex2"
+        "sources/cc_amd64_darwin.M1"
         "sources/macho-patcher.M1"
         "sources/tools/boot-patch.c"
         "sources/tools/m1-split.c"

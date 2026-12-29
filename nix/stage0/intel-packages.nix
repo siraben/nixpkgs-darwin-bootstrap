@@ -8,26 +8,6 @@ let
   system = "x86_64-darwin";
   stage = import ./. { inherit system seedTag; };
   host = import ./host-tools.nix;
-  # The porting helper and M1 edition of the patcher are useful for
-  # inspecting the hand-written sources. They depend on the early tools
-  # but are not prerequisites for Mes.
-  helper =
-    name: program: recipe:
-    derivation {
-      inherit name system;
-      builder = "/bin/sh";
-      __impureHostDeps = host.files;
-      args = [
-        "-ec"
-        ''
-          export ROOT=${stage.tools.inputs} TARGET="$PWD"
-          export PATH=${stage.tools}/bin:/usr/bin:/bin SOURCES="$ROOT/sources"
-          mkdir bin "$out" "$out/bin"
-          ${recipe}
-          macho-sign "bin/${program}" "$out/bin/${program}"
-        ''
-      ];
-    };
   subtree =
     name: directory:
     derivation {
@@ -81,19 +61,28 @@ in
       ''
     ];
   };
-  cc-arch-helper = helper "cc-arch-helper" "phase4-cc-arch-helper" ''
-    . "$ROOT/scripts/build-m2-tool.sh"
-    build_m2_tool phase4-cc-arch-helper -f \
-      ${../bootstrap/phase4-amd64-cc-arch.c}
-  '';
-  macho-patcher = helper "macho-patcher" "macho-patcher" ''
-    M1 --architecture amd64 --little-endian \
-      -f "$SOURCES/amd64_defs.M1" -f ${../tools/macho-patcher.M1} -o patcher.hex2
-    hex2 --architecture amd64 --little-endian --base-address 0x1000000 \
-      -f "$SOURCES/MACHO-amd64.hex2" -f patcher.hex2 -o bin/macho-patcher
-    /bin/sh "$ROOT/scripts/pad-macho.sh" bin/macho-patcher 16777216
-    chmod +x bin/macho-patcher
-  '';
+  # Assemble the same relocator again with M1 and the full hex2 linker.
+  macho-patcher = derivation {
+    name = "macho-patcher";
+    inherit system;
+    builder = "/bin/sh";
+    __impureHostDeps = host.files;
+    args = [
+      "-ec"
+      ''
+        export ROOT=${stage.tools.inputs} TARGET="$PWD"
+        export PATH=${stage.tools}/bin:/usr/bin:/bin SOURCES="$ROOT/sources"
+        mkdir bin "$out" "$out/bin"
+        M1 --architecture amd64 --little-endian \
+          -f "$SOURCES/amd64_defs.M1" -f ${../tools/macho-patcher.M1} -o patcher.hex2
+        hex2 --architecture amd64 --little-endian --base-address 0x1000000 \
+          -f "$SOURCES/MACHO-amd64.hex2" -f patcher.hex2 -o bin/macho-patcher
+        /bin/sh "$ROOT/scripts/pad-macho.sh" bin/macho-patcher 16777216
+        chmod +x bin/macho-patcher
+        macho-sign bin/macho-patcher "$out/bin/macho-patcher"
+      ''
+    ];
+  };
 
   boot-patch = stage.tools;
   m2libc-darwin = subtree "darwin-minimal-bootstrap-m2libc" ../M2libc;
