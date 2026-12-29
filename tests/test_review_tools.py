@@ -74,39 +74,6 @@ class HarnessSourceTests(unittest.TestCase):
             body = (ROOT / "nix/scripts" / script).read_text().split("\n", 1)[1]
             self.assertNotIn("#!/usr/bin/env", body, script)
 
-    def test_libgcc_wrapper_keeps_prepared_headers_without_ambient_search(self) -> None:
-        wrapper = ROOT / "nix/scripts/gcc-4.6/xgcc-wrapper.sh"
-        with tempfile.TemporaryDirectory() as directory:
-            work = Path(directory)
-            compiler = work / "cc1"
-            compiler.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
-            compiler.chmod(0o755)
-            source = work / "input.c"
-            source.write_text("int x;\n")
-            headers = work / "prepared-headers"
-            headers.mkdir()
-            for mode in ("-E", "-S"):
-                result = subprocess.run(
-                    ["bash", str(wrapper), mode, "-isystem", str(headers), str(source)],
-                    cwd=work,
-                    text=True,
-                    capture_output=True,
-                    check=False,
-                    env={
-                        **os.environ,
-                        "GCC46_PHASE36_CC1": str(compiler),
-                        "GCC46_PHASE36_AS": "/must-not-run",
-                        "GCC46_PHASE36_VERSION": "4.6.4",
-                    },
-                )
-                self.assertEqual(result.returncode, 0, result.stderr)
-                arguments = result.stdout.splitlines()
-                self.assertEqual(arguments.count("-nostdinc"), 1)
-                self.assertEqual(
-                    arguments[arguments.index("-isystem") + 1], str(headers)
-                )
-                self.assertIn(str(source), arguments)
-
     def test_cpp_probe_rejects_an_unexpected_search_path(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

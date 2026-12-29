@@ -6,7 +6,6 @@
   gcc46-all-gcc,
   gccTools,
   tinycc-darwin-cc,
-  root,
   runCommand,
   ...
 }:
@@ -16,6 +15,6 @@ runCommand "gcc-${gcc46Version}-macho-libgcc" { } ''
   export AR="$cctools/ar" NM="$cctools/nm" RANLIB="$cctools/ranlib"
   export AS=${darwinBuildTools.target}/bin/as
   export LD=${darwinBuildTools.target}/bin/ld
-  "$CONFIG_SHELL" ${root + "/scripts/gcc-4.6/libgcc.sh"} \
+  "$CONFIG_SHELL" ${../../scripts/build-gcc46-libgcc.sh} \
     macho ${gcc46-all-gcc} "${tinycc-darwin-cc}" "$out" ${gcc46Version}
 ''

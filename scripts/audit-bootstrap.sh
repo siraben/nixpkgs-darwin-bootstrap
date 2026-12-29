@@ -172,7 +172,9 @@ if rg -q 'GCC_MODERN_(HOST_|(INPUT|WRAPPER)_HOST_)|host_compiler|host_source_com
   "$ROOT/nix/scripts/gcc-modern" "$ROOT/nix/gcc-modern"; then
   fail "modern GCC still exposes host source compilation"
 fi
-if rg -q 'GCC46_BOOTSTRAP_HOST_CC|host_compile_source|GCC46_CXX_REUSE_ALL_GCC_OBJECTS' "$ROOT/nix/scripts/gcc-4.6" "$ROOT/nix/gcc-4.6"; then
+if rg -q 'GCC46_BOOTSTRAP_(HOST_CC|MACHO_CC)|host_compile_source|GCC46_CXX_REUSE_ALL_GCC_OBJECTS' \
+  "$ROOT/nix/scripts/gcc-4.6" "$ROOT/nix/gcc-4.6" "$ROOT/sources/gcc46-scripts" \
+  "$ROOT"/scripts/build-gcc46*.sh; then
   fail "GCC 4.6 exposes host compilation or a second build with reused objects"
 fi
 printf 'index\tstage\tscript\tsha256\n' > "$OUTPUT_DIR/shell-stages.tsv"

@@ -1,1 +1,0 @@
-../../nix/scripts/gcc-4.6/xgcc-wrapper.sh
