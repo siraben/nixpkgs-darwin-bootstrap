@@ -5,6 +5,7 @@ set -euo pipefail
 
 ROOT="$(cd -- "$(dirname -- "$0")/.." && pwd)"
 source "$ROOT/scripts/benchmark-lib.sh"
+. "$ROOT/scripts/nix-bootstrap-env.sh"
 benchmark_lock_power_mode
 trap benchmark_stop_monitor EXIT
 RUNS="${RUNS:-5}"
@@ -13,7 +14,7 @@ SYSTEM="${SYSTEM:-$(nix eval --impure --raw --expr builtins.currentSystem)}"
 FLAKE_REF="${FLAKE_REF:-.}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 LOGDIR="${LOGDIR:-/private/tmp/nixpkgs-darwin-bootstrap-gcc46-reuse-ab-$STAMP}"
-NIX_CORES="${NIX_CORES:-$(sysctl -n hw.ncpu)}"
+NIX_CORES="${NIX_CORES:-4}"
 NIX_PRINT_BUILD_LOGS="${NIX_PRINT_BUILD_LOGS:-0}"
 
 case "$RUNS" in
@@ -32,6 +33,8 @@ esac
 mkdir -p "$LOGDIR/logs" "$LOGDIR/correctness"
 benchmark_record_harness_files "$LOGDIR/harness-files.tsv" \
   "$ROOT/scripts/benchmark-lib.sh" \
+  "$ROOT/scripts/nix-bootstrap-env.sh" \
+  "$ROOT/nix/scripts/darwin/orchestration-host-deps.nix" \
   "$ROOT/scripts/time-gcc46-reuse-ab.sh" \
   "$ROOT/scripts/summarize-timings.py" \
   "$ROOT/scripts/summarize-ab.py" \
@@ -112,6 +115,9 @@ export_variant_log() {
   echo "system=$SYSTEM"
   echo "runs_per_variant=$RUNS"
   echo "cores=$NIX_CORES"
+  nix config show 2>/dev/null |
+    grep -E '^(allowed-impure-host-deps|extra-platforms|sandbox-fallback|sandbox-paths) =' |
+    sed 's/^/nix_config_/' || true
   echo "print_build_logs=$NIX_PRINT_BUILD_LOGS"
   echo "uname=$(uname -a)"
   echo "macos=$(sw_vers -productVersion) build=$(sw_vers -buildVersion)"

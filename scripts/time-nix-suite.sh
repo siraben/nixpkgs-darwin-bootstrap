@@ -27,6 +27,8 @@ esac
 mkdir -p "$LOGDIR/accepted"
 benchmark_record_harness_files "$LOGDIR/harness-files.tsv" \
   "$ROOT/scripts/benchmark-lib.sh" \
+  "$ROOT/scripts/nix-bootstrap-env.sh" \
+  "$ROOT/nix/scripts/darwin/orchestration-host-deps.nix" \
   "$ROOT/scripts/time-nix-suite.sh" \
   "$ROOT/scripts/time-nix-e2e.sh" \
   "$ROOT/scripts/summarize-timings.py" \
@@ -57,8 +59,8 @@ while ((accepted < RUNS)); do
     LOGDIR="$run_dir" \
     STAGES_FILE="$final_stage_file" \
     DELETE_STAGES_FILE="$ROOT/scripts/nix-bootstrap-stages.txt" \
-    NIX_MAX_JOBS="${NIX_MAX_JOBS:-$(sysctl -n hw.ncpu)}" \
-    NIX_CORES="${NIX_CORES:-$(sysctl -n hw.ncpu)}" \
+    NIX_MAX_JOBS="${NIX_MAX_JOBS:-2}" \
+    NIX_CORES="${NIX_CORES:-4}" \
       sh "$ROOT/scripts/time-nix-e2e.sh"
     rc=$?
   else
@@ -66,7 +68,7 @@ while ((accepted < RUNS)); do
     SYSTEM="$SYSTEM" \
     LOGDIR="$run_dir" \
     NIX_MAX_JOBS="${NIX_MAX_JOBS:-1}" \
-    NIX_CORES="${NIX_CORES:-$(sysctl -n hw.ncpu)}" \
+    NIX_CORES="${NIX_CORES:-4}" \
       sh "$ROOT/scripts/time-nix-e2e.sh"
     rc=$?
   fi

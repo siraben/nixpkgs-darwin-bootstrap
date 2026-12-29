@@ -5,6 +5,7 @@ set -eu
 
 ROOT="$(cd -- "$(dirname -- "$0")/.." && pwd)"
 . "$ROOT/scripts/benchmark-lib.sh"
+. "$ROOT/scripts/nix-bootstrap-env.sh"
 benchmark_lock_power_mode
 SYSTEM="${SYSTEM:-$(nix eval --impure --raw --expr builtins.currentSystem)}"
 FLAKE_REF="${FLAKE_REF:-.}"
@@ -16,7 +17,7 @@ ALLOW_DELETE_FAILURES="${ALLOW_DELETE_FAILURES:-0}"
 NIX_SANDBOX="${NIX_SANDBOX:-true}"
 NIX_SUBSTITUTE="${NIX_SUBSTITUTE:-false}"
 NIX_MAX_JOBS="${NIX_MAX_JOBS:-1}"
-NIX_CORES="${NIX_CORES:-$(sysctl -n hw.ncpu)}"
+NIX_CORES="${NIX_CORES:-4}"
 NIX_PRINT_BUILD_LOGS="${NIX_PRINT_BUILD_LOGS:-0}"
 
 case "$MODE" in
@@ -86,7 +87,7 @@ mkdir -p "$LOGDIR/stages"
     --option substitute "$NIX_SUBSTITUTE" \
     --option max-jobs "$NIX_MAX_JOBS" \
     --option cores "$NIX_CORES" 2>/dev/null |
-    grep -E '^(build-poll-interval|cores|max-jobs|max-silent-time|sandbox|substitute|substituters|timeout|trusted-substituters) =' |
+    grep -E '^(allowed-impure-host-deps|build-poll-interval|cores|extra-platforms|max-jobs|max-silent-time|sandbox|sandbox-fallback|sandbox-paths|substitute|substituters|timeout|trusted-substituters) =' |
     sed 's/^/nix_config_/' || true
 } > "$LOGDIR/hardware.txt"
 uptime > "$LOGDIR/uptime-before.txt"
@@ -105,6 +106,8 @@ else
 fi
 benchmark_record_harness_files "$LOGDIR/harness-files.tsv" \
   "$ROOT/scripts/benchmark-lib.sh" \
+  "$ROOT/scripts/nix-bootstrap-env.sh" \
+  "$ROOT/nix/scripts/darwin/orchestration-host-deps.nix" \
   "$ROOT/scripts/time-nix-e2e.sh" \
   "$LOGDIR/stages.txt" \
   "$LOGDIR/delete-stages.txt"
@@ -294,31 +297,13 @@ while IFS= read -r stage; do
   echo "== [$index] $stage =="
   echo "   log: $log"
 
-  if [ "$MODE" = rebuild ]; then
-    command="nix build $ref --no-link --rebuild${NIX_LOG_ARGS:+ $NIX_LOG_ARGS}"
-    if run_logged_build "$log" "$stage" "$ref" "$started" "$start_epoch" "$command" \
-      nix build "$ref" --no-link --rebuild $NIX_LOG_ARGS \
-        --option sandbox "$NIX_SANDBOX" \
-        --option substitute "$NIX_SUBSTITUTE" \
-        --option max-jobs "$NIX_MAX_JOBS" \
-        --option cores "$NIX_CORES"; then
-      rc=0
-    else
-      rc=$?
-    fi
-  else
-    command="nix build $ref --no-link${NIX_LOG_ARGS:+ $NIX_LOG_ARGS}"
-    if run_logged_build "$log" "$stage" "$ref" "$started" "$start_epoch" "$command" \
-      nix build "$ref" --no-link $NIX_LOG_ARGS \
-        --option sandbox "$NIX_SANDBOX" \
-        --option substitute "$NIX_SUBSTITUTE" \
-        --option max-jobs "$NIX_MAX_JOBS" \
-        --option cores "$NIX_CORES"; then
-      rc=0
-    else
-      rc=$?
-    fi
-  fi
+  set -- nix build "$ref" --no-link \
+    --option sandbox "$NIX_SANDBOX" --option substitute "$NIX_SUBSTITUTE" \
+    --option max-jobs "$NIX_MAX_JOBS" --option cores "$NIX_CORES"
+  if [ "$MODE" = rebuild ]; then set -- "$@" --rebuild; fi
+  if [ -n "$NIX_LOG_ARGS" ]; then set -- "$@" "$NIX_LOG_ARGS"; fi
+  rc=0
+  run_logged_build "$log" "$stage" "$ref" "$started" "$start_epoch" "$*" "$@" || rc=$?
 
   ended="$(date -Iseconds)"
   end_ns="$(date +%s%N)"
