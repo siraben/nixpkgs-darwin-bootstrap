@@ -89,6 +89,14 @@ let
     "sources/mescc-libc-fixtures"
     "nix/mescc-libc/fixtures"
   ];
+  # The first self-link and the installed driver both compile this libc.
+  tinyccRuntime = [
+    "scripts/link-tinycc-m1.sh"
+    "sources/bootstrap-c/tinycc-sysv-libc.c"
+    "nix/bootstrap/tinycc-sysv-libc.c"
+    "sources/bootstrap-c/tinycc-sysv-syscalls-amd64-darwin.M1"
+    "nix/bootstrap/tinycc-sysv-syscalls-amd64-darwin.M1"
+  ];
   gccTools = host.driver ++ host.objects ++ host.configure;
   full = rec {
     tools = stage "darwin-stage0-tools" {
@@ -177,20 +185,20 @@ let
       ];
       tools = host.objects;
       steps = stepsFor "tinycc";
-      files = m2 ++ [
-        "scripts/compile-tinycc.sh"
-        "scripts/link-tinycc-m1.sh"
-        "scripts/tinycc-generation.sh"
-        "sources/bootstrap-c/hex2-data-relocs.c"
-        "sources/bootstrap-c/tinycc-sysv-syscalls-amd64-darwin.M1"
-        "scripts/build-m2-tool.sh"
-        "sources/tools/elf64-to-m1.c"
-        "sources/tinycc-fixtures"
-        "nix/bootstrap/elf64-to-m1.c"
-        "nix/bootstrap/hex2-data-relocs.c"
-        "nix/bootstrap/tinycc-sysv-syscalls-amd64-darwin.M1"
-        "nix/tinycc/fixtures"
-      ];
+      files =
+        m2
+        ++ tinyccRuntime
+        ++ [
+          "scripts/compile-tinycc.sh"
+          "scripts/tinycc-generation.sh"
+          "sources/bootstrap-c/hex2-data-relocs.c"
+          "scripts/build-m2-tool.sh"
+          "sources/tools/elf64-to-m1.c"
+          "sources/tinycc-fixtures"
+          "nix/bootstrap/elf64-to-m1.c"
+          "nix/bootstrap/hex2-data-relocs.c"
+          "nix/tinycc/fixtures"
+        ];
     };
     gcc46-frontends = stage "darwin-stage0-gcc46-frontends" {
       parents = [ make ];
@@ -254,15 +262,12 @@ let
       parents = [ tinycc ];
       tools = host.driver;
       steps = stepsFor "cc";
-      files = [
+      files = tinyccRuntime ++ [
         "scripts/build-tinycc-tools.sh"
         "scripts/check-m1-split.sh"
         "scripts/check-tinycc-driver.sh"
         "scripts/check-tinycc-tools.sh"
-        "scripts/link-tinycc-m1.sh"
         "scripts/pad-macho.sh"
-        "sources/bootstrap-c/tinycc-sysv-libc.c"
-        "sources/bootstrap-c/tinycc-sysv-syscalls-amd64-darwin.M1"
         "sources/stage0-posix/M2libc/amd64/MACHO-amd64-lowdata.hex2"
         "sources/stage0-posix/M2libc/bootstrappable.c"
         "sources/stage0-posix/M2libc/bootstrappable.h"
@@ -277,8 +282,6 @@ let
         "nix/bootstrap/elf64-to-m1.c"
         "nix/bootstrap/headers/tcc-darwin-bootstrap"
         "nix/bootstrap/m1-split.c"
-        "nix/bootstrap/tinycc-sysv-libc.c"
-        "nix/bootstrap/tinycc-sysv-syscalls-amd64-darwin.M1"
         "nix/scripts/tinycc/crt1-tcc-sysv.M1"
         "nix/scripts/tinycc/selftest"
         "nix/scripts/tinycc/tcc-darwin-cc.sh"
