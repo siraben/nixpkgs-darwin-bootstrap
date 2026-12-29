@@ -96,6 +96,7 @@ let
       steps = stepsFor "tools";
       files = m2 ++ [
         "scripts/build-m2-tool.sh"
+        "scripts/check-boot-patch.sh"
         "scripts/check-cc-arch.sh"
         "sources/tools/macho-sign.c"
         "scripts/check-kaem.sh"
