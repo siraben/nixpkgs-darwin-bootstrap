@@ -1241,6 +1241,17 @@ long ftell(FILE *f)
     return pos + adjustment(state(f));
 }
 
+/* C-locale streams have no multibyte state. Saving a position needs
+ * only the logical offset, adjusted for buffered data and pushback. */
+int fgetpos(FILE *f, long *pos)
+{
+    long offset = ftell(f);
+    if (offset < 0) return -1;
+    *pos = offset;
+    return 0;
+}
+int fsetpos(FILE *f, const long *pos) { return fseek(f, *pos, 0); }
+
 void rewind(FILE *f)
 {
     fseek(f, 0, 0);

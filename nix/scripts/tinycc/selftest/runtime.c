@@ -82,7 +82,10 @@ static int check_streams(void)
     if (!in || fread(data, 0, 2, in) || ftell(in) != 0) return 17;
     if (fread(data, 2, 2, in) != 1 || !feof(in) || ferror(in)) return 18;
     if (memcmp(data, "abc", 3) || ungetc('c', in) != 'c' || feof(in)) return 19;
-    if (ftell(in) != 2 || getc(in) != 'c' || getc(in) != EOF) return 20;
+    fpos_t position;
+    if (fgetpos(in, &position) || position != 2 || getc(in) != 'c' || getc(in) != EOF)
+        return 20;
+    if (fsetpos(in, &position) || getc(in) != 'c') return 57;
     if (fseek(in, 0, SEEK_SET) || feof(in) || getc(in) != 'a') return 21;
     if (fseek(in, 1, SEEK_CUR) || getc(in) != 'c') return 22;
     if (ungetc('z', in) != 'z' || fpurge(in) || getc(in) != EOF || fclose(in))
