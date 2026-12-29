@@ -1,7 +1,7 @@
 {
   runCommand,
+  darwinBuildTools,
   source,
-  cctools,
   coreutilsVersion,
   coreutilsTarball,
   coreutilsMakefile,
@@ -12,74 +12,75 @@
   ...
 }:
 runCommand "coreutils-${coreutilsVersion}" { inherit coreutilsPatches; } ''
-  mkdir -p $out/bin $out/share/darwin-bootstrap
+    ${darwinBuildTools.setup}
+    mkdir -p $out/bin $out/share/darwin-bootstrap
 
-  tar -xzf ${coreutilsTarball}
-  cd coreutils-${coreutilsVersion}
+    tar -xzf ${coreutilsTarball}
+    cd coreutils-${coreutilsVersion}
 
-  for patch_file in $coreutilsPatches; do
-    ${gnupatch}/bin/patch -Np0 -i "$patch_file"
-  done
-
-  : > config.h
-  cp lib/fnmatch_.h lib/fnmatch.h
-  substituteInPlace lib/fnmatch.h \
-    --replace-fail '# if !defined _POSIX_C_SOURCE || _POSIX_C_SOURCE < 2 || defined _GNU_SOURCE' '# if 1'
-  cp lib/ftw_.h lib/ftw.h
-  cp lib/search_.h lib/search.h
-  rm src/dircolors.h
-
-  {
-    echo 'include ${coreutilsMakefile}'
-    for source in src/*.c lib/*.c; do
-      object="''${source%.c}.o"
-      printf '%s: %s\n' "$object" "$source"
-      printf '\t$(CC) $(CFLAGS) -c -o $@ $<\n\n'
+    for patch_file in $coreutilsPatches; do
+      ${gnupatch}/bin/patch -Np0 -i "$patch_file"
     done
-  } > bootstrap-coreutils.mk
 
-  export CC=${tinycc-darwin-cc}/bin/tcc-darwin-cc
-  MAKEFLAGS= ${bootstrap-gnumake}/bin/make -f bootstrap-coreutils.mk \
-    CC="$CC -I lib -DNULL=0 -D_GNU_SOURCE=1 -DHAVE_SYS_TYPES_H=1 -DFILESYSTEM_PREFIX_LEN\(Filename\)=0 -DISSLASH\(C\)=\(\(C\)==47\)" \
-    AR=${cctools}/bin/ar \
-    PREFIX="$out" \
-    > coreutils-build.stdout \
-    2> coreutils-build.stderr
+    : > config.h
+    cp lib/fnmatch_.h lib/fnmatch.h
+    substituteInPlace lib/fnmatch.h \
+      --replace-fail '# if !defined _POSIX_C_SOURCE || _POSIX_C_SOURCE < 2 || defined _GNU_SOURCE' '# if 1'
+    cp lib/ftw_.h lib/ftw.h
+    cp lib/search_.h lib/search.h
+    rm src/dircolors.h
 
-  ./src/echo "Hello coreutils!" > coreutils-smoke.stdout 2> coreutils-smoke.stderr
-  grep -q "Hello coreutils!" coreutils-smoke.stdout
+    {
+      echo 'include ${coreutilsMakefile}'
+      for source in src/*.c lib/*.c; do
+        object="''${source%.c}.o"
+        printf '%s: %s\n' "$object" "$source"
+        printf '\t$(CC) $(CFLAGS) -c -o $@ $<\n\n'
+      done
+    } > bootstrap-coreutils.mk
 
-  MAKEFLAGS= ${bootstrap-gnumake}/bin/make -f bootstrap-coreutils.mk install \
-    PREFIX="$out" \
-    > coreutils-install.stdout \
-    2> coreutils-install.stderr
+    export CC=${tinycc-darwin-cc}/bin/tcc-darwin-cc
+    MAKEFLAGS= ${bootstrap-gnumake}/bin/make -f bootstrap-coreutils.mk \
+      CC="$CC -I lib -DNULL=0 -D_GNU_SOURCE=1 -DHAVE_SYS_TYPES_H=1 -DFILESYSTEM_PREFIX_LEN\(Filename\)=0 -DISSLASH\(C\)=\(\(C\)==47\)" \
+      AR=${darwinBuildTools.tools}/cctools/ar \
+      PREFIX="$out" \
+      > coreutils-build.stdout \
+      2> coreutils-build.stderr
 
-  # Coreutils 5.0's bootstrap install program copies these Mach-O files with
-  # mode 0644.  Correct the output metadata with the orchestration chmod, then
-  # test an installed binary so a populated-but-unusable $out cannot pass the
-  # stage.  This changes mode bits only; all executable bytes remain chain-built.
-  chmod 755 "$out"/bin/*
-  "$out/bin/echo" "Hello installed coreutils!" \
-    > coreutils-installed-smoke.stdout \
-    2> coreutils-installed-smoke.stderr
-  grep -q "Hello installed coreutils!" coreutils-installed-smoke.stdout
+    ./src/echo "Hello coreutils!" > coreutils-smoke.stdout 2> coreutils-smoke.stderr
+    grep -q "Hello coreutils!" coreutils-smoke.stdout
 
-  # RFC 1321 vectors exercise the installed formatter as well as the digest.
-  # An echo-only smoke cannot detect lost leading zeroes in hexadecimal bytes.
-  : > coreutils-md5-empty.input
-  printf abc > coreutils-md5-abc.input
-  "$out/bin/md5sum" coreutils-md5-empty.input coreutils-md5-abc.input \
-    > coreutils-installed-md5.stdout
-  cat > coreutils-installed-md5.expected <<'MD5_EXPECTED'
-d41d8cd98f00b204e9800998ecf8427e  coreutils-md5-empty.input
-900150983cd24fb0d6963f7d28e17f72  coreutils-md5-abc.input
-MD5_EXPECTED
-  cmp coreutils-installed-md5.stdout coreutils-installed-md5.expected
+    MAKEFLAGS= ${bootstrap-gnumake}/bin/make -f bootstrap-coreutils.mk install \
+      PREFIX="$out" \
+      > coreutils-install.stdout \
+      2> coreutils-install.stderr
 
-  cp coreutils-build.stdout coreutils-build.stderr \
-    coreutils-smoke.stdout coreutils-smoke.stderr \
-    coreutils-install.stdout coreutils-install.stderr \
-    coreutils-installed-smoke.stdout coreutils-installed-smoke.stderr \
-    coreutils-installed-md5.stdout coreutils-installed-md5.expected \
-    $out/share/darwin-bootstrap/
+    # Coreutils 5.0's bootstrap install program copies these Mach-O files with
+    # mode 0644.  Correct the output metadata with the orchestration chmod, then
+    # test an installed binary so a populated-but-unusable $out cannot pass the
+    # stage.  This changes mode bits only; all executable bytes remain chain-built.
+    chmod 755 "$out"/bin/*
+    "$out/bin/echo" "Hello installed coreutils!" \
+      > coreutils-installed-smoke.stdout \
+      2> coreutils-installed-smoke.stderr
+    grep -q "Hello installed coreutils!" coreutils-installed-smoke.stdout
+
+    # RFC 1321 vectors exercise the installed formatter as well as the digest.
+    # An echo-only smoke cannot detect lost leading zeroes in hexadecimal bytes.
+    : > coreutils-md5-empty.input
+    printf abc > coreutils-md5-abc.input
+    "$out/bin/md5sum" coreutils-md5-empty.input coreutils-md5-abc.input \
+      > coreutils-installed-md5.stdout
+    cat > coreutils-installed-md5.expected <<'MD5_EXPECTED'
+  d41d8cd98f00b204e9800998ecf8427e  coreutils-md5-empty.input
+  900150983cd24fb0d6963f7d28e17f72  coreutils-md5-abc.input
+  MD5_EXPECTED
+    cmp coreutils-installed-md5.stdout coreutils-installed-md5.expected
+
+    cp coreutils-build.stdout coreutils-build.stderr \
+      coreutils-smoke.stdout coreutils-smoke.stderr \
+      coreutils-install.stdout coreutils-install.stderr \
+      coreutils-installed-smoke.stdout coreutils-installed-smoke.stderr \
+      coreutils-installed-md5.stdout coreutils-installed-md5.expected \
+      $out/share/darwin-bootstrap/
 ''

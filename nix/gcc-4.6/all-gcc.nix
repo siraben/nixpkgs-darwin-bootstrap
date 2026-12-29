@@ -1,13 +1,11 @@
 {
   bootstrap-gnumake,
   boot-patch,
-  cctools,
-  darwin,
+  darwinBuildTools,
   gcc46DarwinBootstrapSrc,
   gcc46Version,
   tinycc-darwin-cc,
   runCommand,
-  stdenv,
   ...
 }:
 runCommand "gcc-${gcc46Version}-all-gcc"
@@ -18,32 +16,17 @@ runCommand "gcc-${gcc46Version}-all-gcc"
     share="$out/share/darwin-bootstrap"
     mkdir -p "$out/bin" "$share/work/src"
 
-    # Keep the precise tools recorded by configure alive for the libgcc
-    # build. Sign private copies for repeated execution under Rosetta.
-    export CODESIGN_ALLOCATE=${cctools}/bin/codesign_allocate
-    export PATH=${bootstrap-gnumake}/bin:$PATH
+    # Configure records absolute paths for later stages. Keep a stable
+    # directory with the signed utilities and the chain's own Make.
+    ${darwinBuildTools.setup}
     export DARWIN_SIGNED_BUILD_TOOLS="$share/signed-build-tools"
-    source ${../scripts/darwin/prepare-signed-build-tools.sh}
-    prepare_signed_cctools ${cctools} ${darwin.sigtool}
-    export PATH="$DARWIN_SIGNED_CCTOOLS:$DARWIN_SIGNED_BUILD_TOOLS:$PATH"
-    export CONFIG_SHELL="$DARWIN_SIGNED_BUILD_TOOLS/bash"
-    export SHELL="$CONFIG_SHELL"
-
-    # The driver resolves all its tools relative to its own installation.
-    # Only its signing helper needs the private signer paths.
+    mkdir "$DARWIN_SIGNED_BUILD_TOOLS"
+    ln -s ${darwinBuildTools.tools}/bin/* ${darwinBuildTools.tools}/cctools \
+      ${bootstrap-gnumake}/bin/make "$DARWIN_SIGNED_BUILD_TOOLS/"
     driver="$DARWIN_SIGNED_BUILD_TOOLS/tinycc"
-    /bin/cp -R ${tinycc-darwin-cc} "$driver"
-    /bin/cp ${darwin.signingUtils} "$DARWIN_SIGNED_BUILD_TOOLS/tinycc-signing-utils"
-    /bin/chmod u+w "$DARWIN_SIGNED_BUILD_TOOLS/tinycc-signing-utils" \
-      "$driver/libexec" "$driver/libexec/sign"
-    substituteInPlace "$DARWIN_SIGNED_BUILD_TOOLS/tinycc-signing-utils" \
-      --replace-fail ${cctools}/bin/codesign_allocate "$DARWIN_SIGNED_CCTOOLS/codesign_allocate" \
-      --replace-fail ${darwin.sigtool}/bin/codesign "$DARWIN_SIGNED_SIGNING_TOOLS/codesign" \
-      --replace-fail ${darwin.sigtool}/bin/sigtool "$DARWIN_SIGNED_SIGNING_TOOLS/sigtool"
-    substituteInPlace "$driver/libexec/sign" \
-      --replace-fail ${stdenv.shell} "$CONFIG_SHELL" \
-      --replace-fail ${darwin.signingUtils} "$DARWIN_SIGNED_BUILD_TOOLS/tinycc-signing-utils" \
-      --replace-fail ${darwin.sigtool}/bin/sigtool "$DARWIN_SIGNED_SIGNING_TOOLS/sigtool"
+    ln -s ${tinycc-darwin-cc} "$driver"
+    export DARWIN_SIGNED_CCTOOLS="$DARWIN_SIGNED_BUILD_TOOLS/cctools"
+    export PATH="$DARWIN_SIGNED_BUILD_TOOLS:$DARWIN_SIGNED_CCTOOLS:$PATH"
 
     export MAKE="$DARWIN_SIGNED_BUILD_TOOLS/make"
     export CC="$CONFIG_SHELL $driver/bin/tcc-darwin-cc"

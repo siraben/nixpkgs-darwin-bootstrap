@@ -1,5 +1,6 @@
 {
   runCommand,
+  darwinBuildTools,
   boot-patch,
   gnumakeVersion,
   gnumakeTarball,
@@ -7,6 +8,7 @@
   ...
 }:
 runCommand "gnumake-${gnumakeVersion}" { } ''
+  ${darwinBuildTools.setup}
   tar -xzf ${gnumakeTarball}
   cd make-${gnumakeVersion}
   sh ${../../scripts/build-gnumake.sh} \

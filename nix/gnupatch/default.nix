@@ -1,5 +1,6 @@
 {
   runCommand,
+  darwinBuildTools,
   gnupatchVersion,
   gnupatchTarball,
   tinycc-darwin-cc,
@@ -7,6 +8,7 @@
   ...
 }:
 runCommand "gnupatch-${gnupatchVersion}" { } ''
+  ${darwinBuildTools.setup}
   mkdir -p $out/bin $out/share/darwin-bootstrap
 
   tar -xzf ${gnupatchTarball}

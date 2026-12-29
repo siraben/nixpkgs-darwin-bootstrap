@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Regression tests for host-side bootstrap review evidence tools."""
 
 from __future__ import annotations
@@ -11,7 +10,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-
+from typing import ClassVar
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -71,7 +70,7 @@ class HarnessSourceTests(unittest.TestCase):
             for mode in ("-E", "-S"):
                 result = subprocess.run(
                     ["bash", str(wrapper), mode, "-isystem", str(headers), str(source)],
-                    cwd=work, text=True, capture_output=True,
+                    cwd=work, text=True, capture_output=True, check=False,
                     env={**os.environ, "GCC46_PHASE36_CC1": str(compiler),
                          "GCC46_PHASE36_AS": "/must-not-run", "GCC46_PHASE36_VERSION": "4.6.4"},
                 )
@@ -94,7 +93,7 @@ class HarnessSourceTests(unittest.TestCase):
             result = subprocess.run(
                 ["bash", "-ec", "write_direct_cxx_wrapper() {" + function +
                  "\nwrite_direct_cxx_wrapper\n./gcc/cxx-bootstrap --version"],
-                cwd=work, text=True, capture_output=True,
+                cwd=work, text=True, capture_output=True, check=False,
                 env={**os.environ, "GCC46_BOOTSTRAP_AS": "/must-not-run"},
             )
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -103,25 +102,6 @@ class HarnessSourceTests(unittest.TestCase):
             self.assertTrue(header.startswith("#!/"), header)
             self.assertNotIn("/usr/bin/env", header)
             self.assertNotIn("__DARWIN_BOOTSTRAP_BASH__", header)
-
-    def test_signed_tool_directory_accepts_persistent_override_and_keeps_default(self) -> None:
-        helper = (ROOT / "nix/scripts/darwin/prepare-signed-build-tools.sh").read_text()
-        setup = "DARWIN_SIGNED_BUILD_TOOLS=" + helper.split("\nDARWIN_SIGNED_BUILD_TOOLS=", 1)[1].split("\n# These are", 1)[0]
-        with tempfile.TemporaryDirectory() as directory:
-            work = Path(directory).resolve()
-            for selected in (None, work / "output/signed-build-tools"):
-                env = dict(os.environ)
-                env.pop("DARWIN_SIGNED_BUILD_TOOLS", None)
-                if selected is not None:
-                    env["DARWIN_SIGNED_BUILD_TOOLS"] = str(selected)
-                result = subprocess.run(
-                    ["bash", "-ec", setup + '\nprintf "%s\\n" "$DARWIN_SIGNED_BUILD_TOOLS"'],
-                    cwd=work, env=env, capture_output=True, text=True,
-                )
-                self.assertEqual(result.returncode, 0, result.stderr)
-                expected = selected or work / ".darwin-signed-build-tools"
-                self.assertEqual(result.stdout.strip(), str(expected))
-                self.assertTrue(expected.is_dir())
 
     def test_gcc46_provenance_parses_grouped_default_object(self) -> None:
         script = ROOT / "scripts" / "collect-gcc46-provenance.py"
@@ -243,7 +223,7 @@ class TimingSummaryTests(unittest.TestCase):
 
 
 class ProcessSummaryTests(unittest.TestCase):
-    fields = [
+    fields: ClassVar[list[str]] = [
         "timestamp",
         "pid",
         "ppid",
@@ -417,7 +397,7 @@ System-wide memory free percentage: 20%
 
 
 class PairedSummaryTests(unittest.TestCase):
-    fields = ["pair", "order", "stage", "exit_code", "elapsed_seconds"]
+    fields: ClassVar[list[str]] = ["pair", "order", "stage", "exit_code", "elapsed_seconds"]
 
     def test_balanced_complete_pairs_are_accepted(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

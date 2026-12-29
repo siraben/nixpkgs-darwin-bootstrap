@@ -144,6 +144,9 @@ let
   utils = import ./utils.nix { inherit stdenv lib; };
 
   phaseContext = {
+    darwinBuildTools = import ./scripts/darwin/signed-tools.nix {
+      inherit runCommand cctools darwin;
+    };
     # Conventional Nix only. The raw and standalone builders use their
     # own execution paths and never invoke the Nixpkgs signing tools.
     padAndSign = name: linkedit: ''

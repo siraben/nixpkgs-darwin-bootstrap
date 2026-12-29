@@ -1,18 +1,12 @@
 #!/usr/bin/env bash
-# Source this file from a Darwin Nix builder before a high-exec-rate build.
-#
-# x86_64 bootstrap tools in the Nix store can be unsigned.  On Apple Silicon,
-# every launch of such a tool asks taskgated to consult DetachedSignatures.
-# macOS 26.3 leaks IPC vouchers on that path and can panic after a sufficiently
-# large parallel build.  Ad-hoc signing a writable copy changes only Mach-O
-# execution metadata; the copied program remains the exact compiler/build-tool
-# input selected by the derivation.  This is a host execution-compatibility
-# boundary, not a source translator or a replacement compiler.
+# Sign the selected Nixpkgs utilities without modifying store inputs.
+# Keep the command names intact. Some multicall tools dispatch on argv[0].
+: "${out:?signed build tools need a private output directory}"
 
 prepare_signed_build_tool() {
   tool_name="$1"
   source_tool="$2"
-  target_tool="$DARWIN_SIGNED_BUILD_TOOLS/$tool_name"
+  target_tool="$out/$tool_name"
 
   test -x "$source_tool"
   /bin/cp -L "$source_tool" "$target_tool"
@@ -26,8 +20,8 @@ prepare_signed_build_tool() {
 prepare_signed_cctools() {
   cctools_source="$1"
   signing_tools_source="$2"
-  DARWIN_SIGNED_CCTOOLS="$DARWIN_SIGNED_BUILD_TOOLS/cctools"
-  DARWIN_SIGNED_SIGNING_TOOLS="$DARWIN_SIGNED_BUILD_TOOLS/signing"
+  DARWIN_SIGNED_CCTOOLS="$out/cctools"
+  DARWIN_SIGNED_SIGNING_TOOLS="$out/signing"
   export DARWIN_SIGNED_CCTOOLS DARWIN_SIGNED_SIGNING_TOOLS
   /bin/mkdir -p "$DARWIN_SIGNED_CCTOOLS" "$DARWIN_SIGNED_SIGNING_TOOLS"
 
@@ -52,20 +46,14 @@ prepare_signed_path_tool() {
       return 1
       ;;
   esac
-  prepare_signed_build_tool "$path_tool_name" "$source_path_tool"
+  prepare_signed_build_tool "bin/$path_tool_name" "$source_path_tool"
 }
 
-# Callers retaining generated Makefiles must choose a persistent output path.
-# Other callers can keep copies private to this build directory.
-DARWIN_SIGNED_BUILD_TOOLS="${DARWIN_SIGNED_BUILD_TOOLS:-$PWD/.darwin-signed-build-tools}"
-export DARWIN_SIGNED_BUILD_TOOLS
-/bin/mkdir -p "$DARWIN_SIGNED_BUILD_TOOLS"
-
-# These are the exact stdenv tools already selected for this derivation.  A
-# private directory avoids mutating their immutable Nix-store inputs.
+# Make is intentionally absent. TinyCC builds it in the next stage.
+/bin/mkdir -p "$out/bin"
 for path_tool_name in \
-  bash sh make sed awk gawk install mkdir cp rm ln cat expr basename dirname \
-  tr grep sort uniq tee chmod touch head tail cut mv rmdir mktemp dd od wc cmp
+  bash sh sed awk gawk install mkdir cp rm ln cat expr basename dirname \
+  tr grep sort uniq tee chmod touch head tail cut mv rmdir mktemp dd od wc cmp readlink cksum sleep
 do
   prepare_signed_path_tool "$path_tool_name"
 done

@@ -1,5 +1,5 @@
 {
-  darwin,
+  darwinBuildTools,
   elf64-to-m1,
   hex2,
   hex2-data-relocs,
@@ -10,10 +10,10 @@
   m1-split,
   tinycc-boot3-link-candidate,
   runCommand,
-  stdenv,
   ...
 }:
 let
+  inherit (darwinBuildTools) tools;
   headers = ../bootstrap/headers/tcc-darwin-bootstrap;
   cc = "${tinycc-boot3-link-candidate}/bin/tcc-boot3-candidate";
 in
@@ -25,6 +25,7 @@ runCommand "tinycc-darwin-cc"
     PAD_MACHO = ../../scripts/pad-macho.sh;
   }
   ''
+    ${darwinBuildTools.setup}
     export PATH=${
       lib.makeBinPath [
         elf64-to-m1
@@ -60,15 +61,16 @@ runCommand "tinycc-darwin-cc"
     cp libc.o tinycc-sysv-libc.o
 
     cat > "$out/libexec/sign" <<'SIGN'
-    #!${stdenv.shell}
+    #!${tools}/bin/bash
     set -e
-    source ${darwin.signingUtils}
+    source ${tools}/signing-utils
     sign "$1"
-    ${darwin.sigtool}/bin/sigtool --file "$1" --identifier "$(basename "$1")" inject
+    ${tools}/signing/sigtool --file "$1" --identifier "$(basename "$1")" inject
     SIGN
     chmod +x "$out/libexec/sign"
     install -m755 ${../scripts/tinycc/tcc-darwin-cc.sh} "$out/bin/tcc-darwin-cc"
-    patchShebangs "$out/bin/tcc-darwin-cc"
+    substituteInPlace "$out/bin/tcc-darwin-cc" \
+      --replace-fail '#!/bin/bash' '#!${tools}/bin/bash'
 
     # Link compact copies with the same driver they support. Replace a
     # helper only after it has finished linking its successor.
