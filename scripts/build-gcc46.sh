@@ -47,6 +47,8 @@ done
 
 # GCC 4.6 still implements both front ends in C. Building them together
 # gives them the same backend, generated tables and configuration.
+# The bootstrap headers do not expose pthreads. Let GCC select the
+# same thread model for itself, libgcc and libstdc++.
 echo "== configuring GCC 4.6 (C and C++) =="
 if ! ../src/configure \
     --prefix="$out" \
@@ -55,7 +57,7 @@ if ! ../src/configure \
     --target=x86_64-apple-darwin \
     --with-build-sysroot="$headers" \
     --disable-bootstrap --disable-shared --disable-multilib --disable-nls \
-    --enable-languages=c,c++ MAKEINFO=true \
+    --enable-languages=c,c++ --disable-threads MAKEINFO=true \
     >"$share/configure.stdout" 2>"$share/configure.stderr"; then
     tail -n 30 "$share/configure.stdout" "$share/configure.stderr" >&2
     exit 1
@@ -86,6 +88,9 @@ grep -Fq ' 4 */ { 32, 0.5000000000000000, 0x2 }' gmp/mpn/mp_bases.c
 test -x gcc/cc1
 test -x gcc/cc1plus
 test -x gcc/g++
+grep -Fq 'gthr-single.h' gcc/gthr-default.h
+./gcc/g++ -v >"$share/gxx-version.log" 2>&1
+grep -Fxq 'Thread model: single' "$share/gxx-version.log"
 ./gcc/xgcc -B"$PWD/gcc/" --version >"$share/xgcc-version.stdout"
 # The installed driver must also work outside the build environment.
 (

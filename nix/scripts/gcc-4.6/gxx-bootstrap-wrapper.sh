@@ -12,7 +12,7 @@ LIBSTDCXX="$target/work/libstdcxx46"
 LIBSUPCXX="$target/gcc46-darwin-bootstrap-src/libstdc++-v3/libsupc++"
 export MACOSX_DEPLOYMENT_TARGET=10.6
 
-mode=link
+mode='link'
 out=
 # Search the bootstrap C headers last for libstdc++'s include_next.
 # Limit cc1plus to TinyCC's supported instruction set. Use the plain
@@ -30,11 +30,8 @@ case "${1:-}" in
   --version|-dump*|-print-*)
     exec "$target/gcc46-bootstrap/bin/gcc" "$@" ;;
   -v)
-    # libstdc++ selects gthr-default.h from this answer. The ELF
-    # runtime uses the single-threaded model selected in step 49.
     if [ "$#" -eq 1 ]; then
-      echo "Thread model: single" >&2
-      exec "$target/gcc46-bootstrap/bin/gcc" --version
+      exec "$target/gcc46-bootstrap/bin/gcc" -v
     fi ;;
 esac
 

@@ -35,7 +35,7 @@ LIBGCC2_CFLAGS := $(filter-out -pipe -g -g0,$(LIBGCC2_CFLAGS)) -fno-asynchronous
 # libgcc's conversion and complex arithmetic functions on that subset.
 LIBGCC2_CFLAGS += -mno-sse3 -ffixed-xmm8 -ffixed-xmm9 -ffixed-xmm10 -ffixed-xmm11 -ffixed-xmm12 -ffixed-xmm13 -ffixed-xmm14 -ffixed-xmm15
 EOF
-printf '#include "gthr-single.h"\n' > build/gcc/gthr-default.h
+cp "$gcc/gthr-default.h" build/gcc/gthr-default.h
 
 export GCC46_PHASE36_CC1="$gcc/cc1"
 export GCC46_PHASE36_AS="$PWD/build/gcc/as-filter"
