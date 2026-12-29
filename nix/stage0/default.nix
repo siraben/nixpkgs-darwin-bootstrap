@@ -104,6 +104,7 @@ let
   full = rec {
     tools = stage "darwin-stage0-tools" {
       seed = raw;
+      tools = host.checks;
       steps = stepsFor "tools";
       files = m2 ++ [
         "scripts/check-boot-patch.sh"
@@ -137,14 +138,14 @@ let
         src = ./expand-response-params.c;
         builder = "/bin/sh";
         args = [ ./intel-expand.sh ];
-        __impureHostDeps = host.files;
+        __impureHostDeps = host.files ++ host.checks;
       }
       // {
         meta.mainProgram = "expand-response-params";
       };
     mes = stage "darwin-stage0-mes" {
       parents = [ tools ];
-      tools = host.archives;
+      tools = host.checks ++ host.archives;
       archives = [
         "mes-0.28.tar.gz"
         "nyacc-4.0.0.tar.gz"
@@ -163,7 +164,7 @@ let
     };
     libc = stage "darwin-stage0-libc" {
       parents = [ mes ];
-      tools = host.mescc;
+      tools = host.checks ++ host.mescc;
       steps = stepsFor "libc";
       files = libcFiles ++ [
         "scripts/link-hex2.sh"
@@ -173,13 +174,13 @@ let
     };
     libc-tcc = stage "darwin-stage0-libc-tcc" {
       parents = [ libc ];
-      tools = host.mescc;
+      tools = host.checks ++ host.mescc;
       steps = stepsFor "libc-tcc";
       files = libcFiles;
     };
     tinycc-m1 = stage "darwin-stage0-tinycc-m1" {
       parents = [ mes ];
-      tools = host.mescc;
+      tools = host.checks ++ host.mescc;
       steps = stepsFor "tinycc-m1";
       files = [
         "scripts/mescc-environment.sh"
@@ -195,7 +196,7 @@ let
         tinycc-m1
         libc-tcc
       ];
-      tools = host.objects;
+      tools = host.checks ++ host.objects;
       steps = stepsFor "tinycc";
       files =
         m2
@@ -212,8 +213,24 @@ let
         ];
     };
     coreutils = import ../coreutils { inherit system make; };
-    gcc46-frontends = stage "darwin-stage0-gcc46-frontends" {
+    text-tools = stage "darwin-stage0-text-tools" {
       parents = [ make ];
+      tools = host.driver ++ host.archives;
+      steps = stepsFor "text-tools";
+      archives = [
+        "sed-4.0.9.tar.gz"
+        "grep-2.4.tar.gz"
+        "oyacc-6.6.tar.gz"
+        "gawk-3.0.4.tar.gz"
+      ];
+      files = [
+        "scripts/tarball-sha256s.sh"
+        "scripts/tarballs.txt"
+        "sources/text-tools"
+      ];
+    };
+    gcc46-frontends = stage "darwin-stage0-gcc46-frontends" {
+      parents = [ text-tools ];
       tools = gccTools ++ host.archives;
       archives = [
         "gcc-4.6.4.tar.bz2"
@@ -254,7 +271,7 @@ let
     };
     make = stage "darwin-stage0-make" {
       parents = [ cc ];
-      tools = host.driver ++ host.archives;
+      tools = host.checks ++ host.driver ++ host.archives;
       steps = stepsFor "make";
       archives = [ "make-4.4.1.tar.gz" ];
       files = [
@@ -268,7 +285,7 @@ let
     };
     cc = stage "darwin-stage0-cc" {
       parents = [ tinycc ];
-      tools = host.driver;
+      tools = host.checks ++ host.driver;
       steps = stepsFor "cc";
       files = tinyccRuntime ++ [
         "scripts/build-tinycc-tools.sh"

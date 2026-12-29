@@ -33,6 +33,7 @@ in
     mes
     tinycc-m1
     tinycc
+    text-tools
     gcc46-frontends
     ;
   mes-libc = stage.libc;

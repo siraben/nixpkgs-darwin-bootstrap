@@ -15,10 +15,12 @@
     "/bin/mv"
     "/bin/rm"
     "/usr/bin/cmp"
-    "/usr/bin/grep"
     "/usr/bin/install"
     "/usr/bin/wc"
   ];
+  # Early tests read diagnostics and check generated labels with grep.
+  # The first GNU configure receives the seed-built text tools instead.
+  checks = [ "/usr/bin/grep" ];
   archives = [
     "/usr/bin/bsdtar"
     "/usr/bin/tar"
@@ -51,17 +53,13 @@
     "/bin/rmdir"
     "/bin/sleep"
     "/bin/test"
-    "/usr/bin/awk"
     "/usr/bin/comm"
     "/usr/bin/cut"
     "/usr/bin/diff"
-    "/usr/bin/egrep"
     "/usr/bin/env"
-    "/usr/bin/fgrep"
     "/usr/bin/find"
     "/usr/bin/head"
     "/usr/bin/printf"
-    "/usr/bin/sed"
     "/usr/bin/sort"
     "/usr/bin/tail"
     "/usr/bin/touch"

@@ -26,6 +26,7 @@ COREUTILS_PATCHES = (
 )
 COREUTILS_FILES = {"coreutils-5.0.tar.gz", "main.mk", *COREUTILS_PATCHES}
 NYACC = "nyacc-4.0.0.tar.gz"
+TEXT_SOURCES = {"sed-4.0.9.tar.gz", "grep-2.4.tar.gz", "oyacc-6.6.tar.gz", "gawk-3.0.4.tar.gz"}
 GCC46_SOURCES = {"gcc-4.6.4.tar.bz2", "gmp-4.3.2.tar.bz2", "mpfr-2.4.2.tar.bz2", "mpc-0.8.1.tar.gz"}
 
 
@@ -129,8 +130,9 @@ EDGES = {
     COREUTILS: {"darwin-stage0-make", *COREUTILS_FILES},
     EXPAND: {"darwin-stage0-tools"},
     "darwin-stage0-make": {"darwin-stage0-cc", MAKE},
-    **{src: set() for src in GCC46_SOURCES},
-    "darwin-stage0-gcc46-frontends": {"darwin-stage0-make", *GCC46_SOURCES},
+    **{src: set() for src in TEXT_SOURCES | GCC46_SOURCES},
+    "darwin-stage0-text-tools": {"darwin-stage0-make", *TEXT_SOURCES},
+    "darwin-stage0-gcc46-frontends": {"darwin-stage0-text-tools", *GCC46_SOURCES},
     "darwin-stage0-gcc46": {"darwin-stage0-gcc46-frontends"},
     NYACC: set(),
     "darwin-stage0-cc": {"darwin-stage0-tinycc"},
@@ -157,7 +159,6 @@ HOST = {
     "/usr/bin/cksum",
     "/usr/bin/cmp",
     "/usr/bin/dirname",
-    "/usr/bin/grep",
     "/usr/bin/install",
     "/usr/bin/mktemp",
     "/usr/bin/od",
@@ -178,17 +179,13 @@ CONFIGURE = {
     "/bin/rmdir",
     "/bin/sleep",
     "/bin/test",
-    "/usr/bin/awk",
     "/usr/bin/comm",
     "/usr/bin/cut",
     "/usr/bin/diff",
-    "/usr/bin/egrep",
     "/usr/bin/env",
-    "/usr/bin/fgrep",
     "/usr/bin/find",
     "/usr/bin/head",
     "/usr/bin/printf",
-    "/usr/bin/sed",
     "/usr/bin/sort",
     "/usr/bin/touch",
     "/usr/bin/true",
@@ -337,7 +334,12 @@ def audit(data, target, system, seed_system=None):
         check(parents == EDGES[name], f"{name} depends on {sorted(parents)}")
         sources = {store_path(s) for s in inputs.get("srcs", drv.get("inputSrcs", []))}
         host = set(env.get("__impureHostDeps", "").split())
-        allowed = HOST | CONFIGURE if name.startswith("darwin-stage0-gcc46") else HOST
+        if name.startswith("darwin-stage0-gcc46"):
+            allowed = HOST | CONFIGURE
+        elif name == "darwin-stage0-text-tools":
+            allowed = HOST
+        else:
+            allowed = HOST | {"/usr/bin/grep"}
         if name == COREUTILS:
             allowed = HOST | {"/usr/bin/stat"}
         check(host <= allowed, f"{name} unexpected host paths {sorted(host - allowed)}")
