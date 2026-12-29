@@ -1749,6 +1749,14 @@ int lstat(const char *p, void *st)
     struct darwin_stat64 k;
     return copy_stat_result(bsd_call(340, p, &k), st, &k);
 }
+/* Use the 64-bit filesystem records from sys/mount.h. */
+int statfs(const char *path, void *buf) { return checked(bsd_call(345, path, buf)); }
+int fstatfs(int fd, void *buf) { return checked(bsd_call(346, fd, buf)); }
+int getfsstat(void *buf, int bytes, int flags)
+{
+    return checked(bsd_call(347, buf, bytes, flags));
+}
+
 int link(const char *from, const char *to) { return checked(bsd_call(9, from, to)); }
 int unlink(const char *path) { return checked(bsd_call(10, path)); }
 int chdir(const char *path) { return checked(bsd_call(12, path)); }
