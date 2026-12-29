@@ -24,5 +24,6 @@ test -s gcc-10.4.0/gcc/gcc.c
 # The bootstrap linker materializes BSS. Limit PCH storage, keep
 # the layout assertion, and request only installed runtime libraries.
 "$TARGET/bin/boot-patch" -p1 -d gcc-10.4.0 < "$SOURCES/gcc10-darwin/bootstrap.patch"
+"$TARGET/bin/boot-patch" -p1 -d gcc-10.4.0 < "$ROOT/nix/patches/gcc-modern/gcc-10.4.0-static-libgcc.patch"
 rm -rf "$out"
 mv gcc-10.4.0 "$out"

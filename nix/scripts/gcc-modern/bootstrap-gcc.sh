@@ -35,6 +35,9 @@ done
 gcc_source_patch="$GCC_MODERN_SOURCE_PATCHES/gcc-$version-source-edits.patch"
 if [ "${GCC_MODERN_RESUME:-0}" != 1 ] || [ ! -e src/.bootstrap-patched ]; then
   ( cd src && "${GNUPATCH:?}" -p1 < "$gcc_source_patch" )
+  if [ "$label" = gcc10 ]; then
+    ( cd src && "$GNUPATCH" -p1 < "$GCC_MODERN_SOURCE_PATCHES/gcc-$version-static-libgcc.patch" )
+  fi
   touch src/.bootstrap-patched
 fi
 
@@ -85,14 +88,12 @@ chmod -R u+w "$sysroot"
 sdk=${GCC_MODERN_SDK_PATH:?provide the target SDK}
 cc="$compiler/bin/gcc"
 cxx="$compiler/bin/g++"
-gcc_lib_dir="$compiler/lib/gcc/$target/$("$cc" -dumpversion 2>/dev/null || true)"
-if [ ! -d "$gcc_lib_dir" ]; then
-  gcc_lib_dir=$(find "$compiler/lib/gcc/$target" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort | tail -1)
-fi
-if [ -z "$gcc_lib_dir" ] || [ ! -d "$gcc_lib_dir" ]; then
-  echo "$label cannot find a GCC runtime directory under $compiler/lib/gcc/$target" >&2
+runtimes=("$compiler/lib/gcc/$target"/*/libgcc.a)
+if [ "${#runtimes[@]}" -ne 1 ] || [ ! -s "${runtimes[0]}" ]; then
+  echo "$label needs one target libgcc.a under $compiler/lib/gcc/$target" >&2
   exit 1
 fi
+gcc_lib_dir=${runtimes[0]%/*}
 bootstrap_link_flags="-nostartfiles -nodefaultlibs -L$gcc_lib_dir -L$compiler/lib -lgcc -lstdc++ -lsupc++ -Wl,-syslibroot,$sdk -lSystem"
 # Build tools and target sources use the previous compiler, including
 # generated sources and configure checks. GCC 4.6 needs the staged headers.
@@ -289,38 +290,28 @@ package_modern_compiler() {
   if [ -d "$gcc_build_dir/include-fixed" ]; then
     cp -R "$gcc_build_dir/include-fixed" "$gcc_runtime_dir/"
   fi
-  if [ -d "$gcc_lib_dir" ]; then
-    find "$gcc_lib_dir" -maxdepth 1 -type f \
-      ! -name specs \
-      ! -name cc1 \
-      ! -name cc1plus \
-      -exec cp {} "$gcc_runtime_dir/" \;
-  fi
-  rm -f "$gcc_runtime_dir/specs" "$gcc_runtime_dir/cc1" "$gcc_runtime_dir/cc1plus"
-  if [ -f "$libstdcxx_build_dir/src/.libs/libstdc++.a" ]; then
-    cp "$libstdcxx_build_dir/src/.libs/libstdc++.a" "$out/lib/"
-  elif [ -f "$compiler/lib/libstdc++.a" ]; then
-    cp "$compiler/lib/libstdc++.a" "$out/lib/"
-  fi
-  if [ -f "$libstdcxx_build_dir/libsupc++/.libs/libsupc++.a" ]; then
-    cp "$libstdcxx_build_dir/libsupc++/.libs/libsupc++.a" "$out/lib/"
-  elif [ -f "$compiler/lib/libsupc++.a" ]; then
-    cp "$compiler/lib/libsupc++.a" "$out/lib/"
-  fi
-  if [ -d "$libstdcxx_build_dir/include" ]; then
-    mkdir -p "$out/include/c++"
-    find "$out/include/c++" -mindepth 1 -maxdepth 1 -type d ! -name "$version" -exec rm -rf {} +
-    rm -rf "$out/include/c++/$version"
-    cp -RL "$libstdcxx_build_dir/include" "$out/include/c++/$version"
+  # GCC 10 and the first GCC 15 build their own target libraries. Only
+  # the second GCC 15 uses the runtime from its same-version predecessor.
+  local cxx_include="$out/include/c++/$version"
+  mkdir -p "$cxx_include"
+  if [ "${GCC_MODERN_BUILD_TARGET_LIBS:-0}" = 1 ]; then
+    cp "$target/libgcc/libgcc.a" "$target/libgcc/libgcov.a" "$gcc_runtime_dir/"
+    cp "$libstdcxx_build_dir/src/.libs/libstdc++.a" \
+       "$libstdcxx_build_dir/libsupc++/.libs/libsupc++.a" "$out/lib/"
+    cp -RL "$libstdcxx_build_dir/include/." "$cxx_include/"
     find "$PWD/../src/libstdc++-v3/libsupc++" -maxdepth 1 -type f \
       \( -name '*.h' -o ! -name '*.*' \) \
-      -exec cp {} "$out/include/c++/$version/" \;
-  elif [ -d "$compiler/include/c++" ]; then
-    cp -R "$compiler/include/c++" "$out/include/"
+      -exec cp {} "$cxx_include/" \;
+  else
+    test "${gcc_lib_dir##*/}" = "$version"
+    cp "$gcc_lib_dir/libgcc.a" "$gcc_lib_dir/libgcov.a" "$gcc_runtime_dir/"
+    cp "$compiler/lib/libstdc++.a" "$compiler/lib/libsupc++.a" "$out/lib/"
+    cp -R "$compiler/include/c++/$version/." "$cxx_include/"
   fi
-  if [ -d "$sysroot/include" ]; then
-    cp -R "$sysroot/include" "$out/$target/"
-  fi
+  "$AR" t "$gcc_runtime_dir/libgcc.a" > "$bootstrap_share/libgcc.members"
+  grep -q '^_divdi3[.]o$' "$bootstrap_share/libgcc.members"
+  test -f "$cxx_include/type_traits"
+  cp -R "$sysroot/include" "$out/$target/"
 
   # Use one driver for gcc and g++. Bind external tools at install time.
   {
@@ -335,7 +326,10 @@ int answer(void) { return VALUE; }
 C
   cat > smoke.cc <<'CXX'
 extern "C" int answer(void);
-int main() { return answer() != 42; }
+int main() {
+  volatile __int128 divisor = 2;
+  return answer() != 42 || ((__int128)84 / divisor != 42);
+}
 CXX
   for tool in gcc g++; do
     "$out/bin/$tool" -dumpversion > "$bootstrap_share/$tool-version.stdout"
@@ -685,31 +679,13 @@ if [ "${GCC_MODERN_PACKAGE_ONLY:-0}" != 1 ]; then
       "${target_lib_make_args[@]}" \
       all-target-libgcc \
       2>&1 | tee "$bootstrap_share/make-target-libgcc.log"
-    ## gcc-10's darwin specs link -lemutls_w into every executable; the
-    ## libstdc++ conftests need it in gcc/ or configure degrades to
-    ## GCC_NO_EXECUTABLES.  Copy the built archive; create an empty one
-    ## when the libgcc build doesn't produce it.
-    if [ ! -f gcc/libemutls_w.a ]; then
-      if [ -f "$target/libgcc/libemutls_w.a" ]; then
-        cp "$target/libgcc/libemutls_w.a" gcc/libemutls_w.a
-      else
-        ## This libgcc configuration leaves libemutls_w.a out of
-        ## EXTRA_PARTS; an archive holding one empty object satisfies
-        ## the -lemutls_w in the driver specs (emutls itself lives in
-        ## libgcc.a).
-        : > emutls-stub.c
-        ./gcc/xgcc -B./gcc/ -c emutls-stub.c -o emutls-stub.o
-        "$cctools/bin/ar" rc gcc/libemutls_w.a emutls-stub.o
-        "$cctools/bin/ranlib" gcc/libemutls_w.a || true
-      fi
-    fi
-    ## Logged probe: the exact link the libstdc++ conftests run.  Shows
-    ## the real linker error in the build log if configure would degrade
-    ## to GCC_NO_EXECUTABLES.
+    # Fail here if the new xgcc cannot link against its own runtime.
+    cp "$target/libgcc/libgcc.a" gcc/libgcc.a.tmp
+    mv gcc/libgcc.a.tmp gcc/libgcc.a
     printf 'int main(void) { return 0; }\n' > target-link-probe.c
-    echo "=== target link probe ==="
     ./gcc/xgcc -B./gcc/ -isystem "$sysroot/include" -Wl,-syslibroot,"$sdk" \
-      target-link-probe.c -o target-link-probe || echo "=== target link probe FAILED ==="
+      target-link-probe.c -o target-link-probe
+    ./target-link-probe
     MAKEFLAGS= "$make_tool" -C "$make_dir" -j"$build_cores" \
       MAKEINFO=true \
       "${target_lib_make_args[@]}" \
