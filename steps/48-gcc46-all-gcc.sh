@@ -12,7 +12,7 @@ mkdir -p "$out/bin" "$share/work/src" "$share/work/build"
 cd "$share/work"
 cp -R "$src_in/." src/
 chmod -R u+w src
-GNUPATCH="$TARGET/bin/boot-patch" \
+BOOT_PATCH="$TARGET/bin/boot-patch" \
     PREPARE_SOURCE_PATCH="$SOURCES/gcc46-patches/prepare-source.patch" \
     /bin/sh "$SOURCES/gcc46-scripts/phase35-prepare-source.sh" "$headers"
 

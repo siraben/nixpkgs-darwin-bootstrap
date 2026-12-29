@@ -2,7 +2,7 @@
 # Apply the reviewed Darwin changes and bind GCC's native includes to
 # the same bootstrap headers its build compiler uses.
 set -eu
-"${GNUPATCH:?}" -p1 -d src < "${PREPARE_SOURCE_PATCH:?}"
+"${BOOT_PATCH:?}" -p1 -d src < "${PREPARE_SOURCE_PATCH:?}"
 headers=${1:?bootstrap include directory required}
 test -d "$headers"
 {

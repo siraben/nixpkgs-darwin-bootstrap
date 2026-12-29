@@ -27,15 +27,12 @@ for generated_subdir in gmp mpfr mpc isl; do
     find "src/$generated_subdir" -type f \( -name 'configure.ac' -o -name 'Makefile.am' -o -name '*.m4' \) -exec touch -t 200001010000 {} +
   fi
 done
-## Deterministic GCC source/configure edits (C++ guards, Darwin spec
-## fixes, disabled selftests, glibc-version stubs, float128-off): a
-## committed per-version patch applied by the chain-built gnupatch.  No
-## host compiler is needed to generate or apply this patch.
+# Apply the edits for this release once, before configure runs.
 gcc_source_patch="$GCC_MODERN_SOURCE_PATCHES/gcc-$version-source-edits.patch"
 if [ "${GCC_MODERN_RESUME:-0}" != 1 ] || [ ! -e src/.bootstrap-patched ]; then
-  ( cd src && "${GNUPATCH:?}" -p1 < "$gcc_source_patch" )
+  ( cd src && "${BOOT_PATCH:?}" -p1 < "$gcc_source_patch" )
   if [ "$label" = gcc10 ]; then
-    ( cd src && "$GNUPATCH" -p1 < "$GCC_MODERN_SOURCE_PATCHES/gcc-$version-static-libgcc.patch" )
+    ( cd src && "$BOOT_PATCH" -p1 < "$GCC_MODERN_SOURCE_PATCHES/gcc-$version-static-libgcc.patch" )
   fi
   touch src/.bootstrap-patched
 fi

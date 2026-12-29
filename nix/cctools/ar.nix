@@ -1,7 +1,7 @@
 {
   cctools,
   gcc-latest-strict,
-  gnupatch,
+  boot-patch,
   root,
   runCommand,
   ...
@@ -145,13 +145,10 @@ extern char *optarg;
 BSDH
   CFLAGS="-O2 -g0 -std=gnu11 -D_DARWIN_C_SOURCE -D__private_extern__=extern -D__builtin_available(...)=1 -include $PWD/bsd-compat.h -Wno-error=implicit-function-declaration -Wno-error=int-conversion -Wno-error=implicit-int -I$src/include -I$src/include/stuff -DEFI_SUPPORT"
 
-  ## diagnostics_log_args() runs open_memstream()/strdup() even when diagnostics
-  ## are DISABLED (CC_LOG_DIAGNOSTICS unset, our case); that path has UB that
-  ## crashes ranlib under gcc-15. Skip the work when disabled (early return).
-  ## Committed patch applied by the chain-built gnupatch (no host awk).
-  cp "$src"/libstuff/diagnostics.c diagnostics_patched.c
-  ${gnupatch}/bin/patch -p1 --no-backup-if-mismatch \
-    diagnostics_patched.c \
+  # Avoid logging allocations when CC_LOG_DIAGNOSTICS is unset.
+  cp "$src/libstuff/diagnostics.c" diagnostics.c
+  chmod u+w diagnostics.c
+  ${boot-patch}/bin/boot-patch -p2 \
     < ${root + "/patches/cctools/diagnostics-log-args-early-return.patch"}
 
   ## libstuff.a + libmacho.a (host ar is a build tool here; the OUTPUT ar/ranlib
@@ -161,7 +158,7 @@ BSDH
     ## (without -DLTO_SUPPORT) never reference these symbols, so skip them.
     case "$(basename "$f")" in lto.c | llvm.c) continue ;; esac
     cf="$f"
-    [ "$(basename "$f")" = diagnostics.c ] && cf="$PWD/diagnostics_patched.c"
+    [ "$(basename "$f")" = diagnostics.c ] && cf="$PWD/diagnostics.c"
     "$CC" $CFLAGS -c "$cf" -o "ls_$(basename "$f" .c).o" \
       > "ls_$(basename "$f" .c).log" 2>&1
   done

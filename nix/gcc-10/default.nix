@@ -4,7 +4,7 @@
   darwinBuildTools,
   gcc10Version,
   perl,
-  gnupatch,
+  boot-patch,
   gcc10-source,
   gcc46-cxx,
   root,
@@ -21,7 +21,7 @@ runCommand "gcc-${gcc10Version}"
     export GCC_MODERN_SDK_PATH=${apple-sdk}/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk
     export GCC_MODERN_PREPARED_SYSROOT=${root + "/bootstrap/headers/gcc-modern-sysroot"}
     export GCC_MODERN_SOURCE_PATCHES=${root + "/patches/gcc-modern"}
-    export GNUPATCH=${gnupatch}/bin/patch
+    export BOOT_PATCH=${boot-patch}/bin/boot-patch
     export GCC_MODERN_LD=${darwinBuildTools.target}/bin/ld
     export GCC_MODERN_AS=${darwinBuildTools.target}/bin/as
     export SDKROOT=$GCC_MODERN_SDK_PATH

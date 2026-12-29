@@ -162,7 +162,7 @@ while IFS= read -r source; do
   rg -n --with-filename --no-heading "$host_pattern" "$source" >> "$OUTPUT_DIR/host-tool-candidates.txt" || true
 done < "$OUTPUT_DIR/active-files.txt"
 
-source_transform_pattern='(perl .*-[0-9]*p|python[0-9]* .*patch|awk .*(:ELF_data|:HEX2_data|symbol)|sed -i|patch -p|GNUPATCH)'
+source_transform_pattern='(perl .*-[0-9]*p|python[0-9]* .*patch|awk .*(:ELF_data|:HEX2_data|symbol)|sed -i|patch -p|BOOT_PATCH)'
 : > "$OUTPUT_DIR/semantic-transform-candidates.txt"
 while IFS= read -r source; do
   rg -n --with-filename --no-heading "$source_transform_pattern" "$source" >> "$OUTPUT_DIR/semantic-transform-candidates.txt" || true

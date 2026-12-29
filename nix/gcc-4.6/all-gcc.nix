@@ -42,7 +42,7 @@ runCommand "gcc-${gcc46Version}-all-gcc"
     cp -R ${gcc46DarwinBootstrapSrc}/. src/
     chmod -R u+w src
     headers="$driver/include/tcc-darwin-bootstrap"
-    GNUPATCH=${boot-patch}/bin/boot-patch \
+    BOOT_PATCH=${boot-patch}/bin/boot-patch \
       PREPARE_SOURCE_PATCH=${../patches/gcc-4.6/prepare-source.patch} \
       "$CONFIG_SHELL" ${../scripts/gcc-4.6/prepare-source.sh} "$headers"
     jobs="''${NIX_BUILD_CORES:-1}"

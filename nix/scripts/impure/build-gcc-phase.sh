@@ -69,7 +69,7 @@ if [ -z "$phase39" ]; then phase39=$(attr_path bootstrap-gnumake); fi
 if [ -z "$cctools" ]; then cctools=$(nixpkgs_path cctools); fi
 export BOOTSTRAP_MAKE=${BOOTSTRAP_MAKE:-"$phase39/bin/make"}
 export BOOTSTRAP_JOBS=${BOOTSTRAP_JOBS:-2}
-export GNUPATCH=${GNUPATCH:-"$(attr_path gnupatch)/bin/patch"}
+export BOOT_PATCH=${BOOT_PATCH:-"$(attr_path boot-patch)/bin/boot-patch"}
 binutils=$(nixpkgs_path darwin.binutils-unwrapped)
 export SDKROOT=${SDKROOT:-"$(nixpkgs_path apple-sdk)/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk"}
 
