@@ -55,3 +55,57 @@
  #    endif /* WINDOWS32 */
  #   endif /* Not _AIX.  */
  #  endif /* sparc or HAVE_ALLOCA_H.  */
+--- a/src/posixos.c
++++ b/src/posixos.c
+@@ -109,7 +109,7 @@
+ static int
+ make_job_rfd ()
+ {
+-#ifdef HAVE_PSELECT
++#if defined (HAVE_PSELECT) || defined (BOOTSTRAP_MAKE)
+   /* Pretend we succeeded.  */
+   return 0;
+ #else
+@@ -124,8 +124,8 @@
+ static void
+ set_blocking (int fd, int blocking)
+ {
+-  /* If we're not using pselect() don't change the blocking.  */
+-#ifdef HAVE_PSELECT
++  /* Blocking reads need SIGCHLD to wake up when a child exits.  */
++#if defined (HAVE_PSELECT) || defined (BOOTSTRAP_MAKE)
+   int flags;
+   EINTRLOOP (flags, fcntl (fd, F_GETFL));
+   if (flags >= 0)
+@@ -446,7 +446,30 @@
+     pfatal_with_name (_("duping jobs pipe"));
+ }
+ 
+-#ifdef HAVE_PSELECT
++#ifdef BOOTSTRAP_MAKE
++
++/* The bootstrap runtime has waitpid but no SIGCHLD handler.  When no
++   token is available, wait for one of our own jobs to finish.  The
++   caller always has a child here and will retry with its freed slot.  */
++unsigned int
++jobserver_acquire (int timeout UNUSED)
++{
++  char intake;
++  int r;
++
++  EINTRLOOP (r, read (job_fds[0], &intake, 1));
++  if (r == 1)
++    return 1;
++  if (!r)
++    O (fatal, NILF, _("job server shut down"));
++  if (errno != EAGAIN)
++    pfatal_with_name (_("read jobs pipe"));
++
++  reap_children (1, 0);
++  return 0;
++}
++
++#elif defined (HAVE_PSELECT)
+ 
+ /* Use pselect() to atomically wait for both a signal and a file descriptor.
+    It also provides a timeout facility so we don't need to use SIGALRM.

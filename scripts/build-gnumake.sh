@@ -47,6 +47,7 @@ cat >>src/config.h <<'BOOTCFG'
 #define HAVE_UNISTD_H 1
 #define HAVE_WAITPID 1
 #define STDC_HEADERS 1
+#define MAKE_JOBSERVER 1
 #define MAKE_SYMLINKS 1
 #endif
 BOOTCFG
@@ -97,7 +98,8 @@ export LC_ALL=C MAKEFLAGS='' MFLAGS='' PATH="$PWD:$PATH"
 # shellcheck disable=SC2016 # Make expands both dollar signs.
 printf 'key = value\nvalue = ok\nall:\n\t@echo "$($(key))" > stdin.out\n' | ./make -f -
 grep -qx ok stdin.out
-if ! ./make -j2 -f bootstrap-smoke.mk >make-smoke.stdout 2>make-smoke.stderr; then
+if ! ./make -j2 -f bootstrap-smoke.mk > make-smoke.stdout 2> make-smoke.stderr ||
+    test -s make-smoke.stderr; then
     cat make-smoke.stderr >&2
     exit 1
 fi
