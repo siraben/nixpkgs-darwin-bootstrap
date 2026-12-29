@@ -9,7 +9,6 @@
   gnumake,
   gzip,
   lib,
-  minimal-bootstrap-sources,
   perl,
   stdenv,
   runCommand,
@@ -38,8 +37,13 @@ let
 
   stage0-posix = import ./stage0-posix { inherit lib hostPlatform; };
 
-  stage0Sources =
-    minimal-bootstrap-sources.minimal-bootstrap-sources or minimal-bootstrap-sources;
+  # All three routes read the same compiler and tools. Darwin files
+  # are passed separately, so omit the shell tree's relative links.
+  stage0Sources = builtins.path {
+    path = ../sources/stage0-posix;
+    name = "darwin-stage0-sources";
+    filter = path: type: type != "symlink" && baseNameOf path != "README.md";
+  };
 
   sources = import ./sources.nix { inherit fetchurl gcc_latest; };
 
@@ -157,7 +161,7 @@ let
     '';
     inherit root;
     inherit (utils) mkDarwin;
-    inherit apple-sdk darwin cctools fetchurl findutils gnutar gnumake gzip lib minimal-bootstrap-sources perl;
+    inherit apple-sdk darwin cctools fetchurl findutils gnutar gnumake gzip lib perl;
     inherit stdenv runCommand hostPlatform supportedSystems arch source;
     inherit stage0-posix stage0Sources mesVersion mesTarball gcc46Version gcc46Tarball;
     inherit gcc46GmpTarball gcc46MpfrTarball gcc46MpcTarball gcc10Version gcc10Tarball gcc10GmpVersion;
