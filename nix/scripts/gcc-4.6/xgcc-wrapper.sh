@@ -3,13 +3,17 @@ set -eo pipefail
 
 cc1=${GCC46_PHASE36_CC1:?}
 as_filter=${GCC46_PHASE36_AS:?}
+# Reading from stdin keeps the temporary directory out of TinyCC's
+# ELF file symbols. pipefail propagates errors from all three tools.
 assemble() {
-  "$as_filter" < "$1" > "$tmpdir/filtered.s"
-  "${GCC46_PHASE36_TCC:?}" -c "$tmpdir/filtered.s" -o "$2"
+  case "$input" in
+    *.s) "$as_filter" < "$input" ;;
+    *) "$cc1" "${common_args[@]}" "$input" -o - | "$as_filter" ;;
+  esac | "${GCC46_PHASE36_TCC:?}" -x assembler -c - -o "$1"
 }
 version=${GCC46_PHASE36_VERSION:?}
 
-mode=link
+mode="link"
 out=
 input=
 compiler_args=()
@@ -117,20 +121,13 @@ case "$mode" in
         out="${input%.*}.o"
       fi
     fi
-    tmpdir="$(mktemp -d "${TMPDIR:-/tmp}/gcc46-xgcc.XXXXXX")"
-    trap 'rm -rf "$tmpdir"' EXIT HUP INT TERM
-    case "$input" in
-      *.s) asm="$input" ;;
-      *)
-        asm="$tmpdir/input.s"
-        "$cc1" "${common_args[@]}" "$input" -o "$asm"
-        ;;
-    esac
     if [ "$mode" = link ]; then
-      assemble "$asm" "$tmpdir/input.o"
+      tmpdir="$(mktemp -d "${TMPDIR:-/tmp}/gcc46-xgcc.XXXXXX")"
+      trap 'rm -rf "$tmpdir"' EXIT HUP INT TERM
+      assemble "$tmpdir/input.o"
       "$GCC46_PHASE36_TCC" "$tmpdir/input.o" -o "$out"
     else
-      assemble "$asm" "$out"
+      assemble "$out"
     fi
     ;;
 esac

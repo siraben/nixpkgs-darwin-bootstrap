@@ -53,7 +53,7 @@ while [ $# -gt 0 ]; do
     *.a) arlibs+=("$1"); shift ;;   # static archive (e.g. build-libiberty) -> pass to tcc
     # Forward -L/-l to tcc-darwin-cc, which resolves lib<name>.a from -L dirs
     # (needed for gcc-10's cc1 link: it passes the math libs as -lmpc -lmpfr
-    # -lgmp -lz, NOT full .a paths).  tcc-darwin-cc skips any lib it can't find.
+    # -lgmp -lz, NOT full .a paths).  The driver resolves these in the supplied search paths.
     -L) ldirs+=("-L$2"); shift 2 ;;
     -L*) ldirs+=("$1"); shift ;;
     -l*) llibs+=("$1"); shift ;;
@@ -63,38 +63,32 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-tmp="$(mktemp -d "${TMPDIR:-/tmp}/gxx-bootstrap.XXXXXX")"
-trap 'rm -rf "$tmp"' EXIT HUP INT TERM
+if [ "$mode" != link ] && [ -n "$out" ] && [ "${#srcs[@]}" -gt 1 ]; then
+  echo "g++: cannot write several source files to one output" >&2
+  exit 1
+fi
 
-i=0
+# Only a compile-and-link invocation needs temporary objects. Stream
+# assembly to TinyCC so scratch paths never reach its ELF symbol table.
+if [ "$mode" = link ] && [ "${#srcs[@]}" -gt 0 ]; then
+  tmp="$(mktemp -d "${TMPDIR:-/tmp}/gxx-bootstrap.XXXXXX")"
+  trap 'rm -rf "$tmp"' EXIT HUP INT TERM
+fi
+
 for s in "${srcs[@]}"; do
-  i=$((i + 1))
-  ## -E: cc1plus integrated preprocess; emit preprocessed text (configure
-  ## uses `g++ -E` for header/feature checks). cc1plus -E writes to stdout.
-  if [ "$mode" = preprocess ]; then
-    if [ -z "$out" ]; then
-      "$CC1PLUS" "${cc1args[@]}" "$s"
-    else
-      "$CC1PLUS" "${cc1args[@]}" "$s" -o "$out"
-    fi
-    continue
-  fi
-  "$CC1PLUS" "${cc1args[@]}" "$s" -o "$tmp/c$i.s"
-  if [ "$mode" = asm ]; then
-    "$ASFILTER" < "$tmp/c$i.s" > "${out:-${s%.*}.s}"
-    continue
-  fi
-  "$ASFILTER" < "$tmp/c$i.s" > "$tmp/c$i.f.s"
-  if [ "$mode" = object ] && [ "${#srcs[@]}" -eq 1 ]; then
-    "$TCC" -c "$tmp/c$i.f.s" -o "${out:-${s%.*}.o}"
-    exit 0
-  fi
-  if [ "$mode" = link ]; then
-    o="$tmp/c$i.o"
-  else
-    o="${s%.*}.o"
-  fi
-  "$TCC" -c "$tmp/c$i.f.s" -o "$o"
+  case "$mode" in
+    preprocess)
+      "$CC1PLUS" "${cc1args[@]}" "$s" -o "${out:--}"
+      continue
+      ;;
+    asm)
+      "$CC1PLUS" "${cc1args[@]}" "$s" -o - | "$ASFILTER" > "${out:-${s%.*}.s}"
+      continue
+      ;;
+    link) o="$tmp/input-${#objs[@]}.o" ;;
+    *) o="${out:-${s%.*}.o}" ;;
+  esac
+  "$CC1PLUS" "${cc1args[@]}" "$s" -o - | "$ASFILTER" | "$TCC" -x assembler -c - -o "$o"
   objs+=("$o")
 done
 

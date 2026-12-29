@@ -70,14 +70,12 @@ if [ -z "\$out" ]; then
   exit 1
 fi
 
-tmpdir="\$("$utilities/mktemp" -d "\${TMPDIR:-/tmp}/gcc46-bootstrap-as.XXXXXX")"
-trap '"$files/rm" -rf "\$tmpdir"' EXIT HUP INT TERM
-if [ -z "\$input" ] || [ "\$input" = - ]; then
-  cat > "\$tmpdir/input.s"
-  input="\$tmpdir/input.s"
+# Feed the filtered assembly through stdin, even for file inputs.
+# Otherwise TinyCC saves a random scratch filename as an ELF symbol.
+if [ -n "\$input" ] && [ "\$input" != - ]; then
+  exec < "\$input"
 fi
-"$as_filter" < "\$input" > "\$tmpdir/filtered.s"
-"$tcc/bin/tcc-darwin-cc" -c "\$tmpdir/filtered.s" -o "\$out"
+"$as_filter" | "$tcc/bin/tcc-darwin-cc" -x assembler -c - -o "\$out"
 EOF_AS
 chmod +x "$out/bin/gcc46-bootstrap-as"
 
