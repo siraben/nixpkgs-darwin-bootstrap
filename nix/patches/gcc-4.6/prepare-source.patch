@@ -48,3 +48,9 @@
  # Default native SYSTEM_HEADER_DIR, to be overridden by targets.
 -NATIVE_SYSTEM_HEADER_DIR = /usr/include
  # Default cross SYSTEM_HEADER_DIR, to be overridden by targets.
+--- a/gmp/gmp-impl.h
++++ b/gmp/gmp-impl.h
+@@ -33,2 +33,3 @@
+ #ifndef __GMP_IMPL_H__
+ #define __GMP_IMPL_H__
++#include <stddef.h>

@@ -204,18 +204,17 @@ let
       steps = stepsFor "gcc46-frontends";
       files = [
         "scripts/build-gcc46.sh"
+        "scripts/unpack-gcc.sh"
         "scripts/boot-ranlib"
         "scripts/tarball-sha256s.sh"
         "scripts/tarballs.txt"
         "sources/gcc46-patches"
         "sources/gcc46-fixtures"
-        "sources/gcc46-scripts/phase35-prepare-source.sh"
         "nix/gcc-4.6/fixtures"
         "nix/patches/gcc46-darwin-bootstrap-host.patch"
         "nix/patches/gcc46-darwin-macho-driver.patch"
         "nix/patches/gcc46-genconditions-tcc-safe.patch"
         "nix/patches/gcc-4.6/prepare-source.patch"
-        "nix/scripts/gcc-4.6/prepare-source.sh"
       ];
     };
     gcc46 = stage "darwin-stage0-gcc46" {

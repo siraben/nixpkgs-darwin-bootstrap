@@ -8,13 +8,9 @@ headers="$TARGET/tcc-darwin-cc-root/include/tcc-darwin-bootstrap"
 share="$out/share/darwin-bootstrap"
 test -d "$src_in"
 rm -rf "$out"
-mkdir -p "$out/bin" "$share/work/src" "$share/work/build"
+mkdir -p "$out/bin" "$share/work/build"
 cd "$share/work"
-cp -R "$src_in/." src/
-chmod -R u+w src
-BOOT_PATCH="$TARGET/bin/boot-patch" \
-    PREPARE_SOURCE_PATCH="$SOURCES/gcc46-patches/prepare-source.patch" \
-    /bin/sh "$SOURCES/gcc46-scripts/phase35-prepare-source.sh" "$headers"
+ln -s "$src_in" src
 
 export CC="$TARGET/bin/tcc-darwin-cc" MAKE="$TARGET/bin/make"
 export AR="$TARGET/bin/boot-ar" RANLIB="$ROOT/scripts/boot-ranlib"

@@ -54,8 +54,6 @@ done <<EOF
 $steps
 EOF
 # Keep the generated C++ headers and static libraries used by g++.
-# The original GCC extraction and all configure scratch trees can go.
-rm -rf "$out/gcc46-source"
 if [ -d "$out/work/libstdcxx46" ]; then
     mv "$out/work/libstdcxx46" .
     rm -rf "$out/work"

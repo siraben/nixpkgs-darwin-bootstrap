@@ -64,7 +64,6 @@
 # Build make, then the last GCC that can be built with a C compiler.
 45-gnumake                    make
 46-gcc46-source               gcc46-frontends
-47-gcc46-darwin-src           gcc46-frontends
 48-gcc46-all-gcc              gcc46-frontends
 49-gcc46-libgcc               gcc46
 50-gcc46-bootstrap            gcc46
