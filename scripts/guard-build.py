@@ -81,10 +81,15 @@ def stop_group(process):
     except ProcessLookupError:
         pass
     except PermissionError:
-        # After TERM the group can briefly contain only protected system
-        # helpers. Preserve the guard's stop status if our child exited.
-        if process.poll() is None:
+        # Darwin may deny a group probe while Nix is still shutting down.
+        # Allow the client to finish cancellation and preserve exit 86.
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
             raise
+        return
     process.wait()
 
 

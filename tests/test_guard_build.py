@@ -50,9 +50,10 @@ class GuardTests(unittest.TestCase):
                 GUARD["watch"](args, events, io.StringIO())
             launch.assert_not_called()
 
-    def test_stop_preserves_status_after_the_child_exits(self):
+    def test_stop_waits_for_cancellation_after_a_denied_probe(self):
         process = Mock(pid=123)
-        process.poll.return_value = -15
+        process.poll.return_value = None
         with patch("os.killpg", side_effect=[None, PermissionError()]):
             GUARD["stop_group"](process)
-        process.wait.assert_called_once()
+        process.wait.assert_called_once_with(timeout=5)
+        process.kill.assert_not_called()
