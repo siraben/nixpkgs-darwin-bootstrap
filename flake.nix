@@ -154,6 +154,7 @@
           native-macho = native.macho;
           native-cc = native.cc;
           native-m2 = native.m2;
+          native-expand-response-params = native.expand-response-params;
           native-return42 = native.return42;
         }
       );

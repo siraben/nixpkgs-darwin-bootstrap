@@ -59,12 +59,19 @@ NATIVE = {
     **linked("m2-0", *ARM_RUNTIME, "@m2-0-m1"),
     native("m2"): ("compare", "@m2-1", "@m2-2", "out"),
 }
-for generation in (1, 2):
-    compiler = f"m2-{generation}"
-    NATIVE[native(f"{compiler}-m1")] = (
-        f"m2-{generation - 1}", "=-A", "=aarch64-darwin", "=--bootstrap-mode", "=-f", "@m2-c", "=-o", "out",
+NATIVE[native("expand-response-params")] = ("install", "@expand", "=expand-response-params", "out")
+for name, source in (("install", "install.c"), ("expand", "expand-response-params.c")):
+    NATIVE[native(f"{name}-c")] = ("catm", "out", ARM_C, source)
+for name, compiler, source in (
+    ("m2-1", "m2-0", "m2-c"),
+    ("m2-2", "m2-1", "m2-c"),
+    ("install", "m2", "install-c"),
+    ("expand", "m2", "expand-c"),
+):
+    NATIVE[native(f"{name}-m1")] = (
+        compiler, "=-A", "=aarch64-darwin", "=--bootstrap-mode", "=-f", f"@{source}", "=-o", "out",
     )
-    NATIVE.update(linked(compiler, *ARM_RUNTIME, f"{ARM_LIBC}/aarch64_defs.M1", f"@{compiler}-m1"))
+    NATIVE.update(linked(name, *ARM_RUNTIME, f"{ARM_LIBC}/aarch64_defs.M1", f"@{name}-m1"))
 
 EDGES = {
     **{name: {native(builder)} | {native(a[1:]) for a in args if a.startswith("@")}

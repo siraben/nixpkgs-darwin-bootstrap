@@ -82,6 +82,8 @@ let
       ];
     in
     assemble name (runtime ++ [ (libc + "/aarch64_defs.M1") generated ]);
+  program = name: source:
+    fromM2 name tools.m2 (join "${name}-c" [ bootstrap source ]);
 
   tools = rec {
     hex1 = image "hex1" raw ./hex1.hex0 137
@@ -103,6 +105,12 @@ let
     m2-1 = fromM2 "m2-1" m2-0 m2Source;
     m2-2 = fromM2 "m2-2" m2-1 m2Source;
     m2 = run "m2" compare [ m2-1 m2-2 out ];
+
+    install = program "install" ./install.c;
+    expand = program "expand" ./expand-response-params.c;
+    expand-response-params = (run "expand-response-params" install [
+      expand "expand-response-params" out
+    ]) // { meta.mainProgram = "expand-response-params"; };
   };
 in
 tools
