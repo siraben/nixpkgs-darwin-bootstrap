@@ -34,5 +34,5 @@ test -s trivial.M1
 grep -q main trivial.M1
 
 install -d "$TARGET/share/mescc-trivial"
-cp trivial.M1 mescc.scm mescc-trivial.stdout mescc-trivial.stderr \
+cp -f trivial.M1 mescc.scm mescc-trivial.stdout mescc-trivial.stderr \
     "$TARGET/share/mescc-trivial/"
