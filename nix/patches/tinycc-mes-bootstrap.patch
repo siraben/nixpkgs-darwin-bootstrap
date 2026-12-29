@@ -1,21 +1,114 @@
-diff --git a/include/stddef.h b/include/stddef.h
-index 8f885fc..c09aa1d 100644
---- a/include/stddef.h
-+++ b/include/stddef.h
-@@ -30,6 +30,8 @@ typedef unsigned long long int uint64_t;
- 
- #define offsetof(type, field) ((size_t)&((type *)0)->field)
- 
-+typedef union { long double ld; long long ll; } max_align_t;
-+
- void *alloca(size_t size);
- 
- #endif
-diff --git a/libtcc.c b/libtcc.c
-index a995031..f12822f 100644
+--- a/i386-asm.h
++++ b/i386-asm.h
+@@ -461,6 +461,49 @@
+     DEF_ASM_OP2(maxps, 0x0f5f, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
+     DEF_ASM_OP2(minps, 0x0f5d, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
+     DEF_ASM_OP2(mulps, 0x0f59, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    /* scalar SSE float (f3=single, f2=double) — gcc emits these for float/double */
++    DEF_ASM_OP2(movss, 0xf30f10, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++ALT(DEF_ASM_OP2(movss, 0xf30f11, 0, OPC_MODRM, OPT_SSE, OPT_EA | OPT_SSE ))
++    DEF_ASM_OP2(movsd, 0xf20f10, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++ALT(DEF_ASM_OP2(movsd, 0xf20f11, 0, OPC_MODRM, OPT_SSE, OPT_EA | OPT_SSE ))
++    DEF_ASM_OP2(movapd, 0x660f28, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++ALT(DEF_ASM_OP2(movapd, 0x660f29, 0, OPC_MODRM, OPT_SSE, OPT_EA | OPT_SSE ))
++    DEF_ASM_OP2(addss, 0xf30f58, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(addsd, 0xf20f58, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(subss, 0xf30f5c, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(subsd, 0xf20f5c, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(mulss, 0xf30f59, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(mulsd, 0xf20f59, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(divss, 0xf30f5e, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(divsd, 0xf20f5e, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(minss, 0xf30f5d, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(minsd, 0xf20f5d, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(maxss, 0xf30f5f, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(maxsd, 0xf20f5f, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(sqrtss, 0xf30f51, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(sqrtsd, 0xf20f51, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(cvtsi2ss, 0xf30f2a, 0, OPC_MODRM, OPT_EA | OPT_REG32, OPT_SSE )
++    DEF_ASM_OP2(cvtsi2sd, 0xf20f2a, 0, OPC_MODRM, OPT_EA | OPT_REG32, OPT_SSE )
++    DEF_ASM_OP2(cvtss2sd, 0xf30f5a, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(cvtsd2ss, 0xf20f5a, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(cvttss2si, 0xf30f2c, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_REG32 )
++    DEF_ASM_OP2(cvttsd2si, 0xf20f2c, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_REG32 )
++    DEF_ASM_OP2(cvtss2si, 0xf30f2d, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_REG32 )
++    DEF_ASM_OP2(cvtsd2si, 0xf20f2d, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_REG32 )
++    DEF_ASM_OP2(comiss, 0x0f2f, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(comisd, 0x660f2f, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(ucomiss, 0x0f2e, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(ucomisd, 0x660f2e, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(andps, 0x0f54, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(andpd, 0x660f54, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(andnps, 0x0f55, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(andnpd, 0x660f55, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(orps, 0x0f56, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(orpd, 0x660f56, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(xorps, 0x0f57, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(xorpd, 0x660f57, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(unpcklpd, 0x660f14, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(unpcklps, 0x0f14, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
+     DEF_ASM_OP2(pavgb, 0x0fe0, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
+     DEF_ASM_OP2(pavgw, 0x0fe3, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
+     DEF_ASM_OP2(pmaxsw, 0x0fee, 0, OPC_MODRM, OPT_EA | OPT_MMXSSE, OPT_MMXSSE )
+--- a/x86_64-asm.h
++++ b/x86_64-asm.h
+@@ -497,6 +497,53 @@
+     DEF_ASM_OP2(maxps, 0x0f5f, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
+     DEF_ASM_OP2(minps, 0x0f5d, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
+     DEF_ASM_OP2(mulps, 0x0f59, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    /* scalar SSE float (f3=single, f2=double) — gcc emits these for float/double */
++    DEF_ASM_OP2(movss, 0xf30f10, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++ALT(DEF_ASM_OP2(movss, 0xf30f11, 0, OPC_MODRM, OPT_SSE, OPT_EA | OPT_SSE ))
++    DEF_ASM_OP2(movsd, 0xf20f10, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++ALT(DEF_ASM_OP2(movsd, 0xf20f11, 0, OPC_MODRM, OPT_SSE, OPT_EA | OPT_SSE ))
++    DEF_ASM_OP2(movapd, 0x660f28, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++ALT(DEF_ASM_OP2(movapd, 0x660f29, 0, OPC_MODRM, OPT_SSE, OPT_EA | OPT_SSE ))
++    DEF_ASM_OP2(addss, 0xf30f58, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(addsd, 0xf20f58, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(subss, 0xf30f5c, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(subsd, 0xf20f5c, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(mulss, 0xf30f59, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(mulsd, 0xf20f59, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(divss, 0xf30f5e, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(divsd, 0xf20f5e, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(minss, 0xf30f5d, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(minsd, 0xf20f5d, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(maxss, 0xf30f5f, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(maxsd, 0xf20f5f, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(sqrtss, 0xf30f51, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(sqrtsd, 0xf20f51, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(cvtsi2ss, 0xf30f2a, 0, OPC_MODRM, OPT_EA | OPT_REG32, OPT_SSE )
++ALT(DEF_ASM_OP2(cvtsi2ss, 0xf30f2a, 0, OPC_MODRM | OPC_48, OPT_EA | OPT_REG64, OPT_SSE ))
++    DEF_ASM_OP2(cvtsi2sd, 0xf20f2a, 0, OPC_MODRM, OPT_EA | OPT_REG32, OPT_SSE )
++ALT(DEF_ASM_OP2(cvtsi2sd, 0xf20f2a, 0, OPC_MODRM | OPC_48, OPT_EA | OPT_REG64, OPT_SSE ))
++    DEF_ASM_OP2(cvtss2sd, 0xf30f5a, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(cvtsd2ss, 0xf20f5a, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(cvttss2si, 0xf30f2c, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_REG32 )
++ALT(DEF_ASM_OP2(cvttss2si, 0xf30f2c, 0, OPC_MODRM | OPC_48, OPT_EA | OPT_SSE, OPT_REG64 ))
++    DEF_ASM_OP2(cvttsd2si, 0xf20f2c, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_REG32 )
++ALT(DEF_ASM_OP2(cvttsd2si, 0xf20f2c, 0, OPC_MODRM | OPC_48, OPT_EA | OPT_SSE, OPT_REG64 ))
++    DEF_ASM_OP2(cvtss2si, 0xf30f2d, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_REG32 )
++    DEF_ASM_OP2(cvtsd2si, 0xf20f2d, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_REG32 )
++    DEF_ASM_OP2(comiss, 0x0f2f, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(comisd, 0x660f2f, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(ucomiss, 0x0f2e, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(ucomisd, 0x660f2e, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(andps, 0x0f54, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(andpd, 0x660f54, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(andnps, 0x0f55, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(andnpd, 0x660f55, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(orps, 0x0f56, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(orpd, 0x660f56, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(xorps, 0x0f57, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(xorpd, 0x660f57, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(unpcklps, 0x0f14, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
++    DEF_ASM_OP2(unpcklpd, 0x660f14, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
+     DEF_ASM_OP2(pavgb, 0x0fe0, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
+     DEF_ASM_OP2(pavgw, 0x0fe3, 0, OPC_MODRM, OPT_EA | OPT_SSE, OPT_SSE )
+     DEF_ASM_OP2(pmaxsw, 0x0fee, 0, OPC_MODRM, OPT_EA | OPT_MMXSSE, OPT_MMXSSE )
 --- a/libtcc.c
 +++ b/libtcc.c
-@@ -223,9 +223,13 @@ PUB_FUNC void *tcc_malloc(unsigned long size)
+@@ -223,9 +223,13 @@
  
  PUB_FUNC void *tcc_mallocz(unsigned long size)
  {
@@ -30,7 +123,7 @@ index a995031..f12822f 100644
      return ptr;
  }
  
-@@ -1285,6 +1289,8 @@ ST_FUNC int set_flag(TCCState *s, const FlagDef *flags, const char *name)
+@@ -1285,6 +1289,8 @@
  static int strstart(const char *val, const char **str)
  {
      const char *p, *q;
@@ -39,7 +132,7 @@ index a995031..f12822f 100644
      p = *str;
      q = val;
      while (*q) {
-@@ -1748,6 +1754,64 @@ reparse:
+@@ -1748,6 +1754,64 @@
              continue;
          }
  
@@ -104,27 +197,9 @@ index a995031..f12822f 100644
          /* find option in table */
          for(popt = tcc_options; ; ++popt) {
              const char *p1 = popt->name;
-diff --git a/tccelf.c b/tccelf.c
-index 2b19f77..95b9250 100644
---- a/tccelf.c
-+++ b/tccelf.c
-@@ -2237,8 +2237,10 @@ static int elf_output_file(TCCState *s1, const char *filename)
-     }
- 
-     /* Perform relocation to GOT or PLT entries */
--    if (file_type == TCC_OUTPUT_EXE && s1->static_link)
-+    if (file_type == TCC_OUTPUT_EXE && s1->static_link) {
-         fill_got(s1);
-+        relocate_plt(s1);
-+    }
-     else if (s1->got)
-         fill_local_got_entries(s1);
- 
-diff --git a/tccgen.c b/tccgen.c
-index 487dbf1..dfea8fe 100644
 --- a/tccgen.c
 +++ b/tccgen.c
-@@ -5902,6 +5902,8 @@ static void block(int *bsym, int *csym, int is_expr)
+@@ -5908,6 +5908,8 @@
      if (tok == TOK_SWITCH) {
          struct switch_t *saved, sw;
  	int saved_nocode_wanted = nocode_wanted;
@@ -133,7 +208,7 @@ index 487dbf1..dfea8fe 100644
  	SValue switchval;
          next();
          skip('(');
-@@ -5918,7 +5920,15 @@ static void block(int *bsym, int *csym, int is_expr)
+@@ -5924,7 +5926,15 @@
          a = gjmp(a); /* add implicit break */
          /* case lookup */
          gsym(b);
@@ -150,46 +225,8 @@ index 487dbf1..dfea8fe 100644
          for (b = 1; b < sw.n; b++)
              if (sw.p[b - 1]->v2 >= sw.p[b]->v1)
                  tcc_error("duplicate case value");
-diff --git a/x86_64-gen.c b/x86_64-gen.c
-index b939c0d..675afdf 100644
---- a/x86_64-gen.c
-+++ b/x86_64-gen.c
-@@ -583,7 +583,7 @@ void store(int r, SValue *v)
-             gen_modrm64(op64, r, v->r, v->sym, fc);
-         } else if (fr != r) {
-             /* XXX: don't we really come here? */
--            abort();
-+            /* abort(); */
-             o(0xc0 + fr + r * 8); /* mov r, fr */
-         }
-     } else {
-@@ -591,7 +591,7 @@ void store(int r, SValue *v)
-             gen_modrm(r, v->r, v->sym, fc);
-         } else if (fr != r) {
-             /* XXX: don't we really come here? */
--            abort();
-+            /* abort(); */
-             o(0xc0 + fr + r * 8); /* mov r, fr */
-         }
-     }
-@@ -1200,7 +1200,7 @@ void gfunc_call(int nb_args)
-     int nb_reg_args = 0;
-     int nb_sse_args = 0;
-     int sse_reg, gen_reg;
--    char _onstack[nb_args], *onstack = _onstack;
-+    char *onstack = tcc_malloc(nb_args);
- 
-     /* calculate the number of integer/float register arguments, remember
-        arguments to be passed via stack (in onstack[]), and also remember
-@@ -1779,7 +1779,10 @@ void gen_opi(int op)
-             vswap();
-             orex(ll, r, 0, 0xc1); /* shl/shr/sar $xxx, r */
-             o(opc | REG_VALUE(r));
--            g(vtop->c.i & (ll ? 63 : 31));
-+            if (ll)
-+                g(vtop->c.i & 63);
-+            else
-+                g(vtop->c.i & 31);
-         } else {
-             /* we generate the shift in ecx */
-             gv2(RC_INT, RC_RCX);
+@@ -7154,3 +7164,3 @@
+                     filename = file ? file->filename : "";
+-                    fn = tcc_malloc(sizeof *fn + strlen(filename));
++                    fn = tcc_malloc(sizeof *fn + strlen(filename) + 1);
+                     strcpy(fn->filename, filename);

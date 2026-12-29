@@ -583,7 +583,7 @@ void store(int r, SValue *v)
             gen_modrm64(op64, r, v->r, v->sym, fc);
         } else if (fr != r) {
             /* XXX: don't we really come here? */
-            abort();
+            assert(0);
             o(0xc0 + fr + r * 8); /* mov r, fr */
         }
     } else {
@@ -591,7 +591,7 @@ void store(int r, SValue *v)
             gen_modrm(r, v->r, v->sym, fc);
         } else if (fr != r) {
             /* XXX: don't we really come here? */
-            abort();
+            assert(0);
             o(0xc0 + fr + r * 8); /* mov r, fr */
         }
     }
@@ -1200,7 +1200,7 @@ void gfunc_call(int nb_args)
     int nb_reg_args = 0;
     int nb_sse_args = 0;
     int sse_reg, gen_reg;
-    char _onstack[nb_args], *onstack = _onstack;
+    char *onstack = tcc_malloc(nb_args);
 
     /* calculate the number of integer/float register arguments, remember
        arguments to be passed via stack (in onstack[]), and also remember
@@ -1779,7 +1779,11 @@ void gen_opi(int op)
             vswap();
             orex(ll, r, 0, 0xc1); /* shl/shr/sar $xxx, r */
             o(opc | REG_VALUE(r));
-            g(vtop->c.i & (ll ? 63 : 31));
+            if (ll) {
+                g(vtop->c.i & 63);
+            } else {
+                g(vtop->c.i & 31);
+            }
         } else {
             /* we generate the shift in ecx */
             gv2(RC_INT, RC_RCX);

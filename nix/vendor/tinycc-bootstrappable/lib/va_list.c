@@ -2,6 +2,8 @@
 
 #if defined TCC_TARGET_X86_64
 
+#include <assert.h>
+
 /* Avoid include files, they may not be available when cross compiling */
 extern void *memset(void *s, int c, __SIZE_TYPE__ n);
 extern void abort(void);
@@ -59,7 +61,7 @@ void *__va_arg(__va_list_struct *ap,
         return ap->overflow_arg_area - size;
 
     default: /* should never happen */
-        abort();
+      assert(0);
     }
 }
 #endif

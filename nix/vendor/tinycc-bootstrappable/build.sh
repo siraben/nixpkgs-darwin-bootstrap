@@ -23,6 +23,11 @@ if test "$V" = 1 -o "$V" = 2; then
     set -x
 fi
 
+rm -rf mescc-tmp
+rm -f tcc-mes tcc-boot*
+rm -f tcc-{0,1,2,3,4,5,6} tcc-mes tcc-boot*
+
+export SCHEME=guile
 unset CPATH C_INCLUDE_PATH LIBRARY_PATH
 prefix=${prefix-usr}
 export prefix
@@ -80,7 +85,7 @@ MES_SOURCE=${MES_SOURCE-mes-source}
 MES_LIB=${MES_LIB-$MES_PREFIX/lib}
 MES_LIB=$MES_SOURCE/gcc-lib/${mes_cpu}-mes
 
-PREPROCESS=${PREPROCESS-true}
+PREPROCESS=${PREPROCESS-false}
 ONE_SOURCE=${ONE_SOURCE-false}
 
 interpreter=/lib/mes-loader
@@ -100,32 +105,29 @@ if test "$V" = 2; then
 fi
 
 if $ONE_SOURCE; then
-    sh cc.sh tcc
-    files="tcc.S"
-else
-    sh cc.sh tccpp
-    sh cc.sh tccgen
-    sh cc.sh tccelf
-    sh cc.sh tccrun
-    sh cc.sh ${tcc_cpu}-gen
-    sh cc.sh ${tcc_cpu}-link
-    sh cc.sh ${tcc_cpu}-asm
-    sh cc.sh tccasm
-    sh cc.sh libtcc
-    sh cc.sh tcc
     files="
-tccpp.S
-tccgen.S
-tccelf.S
-tccrun.S
-${tcc_cpu}-gen.S
-${tcc_cpu}-link.S
-${tcc_cpu}-asm.S
-tccasm.S
-libtcc.S
-tcc.S
+tcc.c"
+else
+    files="
+tcc.c
+tccpp.c
+tccgen.c
+tccelf.c
+tccrun.c
+${tcc_cpu}-gen.c
+${tcc_cpu}-link.c
+${tcc_cpu}-asm.c
+tccasm.c
+libtcc.c
 "
 fi
+
+for i in $files; do
+    sh cc.sh $(basename $i .c)
+done
+
+files=$(echo "$files" | grep -v '^$' | sed 's,^,mescc-tmp/,g')
+files=$(echo "$files" | sed 's,[.]c,.s,g')
 
 $MESCC                                          \
     $MESCCFLAGS                                 \
@@ -215,11 +217,7 @@ cp -f libc.a $prefix/lib
 cp -f libtcc1.a $prefix/lib/tcc
 cp -f libgetopt.a $prefix/lib
 
-rm -rf mes-usr
-mkdir -p mes-usr
-cp *.M1 mes-usr
-cp *.S mes-usr
-cp *.a mes-usr
+cp *.a mescc-tmp
 
 REBUILD_LIBC=true
 TCC=./tcc-mes sh boot.sh

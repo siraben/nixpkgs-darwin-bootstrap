@@ -30,6 +30,11 @@ typedef unsigned long long int uint64_t;
 
 #define offsetof(type, field) ((size_t)&((type *)0)->field)
 
+#if !defined (__MAX_ALIGN_T) && !defined (max_align_t)
+#define __MAX_ALIGN_T
+typedef union { long double ld; long long ll; } max_align_t;
+#endif
+
 void *alloca(size_t size);
 
 #endif

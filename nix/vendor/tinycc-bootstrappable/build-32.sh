@@ -135,7 +135,6 @@ fi
 CPPFLAGS_TCC="$CPPFLAGS
 -I .
 $CPP_TARGET_FLAG
--D inline=
 -D CONFIG_TCCDIR=\"$prefix/lib/tcc\"
 -D CONFIG_TCC_CRTPREFIX=\"$prefix/lib:"{B}"/lib:.\"
 -D CONFIG_TCC_ELFINTERP=\"$interpreter\"
@@ -185,6 +184,7 @@ tccasm.o
 libtcc.o
 tcc.o
 "
+    files=$(echo "$files" | sed 's, , mescc-tmp/,g')
     $CC                                         \
     -g                                          \
     $LDFLAGS                                    \

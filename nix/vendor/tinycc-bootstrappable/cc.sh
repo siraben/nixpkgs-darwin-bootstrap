@@ -6,7 +6,10 @@ if [ "$V" = 1 -o "$V" = 2 ]; then
     MESCCFLAGS="$MESCCFLAGS -v"
 fi
 
+mkdir -p mescc-tmp
 t=$1
+o=mescc-tmp/$t
+
 
 rm -f  $t.E $t.M1 $t.m1
 
@@ -38,7 +41,6 @@ fi
 CPPFLAGS_TCC="$CPPFLAGS
 -I .
 $CPP_TARGET_FLAG
--D inline=
 -D CONFIG_TCCDIR=\"$prefix/lib/tcc\"
 -D CONFIG_TCC_CRTPREFIX=\"$prefix/lib:"{B}"/lib:.\"
 -D CONFIG_TCC_ELFINTERP=\"$interpreter\"
@@ -57,16 +59,19 @@ if $ONE_SOURCE; then
 fi
 
 if $PREPROCESS; then
-    time sh $MESCC $MESCCFLAGS -E -o $t.E       \
+    time sh $MESCC $MESCCFLAGS -E -o $o.E       \
  $CFLAGS                                        \
  $CPPFLAGS_TCC                                  \
  $t.c
-    time sh $MESCC $MESCCFLAGS -S -o $t.M1 $t.E
+    #time sh $MESCC $MESCCFLAGS -S -o $o.S $o.E
+    time sh $MESCC $MESCCFLAGS -S -o $o.s $o.E
 else
-    time sh $MESCC $MESCCFLAGS -S -o $t.M1      \
+    #    time sh $MESCC $MESCCFLAGS -S -o $o.S       \
+    time sh $MESCC $MESCCFLAGS -S -o $o.s       \
  $CFLAGS                                        \
  $CPPFLAGS_TCC                                  \
   $t.c
 fi
 
-tr -d '\r' < $t.M1 > $t.S
+# tr -d '\r' < $o.S > $o.s
+# mv $o.S $o.s

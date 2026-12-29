@@ -2237,9 +2237,10 @@ static int elf_output_file(TCCState *s1, const char *filename)
     }
 
     /* Perform relocation to GOT or PLT entries */
-    if (file_type == TCC_OUTPUT_EXE && s1->static_link)
+    if (file_type == TCC_OUTPUT_EXE && s1->static_link) {
         fill_got(s1);
-    else if (s1->got)
+        relocate_plt(s1);
+    } else if (s1->got)
         fill_local_got_entries(s1);
 
     /* Create the ELF file with name 'filename' */

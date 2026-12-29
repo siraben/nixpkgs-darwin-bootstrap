@@ -2381,19 +2381,7 @@ static void gen_cast(CType *type)
                   if (sbt == (VT_LLONG|VT_UNSIGNED))
                     ;
                 else if (sbt & VT_UNSIGNED)
-#if defined(TCC_TARGET_RISCV64)
-                {
-                        /* RISC-V keeps 32bit vals in registers sign-extended.
-                           So here we need a zero-extension.  */
-                        vtop->type.t = VT_LLONG;
-                        vpushi(32);
-                        gen_op(TOK_SHL);
-                        vpushi(32);
-                        gen_op(TOK_SHR);
-                }
-#else
                     vtop->c.i = (uint32_t)vtop->c.i; // ERROR IS HERE
-#endif
 #if PTR_SIZE == 8
                 else if (sbt == VT_PTR)
                     ;
@@ -2481,6 +2469,24 @@ static void gen_cast(CType *type)
                     (sbt & VT_BTYPE) != VT_FUNC) {
                     /* need to convert from 32bit to 64bit */
                     gv(RC_INT);
+#if defined(TCC_TARGET_ARM64) || defined(TCC_TARGET_RISCV64)
+                    /*
+                     * Need to clear out implicit sign-extension when converting 32-bit uint to 64-bit,
+                     * whether dbt is signed or not.
+                     */
+                    if ((sbt & VT_UNSIGNED) && ((dbt & VT_BTYPE) == VT_LLONG)) {
+                        /*
+                         * Temporarily cast to unsigned long to guarantee zero-extension.
+                         * Finalization code below may remove VT_UNSIGNED if needed.
+                         * That is, vtop->type = *type.
+                         */
+                        vtop->type.t = VT_LLONG | VT_UNSIGNED;
+                        vpushi(32);
+                        gen_op(TOK_SHL);
+                        vpushi(32);
+                        gen_op(TOK_SHR);
+                    } else
+#endif
                     if (sbt != (VT_INT | VT_UNSIGNED)) {
 #if defined(TCC_TARGET_ARM64) || defined(TCC_TARGET_RISCV64)
                         gen_cvt_sxtw();
@@ -7146,7 +7152,7 @@ static int decl0(int l, int is_for_loop_init, Sym *func_sym)
                     const char *filename;
                            
                     filename = file ? file->filename : "";
-                    fn = tcc_malloc(sizeof *fn + strlen(filename) + 1);
+                    fn = tcc_malloc(sizeof *fn + strlen(filename));
                     strcpy(fn->filename, filename);
                     fn->sym = sym;
 		    skip_or_save_block(&fn->func_str);

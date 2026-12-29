@@ -68,7 +68,7 @@ typedef struct {
 #define va_copy(dest, src) ((dest) = (src))
 
 #elif __riscv
-typedef __builtin_va_list va_list;
+typedef char *va_list;
 typedef char *__builtin_va_list;
 #define __va_reg_size (__riscv_xlen >> 3)
 #define va_start __builtin_va_start
