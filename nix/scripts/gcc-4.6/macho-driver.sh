@@ -23,5 +23,7 @@ for arg; do
   esac
 done
 if [ "$#" -eq 1 ] && [ "$1" = -v ]; then exec "$driver" -v; fi
+# The Intel linker otherwise emits unsigned programs. Embed a signature
+# before these generators and compiler drivers run under Rosetta.
 exec "$driver" "${args[@]}" "$@" -isystem "$headers" \
-  -nostartfiles -nodefaultlibs "${libs[@]}" -L"$libgcc" -lgcc -Wl,-syslibroot,"$sdk" -lSystem
+  -nostartfiles -nodefaultlibs "${libs[@]}" -L"$libgcc" -lgcc -Wl,-adhoc_codesign,-syslibroot,"$sdk" -lSystem

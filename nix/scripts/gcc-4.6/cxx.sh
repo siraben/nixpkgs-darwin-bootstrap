@@ -25,7 +25,7 @@ flags="-B$compiler/ -nostdinc -isystem $headers"
 export CC="$compiler/xgcc $flags" CXX="$compiler/g++ $flags"
 export CPP="$CC -E" CXXCPP="$CXX -E"
 export CFLAGS=-g0 CXXFLAGS=-g0
-export LDFLAGS="-nostartfiles -nodefaultlibs -L$libgcc -lgcc -Wl,-syslibroot,$sdk -lSystem"
+export LDFLAGS="-nostartfiles -nodefaultlibs -L$libgcc -lgcc -Wl,-adhoc_codesign,-syslibroot,$sdk -lSystem"
 
 # Check what each preprocessor actually searches. The SDK supplies
 # libSystem to ld. No SDK header should pass a configure check.

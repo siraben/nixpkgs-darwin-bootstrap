@@ -115,7 +115,7 @@ build() {
         "TARGET-gcc=cc1 cc1plus xgcc xg++ collect2 libgcc-support STMP_FIXINC=" \
         CFLAGS_FOR_TARGET="-O2 -g0 $includes" CXXFLAGS_FOR_TARGET="-O2 -g0 $includes" \
         CRTSTUFF_T_CFLAGS="$includes" LIBGCC2_INCLUDES="$includes" \
-        LDFLAGS_FOR_TARGET="-Wl,-syslibroot,$sdk" "$@"
+        LDFLAGS_FOR_TARGET="-Wl,-adhoc_codesign,-syslibroot,$sdk" "$@"
 }
 
 build_target_libraries() {
@@ -125,7 +125,7 @@ build_target_libraries() {
     build all-target-libgcc 2>&1 | tee "$bootstrap_share/make-target-libgcc.log"
     cp "$target/libgcc/libgcc.a" gcc/libgcc.a
     printf 'int main(void) { return 0; }\n' > target-link-probe.c
-    ./gcc/xgcc -B./gcc/ -isystem "$sysroot/include" -Wl,-syslibroot,"$sdk" \
+    ./gcc/xgcc -B./gcc/ -isystem "$sysroot/include" -Wl,-adhoc_codesign,-syslibroot,"$sdk" \
         target-link-probe.c -o target-link-probe
     ./target-link-probe
     build all-target-libstdc++-v3 2>&1 | tee "$bootstrap_share/make-target-libstdcxx.log"

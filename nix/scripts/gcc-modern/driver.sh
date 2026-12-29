@@ -82,4 +82,4 @@ if [ "${#libs[@]}" -gt 0 ]; then
   esac
   link+=(-L"$runtime" -L"$root/lib" "${libs[@]}")
 fi
-"$ld" "${inputs[@]}" "${link[@]}" -o "$out"
+"$ld" -adhoc_codesign "${inputs[@]}" "${link[@]}" -o "$out"
