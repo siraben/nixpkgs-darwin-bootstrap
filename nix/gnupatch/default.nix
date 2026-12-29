@@ -14,11 +14,12 @@ runCommand "gnupatch-${gnupatchVersion}" { } ''
   tar -xf ${gnupatchTarball}
   cd patch-${gnupatchVersion}
 
-  export CC=${gcc10}/bin/gcc
+  # Debug links would run dsymutil, outside the bootstrap.
+  export CC=${gcc10}/bin/gcc CFLAGS="-O2 -g0"
   export AR=${darwinBuildTools.tools}/cctools/ar
   export RANLIB=${darwinBuildTools.tools}/cctools/ranlib
   export MAKE=${bootstrap-gnumake}/bin/make
-  ./configure --prefix="$out" --disable-nls
+  ./configure --prefix="$out"
   "$MAKE" -j"$NIX_BUILD_CORES"
 
   install -Dm755 src/patch "$out/bin/patch"
