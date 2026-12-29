@@ -33,6 +33,7 @@ let
     import ../darwin/gcc-tools.nix {
       inherit darwinBuildTools;
       bootstrap-gnumake = input "MAKE_OUT" chain.bootstrap-gnumake;
+      bootstrap-text-tools = input "TEXT_TOOLS_OUT" chain.bootstrap-text-tools;
     }
     + ''
       export MAKE="''${REPLAY_MAKE:-$MAKE}"

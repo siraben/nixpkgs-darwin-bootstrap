@@ -1,9 +1,8 @@
 # The early patcher suffices for all compiler sources. Build GNU patch
 # as an independent consumer of the first modern GCC and GNU Make.
 {
-  bootstrap-gnumake,
   cctools-ar,
-  darwinBuildTools,
+  gccTools,
   gcc10,
   gnupatchVersion,
   gnupatchTarball,
@@ -11,14 +10,13 @@
   ...
 }:
 runCommand "gnupatch-${gnupatchVersion}" { } ''
-  ${darwinBuildTools.setup}
+  ${gccTools}
   tar -xf ${gnupatchTarball}
   cd patch-${gnupatchVersion}
 
   # Debug links would run dsymutil, outside the bootstrap.
   export CC=${gcc10}/bin/gcc CFLAGS="-O2 -g0"
   ${import ../cctools/use.nix "${cctools-ar}/bin"}
-  export MAKE=${bootstrap-gnumake}/bin/make
   ./configure --prefix="$out"
   "$MAKE" -j"$NIX_BUILD_CORES"
 

@@ -8,6 +8,7 @@
   darwinBuildTools,
   gcc,
   gcc_latest,
+  gccTools,
   gcc-latest,
   gcc-latest-strict,
   gnuHelloTarball,
@@ -43,7 +44,7 @@ let
       options = if reference then { hardeningDisable = [ "fortify" ]; } else { };
     in
     runCommand "darwin-minimal-bootstrap-gnu-hello-${gnuHelloVersion}-${name}" options ''
-      ${darwinBuildTools.setup}
+      ${if reference then darwinBuildTools.setup else gccTools}
       if [ -z "''${HELLO_SRC:-}" ]; then
         tar -xf ${gnuHelloTarball}
         HELLO_SRC="$PWD/hello-${gnuHelloVersion}"

@@ -2,15 +2,14 @@
 # next compiler and its libraries can use them throughout their builds.
 {
   boot-patch,
-  bootstrap-gnumake,
   cctools,
-  darwinBuildTools,
+  gccTools,
   gcc10,
   runCommand,
   ...
 }:
 runCommand "cctools-ar" { src = cctools.src; } ''
-  ${darwinBuildTools.setup}
+  ${gccTools}
   export CC=${gcc10}/bin/gcc MACOSX_DEPLOYMENT_TARGET=10.15
 
   # GCC 10 predates fixed underlying enum types. These anonymous enums
@@ -20,7 +19,7 @@ runCommand "cctools-ar" { src = cctools.src; } ''
   chmod u+w include/stuff/depinfo.h
   ${boot-patch}/bin/boot-patch -p1 <${../patches/cctools/depinfo.patch}
 
-  ${bootstrap-gnumake}/bin/make -r -j"$NIX_BUILD_CORES" -f ${./Makefile}
+  "$MAKE" -r -j"$NIX_BUILD_CORES" -f ${./Makefile}
   mkdir -p "$out/bin"
   install -m755 ar ranlib "$out/bin/"
 
