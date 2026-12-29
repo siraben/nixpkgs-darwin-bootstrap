@@ -17,6 +17,7 @@ hex2-data-relocs
 cc-arch-helper
 elf64-to-m1
 macho-patcher
+boot-patch
 m1-split
 synth-inject
 m2-planet

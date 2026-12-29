@@ -125,7 +125,7 @@ let
     chmod -R u+w $out
     cd $out
 
-    patch -p1 < ${./patches/tinycc-mes-bootstrap.patch}
+    ${phaseDefs.boot-patch}/bin/boot-patch -p1 < ${./patches/tinycc-mes-bootstrap.patch}
     : > config.h
   '';
 
@@ -192,6 +192,7 @@ let
     macho-patcher-early = callPhase ./mescc-tools/macho-patcher-early.nix;
     elf64-to-m1         = callPhase ./mescc-tools/elf64-to-m1.nix;
     macho-patcher       = callPhase ./mescc-tools/macho-patcher.nix;
+    boot-patch          = callPhase ./mescc-tools/boot-patch.nix;
     m1-split            = callPhase ./mescc-tools/m1-split.nix;
     synth-inject        = callPhase ./mescc-tools/synth-inject.nix;
 

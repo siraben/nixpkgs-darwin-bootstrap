@@ -55,6 +55,7 @@
             "stage0-posix/hex2-linker"      = b.hex2;
             "stage0-posix/kaem"             = b.kaem;
 
+            "mescc-tools/boot-patch"          = b.boot-patch;
             "mescc-tools/macho-patcher-early" = b.macho-patcher-early;
             "mescc-tools/macho-patcher"       = b.macho-patcher;
             "mescc-tools/elf64-to-m1"         = b.elf64-to-m1;
