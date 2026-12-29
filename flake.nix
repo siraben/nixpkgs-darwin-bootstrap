@@ -170,6 +170,7 @@
         (bootstrapFor system).tests
         // nixpkgs.lib.optionalAttrs (system == "aarch64-darwin") {
           native-m2 = (import ./nix/stage0 { inherit system; }).m2;
+          native-wrapper = (import ./nix/darwin-stage0.nix { nixpkgs = nixpkgs.outPath; }).smoke;
         }
       );
 
