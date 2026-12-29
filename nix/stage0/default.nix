@@ -59,6 +59,7 @@ let
     "sources/mescc-libc-fixtures"
     "nix/mescc-libc/fixtures"
   ];
+  gccTools = host.driver ++ host.objects ++ host.configure;
   full = rec {
     tools = stage "darwin-stage0-tools" {
       seed = raw;
@@ -202,6 +203,59 @@ let
         "nix/bootstrap/tinycc-sysv-syscalls-amd64-darwin.M1"
         "nix/tinycc/fixtures"
         "nix/tools/elf64-to-m1.M1"
+      ];
+    };
+    gcc46-frontends = stage "darwin-stage0-gcc46-frontends" {
+      parents = [ make ];
+      tools = gccTools ++ host.archives;
+      archives = [
+        "gcc-4.6.4.tar.bz2"
+        "gmp-4.3.2.tar.bz2"
+        "mpfr-2.4.2.tar.bz2"
+        "mpc-0.8.1.tar.gz"
+      ];
+      steps = [
+        "46-gcc46-source.sh"
+        "47-gcc46-darwin-src.sh"
+        "48-gcc46-all-gcc.sh"
+      ];
+      files = [
+        "scripts/build-gcc46.sh"
+        "scripts/boot-ranlib"
+        "scripts/tarball-sha256s.sh"
+        "scripts/tarballs.txt"
+        "sources/gcc46-patches"
+        "sources/gcc46-fixtures"
+        "sources/gcc46-scripts/phase35-prepare-source.sh"
+        "nix/gcc-4.6/fixtures"
+        "nix/patches/gcc46-darwin-bootstrap-host.patch"
+        "nix/patches/gcc46-darwin-macho-driver.patch"
+        "nix/patches/gcc46-genconditions-tcc-safe.patch"
+        "nix/patches/gcc-4.6/prepare-source.patch"
+        "nix/scripts/gcc-4.6/prepare-source.sh"
+      ];
+    };
+    gcc46 = stage "darwin-stage0-gcc46" {
+      parents = [ gcc46-frontends ];
+      tools = gccTools;
+      steps = [
+        "49-gcc46-libgcc.sh"
+        "50-gcc46-bootstrap.sh"
+        "52-gcc46-cxx-install.sh"
+        "52b-gcc46-libstdcxx.sh"
+      ];
+      files = [
+        "scripts/boot-ranlib"
+        "sources/gcc46-scripts/phase36-bootstrap-as.c"
+        "sources/gcc46-scripts/phase36-libgcc.sh"
+        "sources/gcc46-scripts/phase36-xgcc-wrapper.sh"
+        "sources/gcc46-scripts/phase37-driver.sh"
+        "sources/gcc46-scripts/gxx-bootstrap-wrapper.sh"
+        "nix/scripts/gcc-4.6/bootstrap-as.c"
+        "nix/scripts/gcc-4.6/libgcc.sh"
+        "nix/scripts/gcc-4.6/xgcc-wrapper.sh"
+        "nix/scripts/gcc-4.6/driver.sh"
+        "nix/scripts/gcc-4.6/gxx-bootstrap-wrapper.sh"
       ];
     };
     make = stage "darwin-stage0-make" {

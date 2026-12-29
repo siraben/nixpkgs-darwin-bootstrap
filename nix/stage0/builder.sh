@@ -34,14 +34,27 @@ for parent in $parents; do
             inherit_file "$file" "$dest"
         done
     done
-    for tree in mes-source nyacc tinycc-mes-src; do
+    for tree in mes-source nyacc tinycc-mes-src tcc-darwin-cc-root \
+        gcc46-darwin-bootstrap-src gcc46-all-gcc; do
         if [ -d "$parent/$tree" ]; then
             inherit_file "$parent/$tree" "$out/$tree"
         fi
     done
 done
+export BOOT_GCC46_JOBS="${NIX_BUILD_CORES:-1}"
+case "$BOOT_GCC46_JOBS" in 1|2) ;; *) BOOT_GCC46_JOBS=2 ;; esac
 for step in $steps; do
     echo "== $step =="
     /bin/sh "$inputs/steps/$step" </dev/null
 done
-rm -rf "$out/work"
+# Keep the generated C++ headers and static libraries used by g++.
+# The original GCC extraction and all configure scratch trees can go.
+rm -rf "$out/gcc46-source"
+if [ -d "$out/work/libstdcxx46" ]; then
+    mv "$out/work/libstdcxx46" .
+    rm -rf "$out/work"
+    mkdir "$out/work"
+    mv libstdcxx46 "$out/work/"
+else
+    rm -rf "$out/work"
+fi

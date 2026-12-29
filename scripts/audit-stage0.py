@@ -14,6 +14,7 @@ SEEDS = {"x86_64-darwin": "amd64", "aarch64-darwin": "aarch64"}
 MES = "mes-0.27.1.tar.gz"
 MAKE = "make-4.4.1.tar.gz"
 NYACC = "nyacc-1.09.1.tar.gz"
+GCC46_SOURCES = {"gcc-4.6.4.tar.bz2", "gmp-4.3.2.tar.bz2", "mpfr-2.4.2.tar.bz2", "mpc-0.8.1.tar.gz"}
 # Explicit direct edges, including fixed-output sources. In particular there
 # is no implicit allowance for a "bootstrap" package, compiler or shell.
 # Native builders have no shell. Record the ordered command line as well
@@ -80,6 +81,9 @@ EDGES = {
     MES: set(),
     MAKE: set(),
     "darwin-stage0-make": {"darwin-stage0-cc", MAKE},
+    **{src: set() for src in GCC46_SOURCES},
+    "darwin-stage0-gcc46-frontends": {"darwin-stage0-make", *GCC46_SOURCES},
+    "darwin-stage0-gcc46": {"darwin-stage0-gcc46-frontends"},
     NYACC: set(),
     "darwin-stage0-cc": {"darwin-stage0-tinycc"},
     "darwin-stage0-tools": {"hex0-raw"},
@@ -95,6 +99,12 @@ HOST = set("""
     /usr/bin/basename /usr/bin/cksum /usr/bin/dirname /usr/bin/mktemp /usr/bin/readlink
     /usr/bin/bsdtar /usr/bin/cmp /usr/bin/grep /usr/bin/install /usr/bin/od
     /usr/bin/openssl /usr/bin/tail /usr/bin/tar /usr/bin/tr /usr/bin/wc
+""".split())
+CONFIGURE = set("""
+    /bin/date /bin/echo /bin/expr /bin/hostname /bin/ls /bin/pwd /bin/rmdir /bin/sleep /bin/test
+    /usr/bin/awk /usr/bin/comm /usr/bin/cut /usr/bin/diff /usr/bin/egrep /usr/bin/env /usr/bin/fgrep
+    /usr/bin/find /usr/bin/head /usr/bin/printf /usr/bin/sed /usr/bin/sort /usr/bin/touch
+    /usr/bin/true /usr/bin/uname /usr/bin/uniq /usr/bin/xargs
 """.split())
 
 
@@ -192,7 +202,8 @@ def audit(data, target, system):
         check(parents == EDGES[name], f"{name} depends on {sorted(parents)}")
         sources = {store_path(s) for s in inputs.get("srcs", drv.get("inputSrcs", []))}
         host = set(env.get("__impureHostDeps", "").split())
-        check(host <= HOST, f"{name} unexpected host paths {sorted(host - HOST)}")
+        allowed = HOST | CONFIGURE if name.startswith("darwin-stage0-gcc46") else HOST
+        check(host <= allowed, f"{name} unexpected host paths {sorted(host - allowed)}")
         hosts.update(host)
         for key in ("__noChroot", "__sandboxProfile", "__impure", "__structuredAttrs"):
             check(not env.get(key), f"{name} uses {key}")
