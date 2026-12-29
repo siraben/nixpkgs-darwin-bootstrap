@@ -89,7 +89,7 @@ EDGES = {
     "darwin-stage0-tools": {"hex0-raw"},
     "darwin-stage0-mes": {"darwin-stage0-tools", MES, NYACC},
     "darwin-stage0-libc": {"darwin-stage0-mes"},
-    "darwin-stage0-libc-tcc": {"darwin-stage0-mes"},
+    "darwin-stage0-libc-tcc": {"darwin-stage0-libc"},
     "darwin-stage0-tinycc-m1": {"darwin-stage0-mes"},
     "darwin-stage0-tinycc": {"darwin-stage0-tinycc-m1", "darwin-stage0-libc-tcc"},
 }

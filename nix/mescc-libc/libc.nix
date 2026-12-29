@@ -3,6 +3,7 @@
   nyaccVersion,
   hex2,
   mes-source,
+  mescc-libc-probe,
   mes-m2,
   m1,
   m1-split,
@@ -10,6 +11,9 @@
   variant ? "libc",
   ...
 }:
+let
+  base = if variant == "libc" then "" else "${mescc-libc-probe}/share/darwin-bootstrap";
+in
 runCommand "mescc-${variant}-probe"
   {
     MES_PREFIX = mes-source;
@@ -21,6 +25,9 @@ runCommand "mescc-${variant}-probe"
     M1_SPLIT = "${m1-split}/bin/m1-split";
   }
   ''
+    export BOOT_MESCC_JOBS="''${NIX_BUILD_CORES:-1}"
+    case "$BOOT_MESCC_JOBS" in 0) BOOT_MESCC_JOBS=1 ;; esac
+    if [ "$BOOT_MESCC_JOBS" -gt 4 ]; then BOOT_MESCC_JOBS=4; fi
     sh ${../../scripts/build-mescc-libc.sh} ${variant} \
-      ${./fixtures + "/${variant}-config.sh"} "$out/share/darwin-bootstrap"
+      ${./fixtures/libc-config.sh} "$out/share/darwin-bootstrap" "${base}"
   ''

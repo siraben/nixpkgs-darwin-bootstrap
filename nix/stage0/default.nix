@@ -147,7 +147,7 @@ let
       ];
     };
     libc-tcc = stage "darwin-stage0-libc-tcc" {
-      parents = [ mes ];
+      parents = [ libc ];
       tools = host.mescc;
       steps = [ "26-libc-tcc.sh" ];
       files = libcFiles;

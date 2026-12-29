@@ -43,6 +43,7 @@ for parent in $parents; do
 done
 export BOOT_GCC46_JOBS="${NIX_BUILD_CORES:-1}"
 case "$BOOT_GCC46_JOBS" in 1|2) ;; *) BOOT_GCC46_JOBS=2 ;; esac
+export BOOT_MESCC_JOBS="$BOOT_GCC46_JOBS"
 for step in $steps; do
     echo "== $step =="
     /bin/sh "$inputs/steps/$step" </dev/null
