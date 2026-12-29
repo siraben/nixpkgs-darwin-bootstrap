@@ -63,11 +63,10 @@ runCommand "coreutils-${coreutilsVersion}" { inherit coreutilsPatches; } ''
         exit 1
       }
 
-    # Coreutils 5.0's bootstrap install program copies these Mach-O files with
-    # mode 0644.  Correct the output metadata with the orchestration chmod, then
-    # test an installed binary so a populated-but-unusable $out cannot pass the
-    # stage.  This changes mode bits only; all executable bytes remain chain-built.
-    chmod 755 "$out"/bin/*
+    # Make the freshly built install responsible for the executable bits.
+    for program in "$out"/bin/*; do
+      test -x "$program"
+    done
     "$out/bin/echo" "Hello installed coreutils!" \
       > coreutils-installed-smoke.stdout \
       2> coreutils-installed-smoke.stderr

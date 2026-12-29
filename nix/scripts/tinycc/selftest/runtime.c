@@ -6,6 +6,9 @@
 #include <time.h>
 #include <signal.h>
 #include <unistd.h>
+#include <errno.h>
+#include <sys/stat.h>
+#include <utime.h>
 
 static long zero;
 static long *data = &zero;
@@ -38,7 +41,16 @@ static int check_streams(void)
     if (memcmp(data, "abc", 3) || ungetc('c', in) != 'c' || feof(in)) return 19;
     if (ftell(in) != 2 || getc(in) != 'c' || getc(in) != EOF) return 20;
     if (fseek(in, 0, SEEK_SET) || feof(in) || getc(in) != 'a') return 21;
-    return fclose(in) ? 22 : 0;
+    if (fclose(in)) return 22;
+
+    /* Verify the mode and timestamps that install and touch leave on disk. */
+    struct stat info;
+    struct utimbuf times = { 946684800, 946684801 };
+    if (chmod("test-data", 0751) || utime("test-data", &times)) return 23;
+    if (stat("test-data", &info) || (info.st_mode & 0777) != 0751) return 24;
+    if (info.st_mtime != times.modtime) return 25;
+    if (rename("missing-input", "test-data") != -1 || errno != ENOENT) return 26;
+    return stat("test-data", &info) || info.st_size != 3 ? 27 : 0;
 }
 
 int main(void)

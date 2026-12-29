@@ -27,8 +27,7 @@ extern long sys_open(const char *path, int flags, int mode);
 int open(const char *path, int flags, int mode) { long r = sys_open(path, flags, mode); if (r < 0) { errno = -r; return -1; } return r; }
 extern long close(int fd);
 extern long lseek(int fd, long off, int whence);
-extern long unlink(const char *path);
-extern long sys_rename(const char *old, const char *new);
+int unlink(const char *path);
 extern long sys_execve(const char *path, char *const argv[], char *const envp[]);
 extern long sys_fork(void);
 extern long sys_wait4(int pid, int *status, int options, void *rusage);
@@ -653,30 +652,75 @@ int fscanf(FILE *f, const char *fmt, long a, long b, long c_arg, long d)
 
 int remove(const char *p) { return unlink(p); }
 int creat(const char *p, int mode) { return open(p, 0x601, mode); }
-int rename(const char *old, const char *new) { char buf[4096]; long n; int in, out; if (sys_rename(old, new) == 0) return 0; in = open(old, 0, 0); if (in < 0) return -1; unlink(new); out = open(new, 0x601, 0666); if (out < 0) { close(in); return -1; } while ((n = read(in, buf, sizeof(buf))) > 0) if (write(out, buf, n) != n) { close(in); close(out); return -1; } close(in); close(out); if (n < 0) return -1; unlink(old); return 0; }
 int sys_stat64(const char *p, void *st);
 int sys_fstat64(int fd, void *st);
 int sys_lstat64(const char *p, void *st);
 long sys_getdirentries64(int fd, char *buf, unsigned long nbytes, long *basep);
-int sys_mkdir(const char *p, int mode);
-int sys_rmdir(const char *p);
-int sys_chdir(const char *p);
 struct boot_timespec { long tv_sec; long tv_nsec; };
 struct boot_stat { int st_dev; unsigned short st_mode; unsigned short st_nlink; unsigned long long st_ino; unsigned int st_uid; unsigned int st_gid; int st_rdev; struct boot_timespec st_atimespec; struct boot_timespec st_mtimespec; struct boot_timespec st_ctimespec; struct boot_timespec st_birthtimespec; long st_size; long st_blocks; int st_blksize; unsigned int st_flags; unsigned int st_gen; int st_lspare; long st_qspare[2]; };
 struct darwin_stat64 { int st_dev; unsigned short st_mode; unsigned short st_nlink; unsigned long st_ino; unsigned int st_uid; unsigned int st_gid; int st_rdev; int __pad0; long st_atime; long st_atimensec; long st_mtime; long st_mtimensec; long st_ctime; long st_ctimensec; long st_birthtime; long st_birthtimensec; long st_size; long st_blocks; int st_blksize; unsigned int st_flags; unsigned int st_gen; int st_lspare; long st_qspare[2]; };
-static int stat_result(int r) { if (r < 0) { errno = -r; return -1; } return 0; }
+/* The small file calls take at most three arguments. In the M1 entry
+ * bsd_call, eax = 0x02000000 | edi selects the Darwin BSD syscall.
+ * Shift rsi, rdx, rcx into rdi, rsi, rdx and negate errors on carry.
+ * The call numbers below follow XNU's bsd/kern/syscalls.master. */
+extern long bsd_call(int number, ...);
+
+static long checked(long result) {
+    if (result >= 0) return result;
+    errno = -result;
+    return -1;
+}
+
+static int stat_result(int result) {
+    return checked(result) < 0 ? -1 : 0;
+}
+
 static int copy_stat_result(int r, void *st, struct darwin_stat64 *k) { struct boot_stat *s = st; if (stat_result(r) < 0) return -1; if (s) { memset(s, 0, sizeof(*s)); s->st_dev = k->st_dev; s->st_ino = k->st_ino; s->st_mode = k->st_mode; s->st_nlink = k->st_nlink; s->st_uid = k->st_uid; s->st_gid = k->st_gid; s->st_rdev = k->st_rdev; s->st_atimespec.tv_sec = k->st_atime; s->st_atimespec.tv_nsec = k->st_atimensec; s->st_mtimespec.tv_sec = k->st_mtime; s->st_mtimespec.tv_nsec = k->st_mtimensec; s->st_ctimespec.tv_sec = k->st_ctime; s->st_ctimespec.tv_nsec = k->st_ctimensec; s->st_birthtimespec.tv_sec = k->st_birthtime; s->st_birthtimespec.tv_nsec = k->st_birthtimensec; s->st_size = k->st_size; s->st_blocks = k->st_blocks; s->st_blksize = k->st_blksize; s->st_flags = k->st_flags; s->st_gen = k->st_gen; s->st_lspare = k->st_lspare; s->st_qspare[0] = k->st_qspare[0]; s->st_qspare[1] = k->st_qspare[1]; } return 0; }
 int fstat(int fd, void *st) { struct darwin_stat64 k; return copy_stat_result(sys_fstat64(fd, &k), st, &k); }
 int stat(const char *p, void *st) { struct darwin_stat64 k; return copy_stat_result(sys_stat64(p, &k), st, &k); }
 int lstat(const char *p, void *st) { struct darwin_stat64 k; return copy_stat_result(sys_lstat64(p, &k), st, &k); }
-int access(const char *p, int mode) { struct boot_stat st; return stat(p, &st); }
-int chmod(const char *p, int mode) { return 0; }
-int chown(const char *p, unsigned int uid, unsigned int gid) { return 0; }
-int lchown(const char *p, unsigned int uid, unsigned int gid) { return chown(p, uid, gid); }
-int fchown(int fd, unsigned int uid, unsigned int gid) { return 0; }
-int mkdir(const char *p, int mode) { return stat_result(sys_mkdir(p, mode)); }
-int utime(const char *p, const void *times) { return 0; }
-int utimes(const char *p, const void *times) { return 0; }
+int link(const char *from, const char *to) { return checked(bsd_call(9, from, to)); }
+int unlink(const char *path) { return checked(bsd_call(10, path)); }
+int chdir(const char *path) { return checked(bsd_call(12, path)); }
+int fchdir(int fd) { return checked(bsd_call(13, fd)); }
+int chmod(const char *path, int mode) { return checked(bsd_call(15, path, mode)); }
+int chown(const char *path, unsigned uid, unsigned gid) {
+    return checked(bsd_call(16, path, uid, gid));
+}
+int getpid(void) { return bsd_call(20); }
+int getuid(void) { return bsd_call(24); }
+int geteuid(void) { return bsd_call(25); }
+int access(const char *path, int mode) { return checked(bsd_call(33, path, mode)); }
+int getegid(void) { return bsd_call(43); }
+int getgid(void) { return bsd_call(47); }
+int symlink(const char *from, const char *to) { return checked(bsd_call(57, from, to)); }
+long readlink(const char *path, char *buf, size_t n) {
+    return checked(bsd_call(58, path, buf, n));
+}
+int umask(int mask) { return checked(bsd_call(60, mask)); }
+int fsync(int fd) { return checked(bsd_call(95, fd)); }
+int fchown(int fd, unsigned uid, unsigned gid) {
+    return checked(bsd_call(123, fd, uid, gid));
+}
+int fchmod(int fd, int mode) { return checked(bsd_call(124, fd, mode)); }
+int rename(const char *from, const char *to) { return checked(bsd_call(128, from, to)); }
+int mkdir(const char *path, int mode) { return checked(bsd_call(136, path, mode)); }
+int rmdir(const char *path) { return checked(bsd_call(137, path)); }
+int utimes(const char *path, const void *times) { return checked(bsd_call(138, path, times)); }
+int fdatasync(int fd) { return checked(bsd_call(187, fd)); }
+int ftruncate(int fd, long length) { return checked(bsd_call(201, fd, length)); }
+int lchown(const char *path, unsigned uid, unsigned gid) {
+    return checked(bsd_call(364, path, uid, gid));
+}
+
+/* utime stores two seconds. utimes expects two pairs of seconds and
+ * microseconds. A null argument requests the current time in both. */
+int utime(const char *path, const long *seconds) {
+    if (!seconds) return utimes(path, 0);
+    long times[4] = { seconds[0], 0, seconds[1], 0 };
+    return utimes(path, times);
+}
+
 char *getenv(const char *n) { size_t len; char **e; if (!n || !*n) return 0; len = strlen(n); for (e = environ; e && *e; e++) if (!strncmp(*e, n, len) && (*e)[len] == '=') return *e + len + 1; return 0; }
 /* Darwin has no getcwd syscall; recover the path of "." via
    fcntl(F_GETPATH) on a directory fd, like Apple libc does.  GNU Make's
@@ -700,15 +744,7 @@ char *getcwd(char *b, size_t n) {
   return b;
 }
 char *getwd(char *b) { return getcwd(b, 1024); }
-int chdir(const char *p) { return stat_result(sys_chdir(p)); }
-int fchdir(int fd) { return 0; }
 char *getlogin(void) { return 0; }
-int geteuid(void) { return 0; }
-int getuid(void) { return 0; }
-int getegid(void) { return 0; }
-int getgid(void) { return 0; }
-extern long sys_getpid(void);
-int getpid(void) { return sys_getpid(); }
 
 /* The name only reduces collisions. O_EXCL is what reserves the file. */
 int mkstemp(char *path) {
@@ -737,14 +773,6 @@ char *ttyname(int fd) { return 0; }
 int sleep(unsigned int seconds) { return 0; }
 int nanosleep(const void *req, void *rem) { return 0; }
 unsigned int alarm(unsigned int seconds) { return 0; }
-int umask(int mask) { return 0; }
-int rmdir(const char *path) { return stat_result(sys_rmdir(path)); }
-extern long sys_readlink(const char *path, char *buf, size_t size);
-long readlink(const char *path, char *buf, size_t size) {
-    long n = sys_readlink(path, buf, size);
-    if (n < 0) { errno = -n; return -1; }
-    return n;
-}
 void *getpwnam(const char *name) { return 0; }
 void *getpwuid(unsigned int uid) { return 0; }
 void *getgrnam(const char *name) { return 0; }
@@ -793,9 +821,6 @@ int fork(void) { long r = sys_fork(); if (r < 0) { errno = -r; return -1; } retu
 int pipe(int *fds) { long r = sys_pipe(fds); if (r < 0) { errno = -r; return -1; } return r; }
 int dup(int fd) { long r = sys_dup(fd); if (r < 0) { errno = -r; return -1; } return r; }
 int dup2(int oldfd, int newfd) { long r = sys_dup2(oldfd, newfd); if (r < 0) { errno = -r; return -1; } return r; }
-int fsync(int fd) { return 0; }
-int fdatasync(int fd) { return 0; }
-int ftruncate(int fd, long length) { return 0; }
 int wait4(int pid, int *status, int options, void *rusage) { long r = sys_wait4(pid, status, options, rusage); if (r < 0) { errno = -r; return -1; } return r; }
 int wait(int *status) { return wait4(-1, status, 0, 0); }
 int waitpid(int pid, int *status, int options) { return wait4(pid, status, options, 0); }
