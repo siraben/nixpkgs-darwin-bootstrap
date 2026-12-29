@@ -1,5 +1,5 @@
-#!/usr/bin/env python3
 """Maintainer-only tests for core runtime failure handling and goal checks."""
+
 import os
 import pathlib
 import subprocess
@@ -22,27 +22,41 @@ class LibgccTests(unittest.TestCase):
             (libgcc / "libgcc.a").write_bytes(b"stale incomplete archive")
             make = target / "fake-make"
             make.write_text(
-                '#!/bin/sh\n'
+                "#!/bin/sh\n"
                 'printf "%s\\n" "$@" >> "$TARGET/make-args"\n'
                 'if [ "$1" = configure-target-libgcc ]; then\n'
-                + ('  exit 19\n' if configure_failure else '  exit 0\n')
-                + 'fi\nexit 23\n'
+                + ("  exit 19\n" if configure_failure else "  exit 0\n")
+                + "fi\nexit 23\n"
             )
             make.chmod(0o755)
             result = subprocess.run(
                 ["/bin/sh", str(ROOT / "scripts/gcc10-build-libgcc.sh")],
-                env=dict(os.environ, ROOT=str(ROOT), TARGET=str(target), MAKE=str(make)),
-                capture_output=True, text=True,
+                env=dict(
+                    os.environ, ROOT=str(ROOT), TARGET=str(target), MAKE=str(make)
+                ),
+                capture_output=True,
+                text=True,
+                check=False,
             )
-            self.assertEqual(result.returncode, 19 if configure_failure else 23, result.stderr)
-            self.assertEqual((gcc / "libgcc.a").read_bytes(), b"previous installed archive")
+            self.assertEqual(
+                result.returncode, 19 if configure_failure else 23, result.stderr
+            )
+            self.assertEqual(
+                (gcc / "libgcc.a").read_bytes(), b"previous installed archive"
+            )
             if not configure_failure:
                 arguments = (target / "make-args").read_text().splitlines()
                 self.assertIn("libgcc.a", arguments)
                 self.assertNotIn("all-target-libgcc", arguments)
                 self.assertIn("LIB2ADDEH=", arguments)
+                self.assertIn("LIB2ADD_ST=", arguments)
+                self.assertIn("SYSROOT_CFLAGS_FOR_TARGET=", arguments)
+                self.assertIn(f"NM={build}/darwin-binutils/nm", arguments)
                 self.assertIn("LIB2FUNCS_ST=__gcc_bcmp", arguments)
-                self.assertIn("LIB2_DIVMOD_EXCEPTION_FLAGS=-fno-exceptions -fno-non-call-exceptions", arguments)
+                self.assertIn(
+                    "LIB2_DIVMOD_EXCEPTION_FLAGS=-fno-exceptions -fno-non-call-exceptions",
+                    arguments,
+                )
                 self.assertFalse((libgcc / "libgcc.a").exists())
 
     def test_configure_failure_is_fatal(self):
@@ -59,26 +73,33 @@ class GoalTests(unittest.TestCase):
             (build / "gcc").mkdir()
             compiler = build / "gcc/xgcc"
             compiler.write_text(
-                '#!/bin/sh\nset -eu\nmap=\n'
+                "#!/bin/sh\nset -eu\nmap=\n"
                 'while [ "$#" -gt 0 ]; do\n'
                 '  case "$1" in\n'
-                '    -o) shift; out=$1 ;;\n'
-                '    -Wl,-map,*) map=${1#-Wl,-map,} ;;\n'
-                '  esac\n  shift\ndone\n'
+                "    -o) shift; out=$1 ;;\n"
+                "    -Wl,-map,*) map=${1#-Wl,-map,} ;;\n"
+                "  esac\n  shift\ndone\n"
                 'printf "#!/bin/sh\\nexit 7\\n" > "$out"\nchmod +x "$out"\n'
                 'if [ -n "$map" ]; then\n'
-                + ('  printf "%s\\n" "$GCC10_BUILD/gcc/libgcc.a(_divdi3.o)" '
-                   '"$GCC10_BUILD/gcc/libgcc.a(_udivdi3.o)" > "$map"\n'
-                   if bootstrap_archive else '  : > "$map"\n')
-                + 'fi\n'
+                + (
+                    '  printf "%s\\n" "$GCC10_BUILD/gcc/libgcc.a(_divdi3.o)" '
+                    '"$GCC10_BUILD/gcc/libgcc.a(_udivdi3.o)" > "$map"\n'
+                    if bootstrap_archive
+                    else '  : > "$map"\n'
+                )
+                + "fi\n"
             )
             compiler.chmod(0o755)
             result = subprocess.run(
                 ["/bin/sh", str(ROOT / "scripts/gcc10-goal-test.sh")],
                 env=dict(os.environ, GCC10_BUILD=str(build)),
-                capture_output=True, text=True,
+                capture_output=True,
+                text=True,
+                check=False,
             )
-            self.assertEqual(result.returncode, 0 if bootstrap_archive else 1, result.stderr)
+            self.assertEqual(
+                result.returncode, 0 if bootstrap_archive else 1, result.stderr
+            )
             if not bootstrap_archive:
                 self.assertIn("did not load _divdi3.o", result.stderr)
                 self.assertNotIn("GOAL PASS", result.stdout)
