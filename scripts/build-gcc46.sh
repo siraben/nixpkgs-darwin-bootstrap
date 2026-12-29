@@ -88,7 +88,9 @@ grep -Fq ' 4 */ { 32, 0.5000000000000000, 0x2 }' gmp/mpn/mp_bases.c
 test -x gcc/cc1
 test -x gcc/cc1plus
 test -x gcc/g++
-grep -Fq 'gthr-single.h' gcc/gthr-default.h
+# GCC uses gthr-single.h directly when HAVE_GTHR_DEFAULT is absent.
+grep -Fxq 'GCC_THREAD_FILE=single' gcc/Makefile
+test ! -e gcc/gthr-default.h
 ./gcc/g++ -v >"$share/gxx-version.log" 2>&1
 grep -Fxq 'Thread model: single' "$share/gxx-version.log"
 ./gcc/xgcc -B"$PWD/gcc/" --version >"$share/xgcc-version.stdout"

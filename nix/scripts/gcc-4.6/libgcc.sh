@@ -30,7 +30,7 @@ mkdir -p "$TMPDIR" "$TCC_DARWIN_CACHE_DIR" "$lib" "$share"
 # GCC's own include search order, with a private libgcc.mvars overlay.
 ln -s "$all_gcc/share/darwin-bootstrap/work/src" src
 mkdir -p build/gcc "build/$target/libgcc"
-cp "$gcc/libgcc.mvars" "$gcc/gthr-default.h" build/gcc/
+cp "$gcc/libgcc.mvars" build/gcc/
 chmod u+w build/gcc/libgcc.mvars
 # GCC 4.6 sends piped assembly to as without a file argument. Both
 # bootstrap assemblers need a filename. Keep the .s file until assembly.
