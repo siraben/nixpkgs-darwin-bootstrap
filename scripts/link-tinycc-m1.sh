@@ -4,24 +4,18 @@
 set -eu
 program=$1
 shift
-# Nix supplies store inputs directly. The shell caller has a source tree.
-if [ -n "${SOURCES:-}" ]; then
-    CRT1="$SOURCES/tinycc-fixtures/boot1-link-crt1-tcc-sysv.M1"
-    SYSCALLS="$SOURCES/bootstrap-c/tinycc-sysv-syscalls-amd64-darwin.M1"
-    LOWDATA="$SOURCES/stage0-posix/M2libc/amd64/MACHO-amd64-lowdata.hex2"
-    PAD_MACHO="$ROOT/scripts/pad-macho.sh"
-fi
 test "$#" -gt 0
 {
-    cat "$CRT1" "$SYSCALLS"
+    cat "$SOURCES/tinycc-fixtures/crt1.M1" \
+        "$SOURCES/bootstrap-c/tinycc-sysv-syscalls-amd64-darwin.M1"
     m1-split --merge "$@"
 } > "$program-combined.M1"
 
 M1 --architecture amd64 --little-endian \
     -f "$program-combined.M1" -o "$program.hex2"
 hex2 --architecture amd64 --little-endian --base-address 0x1000000 \
-    -f "$LOWDATA" \
+    -f "$SOURCES/stage0-posix/M2libc/amd64/MACHO-amd64-lowdata.hex2" \
     -f "$program.hex2" -o "$program"
 hex2-data-relocs patch "$program.hex2" "$program"
-sh "$PAD_MACHO" "$program" 41943040
+/bin/sh "$ROOT/scripts/pad-macho.sh" "$program" 41943040
 chmod +x "$program"

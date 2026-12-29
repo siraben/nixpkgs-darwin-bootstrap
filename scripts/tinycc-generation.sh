@@ -4,13 +4,25 @@
 set -eu
 generation=$1
 case "$generation" in
-    self)  previous=tcc;       object=tcc.o ;;
-    boot1) previous=tcc-self;  object=tcc-boot1.o ;;
-    boot2) previous=tcc-boot1; object=tcc-boot2.o ;;
-    boot3) previous=tcc-boot2; object=tcc-boot3.o ;;
+    self)
+        previous=tcc
+        object=tcc.o
+        ;;
+    boot1)
+        previous=tcc-self
+        object=tcc-boot1.o
+        ;;
+    boot2)
+        previous=tcc-boot1
+        object=tcc-boot2.o
+        ;;
+    boot3)
+        previous=tcc-boot2
+        object=tcc-boot3.o
+        ;;
     *) exit 2 ;;
 esac
-case "$2" in object|link) ;; *) exit 2 ;; esac
+case "$2" in object | link) ;; *) exit 2 ;; esac
 cc="$TARGET/bin/$previous"
 program="tcc-$generation"
 work="$TARGET/work/tinycc-$generation-$2"
@@ -50,9 +62,15 @@ fi
 "./$program" -version > version.stdout 2> version.stderr
 grep -q '0.9.28-darwin-bootstrap' version.stdout
 test ! -s version.stderr
-cp "$SOURCES/tinycc-fixtures/boot1-link-hello.c" hello.c
-"./$program" -c hello.c -o hello.o > hello-c.stdout 2> hello-c.stderr
-check_elf hello.o
+# The first two compilers compile the complete next generation. Compare
+# the final pair on a small, independent input as well.
+case "$generation" in
+    boot2 | boot3)
+        cp "$SOURCES/tinycc-fixtures/hello.c" .
+        "./$program" -c hello.c -o hello.o
+        check_elf hello.o
+        ;;
+esac
 
 if [ "$generation" = boot3 ]; then
     # The driver signs installed copies with different identifiers. Compare

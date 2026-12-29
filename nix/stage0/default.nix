@@ -197,7 +197,6 @@ let
           "sources/tinycc-fixtures"
           "nix/bootstrap/elf64-to-m1.c"
           "nix/bootstrap/hex2-data-relocs.c"
-          "nix/tinycc/fixtures"
         ];
     };
     coreutils = import ../coreutils { inherit system make; };
@@ -278,7 +277,7 @@ let
         "sources/stage0-posix/mescc-tools/hex2_linker.c"
         "sources/stage0-posix/mescc-tools/hex2_word.c"
         "sources/tcc-darwin"
-        "sources/tinycc-fixtures/boot1-link-crt1-tcc-sysv.M1"
+        "sources/tinycc-fixtures/crt1.M1"
         "sources/tools"
         "nix/bootstrap/elf64-to-m1.c"
         "nix/bootstrap/headers/tcc-darwin-bootstrap"
@@ -286,7 +285,6 @@ let
         "nix/scripts/tinycc/crt1-tcc-sysv.M1"
         "nix/scripts/tinycc/selftest"
         "nix/scripts/tinycc/tcc-darwin-cc.sh"
-        "nix/tinycc/fixtures/boot1-link-crt1-tcc-sysv.M1"
       ];
     };
   };
