@@ -9,7 +9,7 @@ tinycc
 tinycc-tools
 tinycc-darwin-cc
 bootstrap-gnumake
-text-tools
+bootstrap-text-tools
 coreutils-boot
 gcc46-frontends
 gcc46-all-gcc

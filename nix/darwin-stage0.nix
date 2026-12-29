@@ -8,7 +8,7 @@
 let
   intel = system == "x86_64-darwin";
   seed = import ./stage0 { inherit system seedSystem; };
-  make = import ./gnumake { inherit (seed) make; };
+  inherit (import ./stage0/programs.nix seed) bootstrap-gnumake bootstrap-text-tools;
   stdenvStages =
     args:
     let
@@ -30,10 +30,10 @@ let
               // {
                 inherit (seed) expand-response-params;
               }
-              // lib.optionalAttrs intel { gnumake = make; };
+              // lib.optionalAttrs intel { gnumake = bootstrap-gnumake; };
           };
         };
-      # The bootstrap compiler also brings Make and Coreutils onto PATH.
+      # The bootstrap compiler brings its own utilities onto PATH.
       # Nixpkgs searches native inputs before initialPath, so put the
       # seed builds before the compiler here.
       stage1 =
@@ -47,6 +47,7 @@ let
           stdenv = stage.stdenv.override (old: {
             extraNativeBuildInputs = [
               prev.gnumake
+              bootstrap-text-tools
               seed.coreutils
             ]
             ++ old.extraNativeBuildInputs;
@@ -89,7 +90,9 @@ assert selected.drvPath == seed.expand-response-params.drvPath;
       printf '%s\n' "-DVALUE=42" > flags
       printf '%s\n' '@flags "file name.c" -o answer' > arguments
       ${pkgs.lib.optionalString intel ''
-        for tool in ${make}/bin/make ${seed.coreutils}/bin/{cp,install,mkdir,rm,tr}; do
+        for tool in ${bootstrap-gnumake}/bin/make \
+          ${bootstrap-text-tools}/bin/{awk,gawk,sed,grep,egrep,fgrep,yacc} \
+          ${seed.coreutils}/bin/{cp,install,mkdir,rm,tr}; do
           name=''${tool##*/}
           if [ "$(command -v "$name")" != "$tool" ]; then
             echo "expected $tool on PATH" >&2

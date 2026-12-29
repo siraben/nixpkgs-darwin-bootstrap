@@ -33,7 +33,6 @@ in
     mes
     tinycc-m1
     tinycc
-    text-tools
     gcc46-frontends
     ;
   mes-libc = stage.libc;
@@ -94,7 +93,7 @@ in
   tinycc-mes-src = subtree "tinycc-mes-source" "${stage.tinycc-m1}/tinycc-mes-src";
   gcc46-darwin-bootstrap-src = subtree "gcc46-darwin-bootstrap-src" "${stage.gcc46-frontends}/gcc46-darwin-bootstrap-src";
   tinycc-darwin-cc = subtree "tinycc-darwin-cc" "${stage.cc}/tcc-darwin-cc-root";
-  bootstrap-gnumake = import ../gnumake { inherit (stage) make; };
+  inherit (import ./programs.nix stage) bootstrap-gnumake bootstrap-text-tools;
   coreutils-boot = stage.coreutils;
   gcc46-all-gcc = subtree "gcc46-all-gcc" "${stage.gcc46-frontends}/gcc46-all-gcc";
   gcc46-libgcc = subtree "gcc46-libgcc" "${stage.gcc46}/gcc46-libgcc";
