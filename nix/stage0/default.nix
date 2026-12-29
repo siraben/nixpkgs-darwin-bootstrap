@@ -233,8 +233,6 @@ let
         "sources/gcc46-scripts/bootstrap-as.c"
         "sources/gcc46-scripts/elf-as.sh"
         "sources/gcc46-scripts/elf-driver.sh"
-        "sources/gcc46-scripts/gxx-bootstrap-wrapper.sh"
-        "nix/scripts/gcc-4.6/gxx-bootstrap-wrapper.sh"
       ];
     };
     make = stage "darwin-stage0-make" {

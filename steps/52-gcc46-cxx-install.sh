@@ -1,16 +1,10 @@
 #!/bin/sh
-# Install the C++ driver over the existing front ends and assembly filter.
+# The same launcher selects GCC's C++ driver when called as g++.
 set -eu
 out="$TARGET/gcc46-cxx"
 rm -rf "$out"
 mkdir -p "$out/bin"
-cd "$out/bin"
-for tool in cc1 cc1plus; do
-    ln -s "../../gcc46-all-gcc/share/darwin-bootstrap/work/build/gcc/$tool" "$tool"
-    test -x "$tool"
-done
-ln -s ../../gcc46-libgcc/libexec/gcc/x86_64-apple-darwin/4.6.4/as-filter gcc46-cxx-as-filter
-install -m755 "$SOURCES/gcc46-scripts/gxx-bootstrap-wrapper.sh" g++
+ln -s ../../gcc46-bootstrap/bin/gcc "$out/bin/g++"
 
 # Check separate compilation and linking before the C++ library exists.
 work="$TARGET/work/gcc46-cxx-install"
