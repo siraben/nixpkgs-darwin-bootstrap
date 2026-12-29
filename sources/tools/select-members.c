@@ -1,6 +1,6 @@
-/* Select static archive members in link order. Read a manifest with one
- * "O\tpath" (unconditional object) or "M\tpath" (candidate member) per
- * line. Each path names a D/U symbol table from elf64-to-m1 --symbols.
+/* Select static archive members in link order. Read D (definition)
+ * and U (undefined) symbols from elf64-to-m1. The runtime and ordinary
+ * objects come first. Each M starts a candidate archive member.
  * Emit zero-based member indices in the order they enter the link.
  *
  * A member may satisfy a reference from a later member, so scan again
@@ -55,34 +55,24 @@ static Symbol *intern(const char *name)
     return s;
 }
 
-static Entry *read_table(const char *path)
+static char line[65536];
+
+static int read_line(void)
 {
-    char line[65536];
-    FILE *f = fopen(path, "rb");
-    Entry *first = NULL;
-    if (!f) stream_fail("cannot open symbol table");
-    stream_reset();
-    for (;;)
+    size_t n = 0;
+    int c;
+    while ((c = stream_get(stdin)) != EOF)
     {
-        int c, n = 0;
-        Entry *e;
-        while ((c = stream_get(f)) != EOF && c != '\n')
+        if (c == '\n')
         {
-            if (n + 1 >= sizeof(line) || c == 0) stream_fail("invalid symbol");
-            line[n++] = c;
+            line[n] = 0;
+            return 1;
         }
-        if (!n && c == EOF) break;
-        line[n] = 0;
-        if (n < 3 || line[1] != '\t' || (line[0] != 'D' && line[0] != 'U'))
-            stream_fail("invalid symbol table");
-        e = checked_alloc(sizeof(*e));
-        e->symbol = intern(line + 2);
-        e->definition = line[0] == 'D';
-        e->next = first;
-        first = e;
+        if (!c || n + 1 >= sizeof(line)) stream_fail("invalid symbol");
+        line[n++] = c;
     }
-    fclose(f);
-    return first;
+    if (n) stream_fail("truncated symbol table");
+    return 0;
 }
 
 static void add(Entry *e)
@@ -107,23 +97,14 @@ int main(void)
 {
     int count = 0, changed;
     Member *first = NULL, *last = NULL, *m;
-    char line[8192];
     buckets = calloc(BUCKETS, sizeof(*buckets));
     if (!buckets) stream_fail("symbol table allocation failed");
-    while (fgets(line, sizeof(line), stdin))
+    while (read_line())
     {
-        size_t len = strlen(line);
-        if (len < 4 || line[len - 1] != '\n' || line[1] != '\t')
-            stream_fail("invalid archive manifest");
-        line[len - 1] = 0;
-        if (line[0] == 'O')
-        {
-            add(read_table(line + 2));
-        }
-        else if (line[0] == 'M')
+        if (!strcmp(line, "M"))
         {
             m = checked_alloc(sizeof(*m));
-            m->entries = read_table(line + 2);
+            m->entries = NULL;
             m->index = count++;
             m->selected = 0;
             m->next = NULL;
@@ -132,9 +113,18 @@ int main(void)
             else
                 first = m;
             last = m;
+            continue;
         }
+        if ((line[0] != 'D' && line[0] != 'U') || line[1] != '\t' || !line[2])
+            stream_fail("invalid symbol table");
+        Entry *e = checked_alloc(sizeof(*e));
+        e->symbol = intern(line + 2);
+        e->definition = line[0] == 'D';
+        e->next = last ? last->entries : NULL;
+        if (last)
+            last->entries = e;
         else
-            stream_fail("unknown archive manifest record");
+            add(e);
     }
     do
     {
@@ -148,5 +138,6 @@ int main(void)
             changed = 1;
         }
     } while (changed);
+    if (fflush(stdout)) stream_fail("cannot write member indices");
     return 0;
 }

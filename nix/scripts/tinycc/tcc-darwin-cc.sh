@@ -151,11 +151,11 @@ resolve_libraries() {
 # a private rebuild without waiting for the other job.
 prepare_archive() {
     local archive="$1" index="$2" cache="$tmp/archive-$2" entry key
-    local name count=0
+    local name count=0 names=()
     if [ -n "${TCC_DARWIN_CACHE_DIR:-}" ]; then
         mkdir -p "$TCC_DARWIN_CACHE_DIR"
         key=$(cksum < "$archive")
-        entry="$TCC_DARWIN_CACHE_DIR/tcc-v4-${key// /-}"
+        entry="$TCC_DARWIN_CACHE_DIR/tcc-v5-${key// /-}"
         if [ -f "$entry/complete" ] && cmp -s "$archive" "$entry/archive.a"; then
             cache=$entry
         elif mkdir "$entry" 2> /dev/null; then
@@ -168,22 +168,27 @@ prepare_archive() {
         cp "$archive" "$cache/archive.a"
         "$tools/boot-ar" t "$cache/archive.a" > "$cache/members"
         (cd "$cache/extract" && "$tools/boot-ar" x ../archive.a)
-        while IFS= read -r name; do
-            case "$name" in *.o) ;; *) continue ;; esac
-            "$tools/elf64-to-m1" --symbols "$cache/extract/$name" > "$cache/$count.tsv"
-            count=$((count + 1))
-        done < "$cache/members"
-        : > "$cache/complete"
     fi
-    count=0
     while IFS= read -r name; do
         case "$name" in *.o) ;; *) continue ;; esac
-        printf 'M\t%s\n' "$cache/$count.tsv" >> "$tmp/manifest"
+        names+=("./$name")
         member_files+=("$cache/extract/$name")
         member_prefixes+=("archive_${index}_${count}_")
         member_stems+=("$cache/$index-$count")
         count=$((count + 1))
     done < "$cache/members"
+    # One symbol stream per archive. Use relative names so a large
+    # archive never repeats the build directory in every argument.
+    if [ ! -f "$cache/complete" ]; then
+        (
+            cd "$cache/extract"
+            if ((${#names[@]})); then
+                "$tools/elf64-to-m1" --members "${names[@]}"
+            fi
+        ) > "$cache/symbols"
+        : > "$cache/complete"
+    fi
+    tables+=("$cache/symbols")
 }
 
 split_object() {
@@ -201,23 +206,21 @@ split_object() {
 }
 
 select_archives() {
-    local index=0 object archive chosen
+    local index=0 archive chosen
     [ "${#archives[@]}" -gt 0 ] || return 0
     member_files=()
     member_prefixes=()
     member_stems=()
-    printf 'O\t%s\n' "$share/runtime.tsv" > "$tmp/manifest"
-    for object in "${objects[@]}"; do
-        "$tools/elf64-to-m1" --symbols "$object" > "$tmp/obj-$index.tsv"
-        printf 'O\t%s\n' "$tmp/obj-$index.tsv" >> "$tmp/manifest"
-        index=$((index + 1))
-    done
-    index=0
+    tables=("$share/runtime.tsv")
+    if ((${#objects[@]})); then
+        "$tools/elf64-to-m1" --symbols "${objects[@]}" > "$tmp/objects"
+        tables+=("$tmp/objects")
+    fi
     for archive in "${archives[@]}"; do
         prepare_archive "$archive" "$index"
         index=$((index + 1))
     done
-    "$tools/select-members" < "$tmp/manifest" > "$tmp/selected"
+    cat "${tables[@]}" | "$tools/select-members" > "$tmp/selected"
     while IFS= read -r chosen; do
         split_object "${member_files[chosen]}" "${member_prefixes[chosen]}" "${member_stems[chosen]}"
     done < "$tmp/selected"

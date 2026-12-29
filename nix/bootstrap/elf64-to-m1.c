@@ -2,7 +2,8 @@
  *
  *   elf64-to-m1 [--prefix NAME] input.o [output.M1]
  *   elf64-to-m1 [--prefix NAME] --split input.o code.M1 data.M1
- *   elf64-to-m1 --symbols input.o
+ *   elf64-to-m1 --symbols input.o ...
+ *   elf64-to-m1 --members member.o ...
  *
  * The link is a concatenation of text fragments followed by data fragments.
  * ELF refers to an address by section, offset and addend. M1 uses labels.
@@ -53,6 +54,7 @@ struct region
 
 char *image;
 int image_size;
+int capacity;
 char *sections;
 int section_count;
 char *names;
@@ -141,7 +143,15 @@ void load(char *path)
     if (image_size < ELF_HEADER) fail("missing ELF header");
     if (image_size > 536870912) fail("object too large");
     if (lseek(fd, 0, SEEK_SET) != 0) fail("cannot rewind input");
-    image = allocate(image_size, 1);
+    /* An archive can have hundreds of objects. Reuse one input buffer
+     * even with an allocator that never reclaims individual blocks. */
+    if (image_size > capacity)
+    {
+        if (capacity == 0) capacity = CHUNK;
+        while (capacity < image_size)
+            capacity = capacity * 2;
+        image = allocate(capacity, 1);
+    }
     int pos = 0;
     while (pos < image_size)
     {
@@ -211,31 +221,32 @@ void parse_object()
     check_strings(strings, string_bytes);
 }
 
-struct symbol *read_symbol(int index)
+void read_symbol(struct symbol *sym, int index)
 {
     char *entry = symbols + (index * SYMBOL);
     int name = i32(entry);
     if (name < 0) fail("negative symbol name offset");
     if (name >= string_bytes) fail("invalid symbol name offset");
-    struct symbol *sym = record(sizeof(struct symbol));
     sym->name = strings + name;
     sym->index = index;
     sym->local = ((entry[4] & 240) == 0);
     sym->section = u16(entry + 6);
     sym->value = word(entry + 8);
-    return sym;
 }
 
-/* --symbols feeds archive selection. It needs the original ELF names. */
-void list_symbols()
+/* Keep the ELF names for archive selection. A member starts with M
+ * even if it has no public symbols, so indices match the archive. */
+void list_symbols(int members)
 {
-    int i = 0;
-    while (i < symbol_count)
+    if (members) fputs("M\n", stdout);
+    struct symbol *sym = record(sizeof(struct symbol));
+    int i;
+    for (i = 0; i < symbol_count; i++)
     {
-        struct symbol *sym = read_symbol(i);
-        i = i + 1;
+        read_symbol(sym, i);
         if (sym->local) continue;
         if (sym->name[0] == 0) continue;
+        if (strchr(sym->name, '\n') != NULL) fail("newline in symbol name");
         if (sym->section == 0)
             fputs("U\t", stdout);
         else
@@ -388,7 +399,8 @@ void index_object()
     int i = 0;
     while (i < symbol_count)
     {
-        table[i] = read_symbol(i);
+        table[i] = record(sizeof(struct symbol));
+        read_symbol(table[i], i);
         i = i + 1;
     }
 
@@ -677,6 +689,7 @@ int main(int argc, char **argv)
 {
     int arg = 1;
     int listing = 0;
+    int members = 0;
     int split = 0;
     prefix = "";
     while (arg < argc)
@@ -688,6 +701,8 @@ int main(int argc, char **argv)
         }
         else if (!strcmp(argv[arg], "--symbols"))
             listing = 1;
+        else if (!strcmp(argv[arg], "--members"))
+            members = 1;
         else if (!strcmp(argv[arg], "--split"))
             split = 1;
         else
@@ -695,14 +710,21 @@ int main(int argc, char **argv)
         arg++;
     }
     if (arg == argc) fail("expected an object file");
+    if (listing || members)
+    {
+        if (split || (listing && members)) fail("conflicting output modes");
+        while (arg < argc)
+        {
+            load(argv[arg++]);
+            parse_object();
+            list_symbols(members);
+        }
+        if (fflush(stdout) != 0) fail("cannot write symbols");
+        return 0;
+    }
     load(argv[arg++]);
     parse_object();
-    if (listing)
-    {
-        if (split || arg != argc) fail("--symbols writes to stdout");
-        list_symbols();
-    }
-    else if (split)
+    if (split)
     {
         if (argc - arg != 2) fail("--split needs code and data paths");
         convert(argv[arg], argv[arg + 1]);

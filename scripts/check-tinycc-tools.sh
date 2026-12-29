@@ -25,18 +25,18 @@ for name in '#1/99' '../not-a-member'; do
     test ! -e not-a-member
 done
 
-# The second member requires the first. Ignore the duplicate definition and
-# an unused object whose own dependencies must never enter the link.
-printf 'U\tfirst\nD\tfixed\n' > object
-printf 'D\tlater\nU\tfixed\n' > a
-printf 'D\tfirst\nU\tlater\n' > b
-printf 'D\tfirst\nU\tunused\n' > c
-printf 'D\tfixed\nD\tunused\n' > d
-printf 'O\tobject\nM\ta\nM\tb\nM\tc\nM\td\n' > manifest
-"$bin/select-members" < manifest > selected
-printf '1\n0\n' > expected
+# The third member needs the second. Keep the empty first member in
+# the count and ignore the duplicate definition and its dependencies.
+{
+    printf 'U\tfirst\nD\tfixed\n'
+    printf 'M\nM\nD\tlater\nU\tfixed\n'
+    printf 'M\nD\tfirst\nU\tlater\n'
+    printf 'M\nD\tfirst\nU\tunused\n'
+    printf 'M\nD\tfixed\nD\tunused\n'
+} | "$bin/select-members" > selected
+printf '2\n1\n' > expected
 cmp expected selected
-if printf 'M\tmissing\n' | "$bin/select-members" 2> /dev/null; then exit 1; fi
+if printf 'M\nD\tpartial' | "$bin/select-members" 2> /dev/null; then exit 1; fi
 
 printf ':_GLOBAL__sub_I_a\n:x\n:_GLOBAL__sub_I_a\n' > ct1
 printf ':p_GLOBAL__sub_I_b junk\n' > ct2
