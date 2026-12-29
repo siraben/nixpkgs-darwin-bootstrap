@@ -1,5 +1,5 @@
 #!/bin/sh
-# Start from release archives. GCC finds the four arithmetic libraries
+# Start from release archives. GCC finds the three arithmetic libraries
 # beside its own sources and builds them with the preceding compiler.
 set -eu
 . "$ROOT/scripts/tarball-sha256s.sh"
@@ -12,8 +12,7 @@ cd "$work"
 set -- "$ROOT/tarballs/gcc-10.5.0.tar.xz" \
     "$ROOT/tarballs/gmp-6.3.0.tar.xz" \
     "$ROOT/tarballs/mpfr-4.2.2.tar.xz" \
-    "$ROOT/tarballs/mpc-1.4.1.tar.xz" \
-    "$ROOT/tarballs/isl-0.28.1.tar.xz"
+    "$ROOT/tarballs/mpc-1.4.1.tar.xz"
 for archive; do
     boot_verify_tarball "$archive"
 done

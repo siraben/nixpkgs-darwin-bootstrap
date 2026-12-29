@@ -54,7 +54,6 @@ let
       sources.gccModernGmpTarball
       sources.gccModernMpfrTarball
       sources.gccModernMpcTarball
-      sources.gccModernIslTarball
     ];
 
   packages = stages // {

@@ -9,4 +9,3 @@ e664603757251fd8a352848276497a4c79b7f8b21fd8aedd5cc0598a38fee3e4  https://gcc.gn
 a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898  https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz
 b67ba0383ef7e8a8563734e2e889ef5ec3c3b898a01d00fa0a6869ad81c6ce01  https://ftp.gnu.org/gnu/mpfr/mpfr-4.2.2.tar.xz
 91204cd32f164bd3b7c992d4a6a8ce6519511aadab30f78b6982d0bf8d73e931  https://ftp.gnu.org/gnu/mpc/mpc-1.4.1.tar.xz
-e8cd19c1647f98eeb331542b057507e6ed7159288ae0012781d7a481992a16ff  https://libisl.sourceforge.io/isl-0.28.1.tar.xz

@@ -37,9 +37,8 @@ prepare_sources() {
     # GCC prefers bundled libraries to --with-* paths. Only the second
     # build of the latest release uses separately built prerequisites.
     if [ -n "${GCC_MODERN_EXTERNAL_GMP:-}" ]; then
-        rm -rf src/gmp src/mpfr src/mpc src/isl
+        rm -rf src/gmp src/mpfr src/mpc
     else
-        rm -rf src/isl
         "$BOOT_PATCH" -p1 -d src < "$patches/prerequisites.patch"
     fi
 }

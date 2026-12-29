@@ -1,4 +1,5 @@
 e6738e29597f733270731aa90600f37ffdc045079dfc27ec7e8192cc81085c3e  https://ftp.gnu.org/gnu/gcc/gcc-16.2.0/gcc-16.2.0.tar.xz
+e8cd19c1647f98eeb331542b057507e6ed7159288ae0012781d7a481992a16ff  https://libisl.sourceforge.io/isl-0.28.1.tar.xz
 0d5f60154382fee10b114a1c34e785d8b1f492073ae2d3a6f7b147687b366aa0  https://ftp.gnu.org/gnu/hello/hello-2.12.3.tar.gz
 3240c7959c5347c8ed347e3c4201c0337bf4240d5cf09d68889e58eeaba30e17  https://ftp.gnu.org/gnu/patch/patch-2.8.1.tar.xz
 c27ce75e3f62455f4facf4f3fd55bc9e3877d0ab1d5c0426c94da168cc349883  https://ftp.gnu.org/gnu/coreutils/coreutils-5.0.tar.gz
