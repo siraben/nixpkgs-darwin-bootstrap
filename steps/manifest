@@ -45,7 +45,6 @@
 30-elf64-to-m1                tinycc           elf64-to-m1
 31-tinycc-elf-to-macho        tinycc
 32-tinycc-self-m1             tinycc
-34-hex2-data-relocs           tinycc           hex2-data-relocs
 35-tinycc-self-link           tinycc           tcc-self
 37-tinycc-boot1-object        tinycc
 38-tinycc-boot1-link          tinycc           tcc-boot1

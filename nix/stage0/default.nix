@@ -192,11 +192,9 @@ let
         ++ [
           "scripts/compile-tinycc.sh"
           "scripts/tinycc-generation.sh"
-          "sources/bootstrap-c/hex2-data-relocs.c"
           "sources/tools/elf64-to-m1.c"
           "sources/tinycc-fixtures"
           "nix/bootstrap/elf64-to-m1.c"
-          "nix/bootstrap/hex2-data-relocs.c"
         ];
     };
     coreutils = import ../coreutils { inherit system make; };

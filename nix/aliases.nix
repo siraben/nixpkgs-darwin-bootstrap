@@ -64,7 +64,6 @@ names packages.bootstrap-tools [
 ]
 // names packages.tinycc [
   "elf64-to-m1"
-  "hex2-data-relocs"
   "tinycc-mescc-link-probe"
   "tinycc-compile-probe"
   "tinycc-self-object-probe"
@@ -80,7 +79,6 @@ names packages.bootstrap-tools [
   "tinycc-boot3-object-probe"
   "tinycc-boot3-link-candidate"
   "mescc-tools/elf64-to-m1"
-  "mescc-tools/hex2-data-relocs"
   "tinycc/mescc-link"
   "tinycc/compile"
   "tinycc/self-object"
