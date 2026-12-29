@@ -142,7 +142,7 @@ int main(void)
     if (sigemptyset(&s.mask) || sigaddset(&s.mask, SIGTERM)) return 3;
     if (s.mask != 1U << (SIGTERM - 1) || s.guard != 12345) return 4;
     if (sigprocmask(SIG_BLOCK, 0, &s.mask) || s.guard != 12345) return 5;
-    if (time(0) <= 0 || getpid() <= 1) return 6;
+    if (time(0) <= 0 || getpid() <= 1 || getppid() <= 0 || getpgrp() <= 0) return 6;
     if (putenv("BOOT_TEST_VAR=first") || putenv("BOOT_TEST_VAR=second")) return 7;
     if (!getenv("BOOT_TEST_VAR") || strcmp(getenv("BOOT_TEST_VAR"), "second")) return 8;
 

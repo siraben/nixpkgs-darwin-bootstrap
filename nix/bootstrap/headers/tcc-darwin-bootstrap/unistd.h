@@ -30,6 +30,8 @@ uid_t getuid(void);
 gid_t getegid(void);
 gid_t getgid(void);
 int getpid(void);
+int getppid(void);
+int getpgrp(void);
 char *getwd(char *);
 int isatty(int);
 int fchdir(int);

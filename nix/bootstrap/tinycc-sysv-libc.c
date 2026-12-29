@@ -446,7 +446,8 @@ int isxdigit(int c)
 }
 int iscntrl(int c) { return (c >= 0 && c < 32) || c == 127; }
 int isprint(int c) { return c >= 32 && c < 127; }
-int ispunct(int c) { return isprint(c) && !isalnum(c) && c != ' '; }
+int isgraph(int c) { return c > ' ' && c < 127; }
+int ispunct(int c) { return isgraph(c) && !isalnum(c); }
 int isascii(int c) { return (c & ~0x7f) == 0; }
 int tolower(int c) { return isupper(c) ? c - 'A' + 'a' : c; }
 int toupper(int c) { return islower(c) ? c - 'a' + 'A' : c; }
@@ -1692,6 +1693,8 @@ int chown(const char *path, unsigned uid, unsigned gid)
     return checked(bsd_call(16, path, uid, gid));
 }
 int getpid(void) { return bsd_call(20); }
+int getppid(void) { return bsd_call(39); }
+int getpgrp(void) { return bsd_call(81); }
 int getuid(void) { return bsd_call(24); }
 int geteuid(void) { return bsd_call(25); }
 int access(const char *path, int mode) { return checked(bsd_call(33, path, mode)); }
@@ -1967,6 +1970,26 @@ int waitpid(int pid, int *status, int options)
 {
     return wait4(pid, status, options, 0);
 }
+
+/* Awk expects a wait status, including the exit code in the high byte. */
+int system(const char *command)
+{
+    int status, child, result;
+    if (!command) return access("/bin/sh", 1) == 0;
+    child = fork();
+    if (child < 0) return -1;
+    if (child == 0)
+    {
+        char *args[] = {"sh", "-c", (char *)command, 0};
+        execv("/bin/sh", args);
+        _exit(127);
+    }
+    do
+        result = waitpid(child, &status, 0);
+    while (result < 0 && errno == 4); /* EINTR */
+    return result < 0 ? -1 : status;
+}
+
 int kill(int pid, int sig) { return -1; }
 /* signal.h uses 32-bit sigset_t. A long here overwrites the stack in
  * Make's unblock_all_sigs() after fork. */
@@ -2183,7 +2206,7 @@ int putenv(char *s)
     environ = next;
     return 0;
 }
-int system(const char *s) { return -1; }
+
 /* The compiler reading this file may still ignore floating constants.
  * Construct binary32 and binary64 values with integers only. TinyCC
  * handles hex literals itself and calls ldexp for their binary exponent.
@@ -2595,6 +2618,12 @@ int vasprintf(char **out, const char *f, void *ap)
     int n = vsnprintf(0, 0, f, &copy);
     *out = n < 0 ? 0 : malloc((size_t)n + 1);
     return *out ? vsnprintf(*out, (size_t)n + 1, f, ap) : -1;
+}
+int asprintf(char **out, const char *fmt, ...)
+{
+    __va_list_struct ap;
+    __va_start(&ap, __builtin_frame_address(0));
+    return vasprintf(out, fmt, &ap);
 }
 void unlock_std_streams(void) {}
 

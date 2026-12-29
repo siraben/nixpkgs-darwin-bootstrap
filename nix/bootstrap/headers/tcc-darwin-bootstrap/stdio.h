@@ -47,6 +47,7 @@ int vprintf(const char *, va_list);
 int snprintf(char *, size_t, const char *, ...);
 int vsprintf(char *, const char *, va_list);
 int vsnprintf(char *, size_t, const char *, va_list);
+int asprintf(char **, const char *, ...);
 int vasprintf(char **, const char *, va_list);
 FILE *fopen(const char *, const char *);
 FILE *fopen_unlocked(const char *, const char *);
