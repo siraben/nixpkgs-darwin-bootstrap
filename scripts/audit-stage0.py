@@ -13,6 +13,7 @@ STORE = Path("/nix/store")
 SEEDS = {"x86_64-darwin": "amd64", "aarch64-darwin": "aarch64"}
 MES = "mes-0.28.tar.gz"
 MAKE = "make-4.4.1.tar.gz"
+EXPAND = "darwin-stage0-expand-response-params"
 COREUTILS = "darwin-stage0-coreutils"
 COREUTILS_PATCHES = (
     "modechange.patch",
@@ -88,7 +89,7 @@ NATIVE = {
     native("m2"): ("compare", "@m2-1", "@m2-2", "out"),
 }
 NATIVE[native("expand-response-params")] = ("install", "@expand", "=expand-response-params", "out")
-for name, source in (("install", "install.c"), ("expand", "expand-response-params.c")):
+for name, source in (("install", "install.c"), ("expand", "../expand-response-params.c")):
     NATIVE[native(f"{name}-c")] = ("catm", "out", ARM_C, source)
 for name, compiler, source in (
     ("m2-1", "m2-0", "m2-c"),
@@ -126,6 +127,7 @@ EDGES = {
     MAKE: set(),
     **{src: set() for src in COREUTILS_FILES},
     COREUTILS: {"darwin-stage0-make", *COREUTILS_FILES},
+    EXPAND: {"darwin-stage0-tools"},
     "darwin-stage0-make": {"darwin-stage0-cc", MAKE},
     **{src: set() for src in GCC46_SOURCES},
     "darwin-stage0-gcc46-frontends": {"darwin-stage0-make", *GCC46_SOURCES},
@@ -401,9 +403,24 @@ def audit(data, target, system, seed_system=None):
             files[name] = coreutils_inputs(script, sources, env, outputs)
             continue
         tree = store_path(env["inputs"])
+        recipe = "builder.sh"
+        if name == EXPAND:
+            recipe = "intel-expand.sh"
+            parent = graph[store_path(next(iter(deps)))]["env"]
+            check(
+                env["tools"] == parent["out"] and env["inputs"] == parent["inputs"],
+                "wrong Intel wrapper tools",
+            )
+            src = store_path(env["src"])
+            check(
+                src in sources
+                and src.read_bytes() == (ROOT / "nix/stage0/expand-response-params.c").read_bytes(),
+                "wrong Intel wrapper source",
+            )
+            sources.remove(src)
         check(sources == {script, tree}, f"unexpected source inputs for {name}")
         check(
-            script.read_bytes() == (ROOT / "nix/stage0/builder.sh").read_bytes(),
+            script.read_bytes() == (ROOT / "nix/stage0" / recipe).read_bytes(),
             f"unexpected script for {name}",
         )
         files[name] = text_tree(tree)

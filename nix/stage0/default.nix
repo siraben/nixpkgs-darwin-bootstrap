@@ -127,6 +127,19 @@ let
         "nix/tools/macho-patcher.M1"
       ];
     };
+    expand-response-params =
+      derivation {
+        name = "darwin-stage0-expand-response-params";
+        inherit system tools;
+        inherit (tools) inputs;
+        src = ./expand-response-params.c;
+        builder = "/bin/sh";
+        args = [ ./intel-expand.sh ];
+        __impureHostDeps = host.files;
+      }
+      // {
+        meta.mainProgram = "expand-response-params";
+      };
     mes = stage "darwin-stage0-mes" {
       parents = [ tools ];
       tools = host.archives;

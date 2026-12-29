@@ -111,7 +111,7 @@ let
     m2 = run "m2" compare [ m2-1 m2-2 out ];
 
     install = program "install" ./install.c;
-    expand = program "expand" ./expand-response-params.c;
+    expand = program "expand" ../expand-response-params.c;
     expand-response-params = (run "expand-response-params" install [
       expand "expand-response-params" out
     ]) // { meta.mainProgram = "expand-response-params"; };
