@@ -15,6 +15,7 @@ typedef struct DIR DIR;
 struct dirent { unsigned long d_ino; unsigned long d_seekoff; unsigned short d_reclen; unsigned short d_namlen; unsigned char d_type; char d_name[1024]; };
 DIR *opendir(const char *);
 struct dirent *readdir(DIR *);
+int dirfd(DIR *);
 int closedir(DIR *);
 #ifdef __cplusplus
 }

@@ -889,12 +889,78 @@ void *getpwnam(const char *name) { return 0; }
 void *getpwuid(unsigned int uid) { return 0; }
 void *getgrnam(const char *name) { return 0; }
 void *getgrgid(unsigned int gid) { return 0; }
-struct boot_dirent { unsigned long d_ino; unsigned long d_seekoff; unsigned short d_reclen; unsigned short d_namlen; unsigned char d_type; char d_name[1024]; };
-struct boot_DIR { int fd; long base; long size; long pos; char buf[8192]; struct boot_dirent ent; };
-void *opendir(const char *name) { struct boot_DIR *d; int fd = open(name, 0, 0); if (fd < 0) return 0; d = malloc(sizeof(*d)); if (!d) { close(fd); return 0; } d->fd = fd; d->base = 0; d->size = 0; d->pos = 0; return d; }
-void *readdir(void *dir) { struct boot_DIR *d = dir; struct boot_dirent *src; int i; long n; if (!d) return 0; if (d->pos >= d->size) { n = sys_getdirentries64(d->fd, d->buf, sizeof(d->buf), &d->base); if (n <= 0) return 0; d->size = n; d->pos = 0; } src = (struct boot_dirent *)(d->buf + d->pos); if (src->d_reclen == 0) return 0; d->pos += src->d_reclen; d->ent.d_ino = src->d_ino; d->ent.d_seekoff = src->d_seekoff; d->ent.d_reclen = src->d_reclen; d->ent.d_namlen = src->d_namlen; d->ent.d_type = src->d_type; for (i = 0; i < 1023 && i < d->ent.d_namlen; i++) d->ent.d_name[i] = src->d_name[i]; d->ent.d_name[i] = 0; return &d->ent; }
-int closedir(void *dir) { struct boot_DIR *d = dir; int r; if (!d) return -1; r = close(d->fd); free(d); return r; }
-int dirfd(void *dir) { return -1; }
+/* getdirentries64 returns variable-length records. Each begins with
+ * the same fields as struct dirent in the bootstrap headers. */
+struct boot_dirent {
+    unsigned long d_ino;
+    unsigned long d_seekoff;
+    unsigned short d_reclen;
+    unsigned short d_namlen;
+    unsigned char d_type;
+    char d_name[1024];
+};
+
+struct boot_DIR {
+    int fd;
+    long base;
+    long size;
+    long pos;
+    char buf[8192];
+};
+
+void *opendir(const char *name) {
+    int fd = open(name, 0x01100000, 0); /* O_DIRECTORY | O_CLOEXEC */
+    if (fd < 0) return 0;
+
+    struct boot_DIR *d = malloc(sizeof(*d));
+    if (!d) {
+        close(fd);
+        errno = 12; /* ENOMEM */
+        return 0;
+    }
+    d->fd = fd;
+    d->base = d->size = d->pos = 0;
+    return d;
+}
+
+int dirfd(void *dir) {
+    struct boot_DIR *d = dir;
+    if (!d) return checked(-9); /* EBADF */
+    return d->fd;
+}
+
+void *readdir(void *dir) {
+    struct boot_DIR *d = dir;
+    if (dirfd(d) < 0) return 0;
+    if (d->pos == d->size) {
+        long n = checked(sys_getdirentries64(d->fd, d->buf, sizeof(d->buf), &d->base));
+        if (n <= 0) return 0;
+        d->size = n;
+        d->pos = 0;
+    }
+
+    /* The entry remains valid until the next call on this stream. */
+    struct boot_dirent *entry = (struct boot_dirent *)(d->buf + d->pos);
+    long header = entry->d_name - (char *)entry;
+    long remaining = d->size - d->pos;
+    if (remaining <= header || entry->d_reclen > remaining ||
+        entry->d_reclen <= header + entry->d_namlen ||
+        entry->d_namlen >= sizeof(entry->d_name)) {
+        errno = 5; /* EIO */
+        return 0;
+    }
+    d->pos += entry->d_reclen;
+    return entry;
+}
+
+int closedir(void *dir) {
+    int fd = dirfd(dir);
+    if (fd < 0) return -1;
+    int result = checked(close(fd));
+    free(dir);
+    return result;
+}
+
 int execve(const char *path, char *const argv[], char *const envp[]) { long r = sys_execve(path, argv, envp); if (r < 0) { errno = -r; return -1; } return r; }
 int execv(const char *path, char *const argv[]) { return execve(path, argv, environ); }
 int execl(const char *path, const char *arg, ...) { char *argv[2]; argv[0] = (char *)arg; argv[1] = 0; return execv(path, argv); }

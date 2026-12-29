@@ -1,4 +1,5 @@
 /* The bootstrap libc must run both Make and the GCC code generators. */
+#include <dirent.h>
 #include <stdio.h>
 #include <math.h>
 #include <string.h>
@@ -51,6 +52,17 @@ static int check_streams(void)
     if (info.st_mtime != times.modtime) return 25;
     if (rename("missing-input", "test-data") != -1 || errno != ENOENT) return 26;
     if (stat("test-data", &info) || info.st_size != 3) return 27;
+
+    if (opendir("test-data") || errno != ENOTDIR) return 31;
+    DIR *dir = opendir(".");
+    if (!dir || fstat(dirfd(dir), &info) || !S_ISDIR(info.st_mode)) return 32;
+    int found = 0;
+    struct dirent *entry;
+    errno = 0;
+    while ((entry = readdir(dir))) {
+        if (!strcmp(entry->d_name, "test-data")) found++;
+    }
+    if (errno || found != 1 || closedir(dir)) return 33;
 
     /* Calendar conversion used by touch -t, including a leap day. */
     struct tm leap = { 56, 34, 12, 29, 1, 100, 0, 0, -1 };
