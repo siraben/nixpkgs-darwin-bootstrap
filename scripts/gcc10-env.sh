@@ -1,22 +1,11 @@
-# Shared environment for the gcc-10 from-seed build (configure / make / link).
-# SOURCE this (do not execute); it expects ROOT and TARGET in the environment
-# (set by build.sh) and defines the toolchain env + standard path variables.
-# Sourced by steps 54/55 and by scripts/gcc10-build-libgcc.sh,
-# gcc10-link-cc1.sh, gcc10-relink-xgcc.sh and gcc10-resume-make.sh.
-# Env contract: ROOT required
-# (aborts if unset); TARGET defaults to $ROOT/target.
-#
-# Everything here is from the from-seed chain — nothing from the host toolchain:
-#   CC   = tcc-darwin-cc            (our tinycc-derived C compiler driver)
-#   CXX  = gcc46-cxx/bin/g++        (our from-seed gcc-4.6 g++)
-#   CPP/CXXCPP = chain preprocessors
-#   AR/RANLIB  = boot-ar/boot-ranlib (deterministic, produce ELF .a the chain reads)
-#   NM/STRIP/LIPO/OTOOL = Apple system binutils (inspection only, no codegen)
-
+# Shared host and build tools for GCC 10. The libgcc recipe selects
+# Darwin binary tools separately for the target archive.
 ROOT="${ROOT:?gcc10-env.sh: ROOT must be set}"
 TARGET="${TARGET:-$ROOT/target}"
 
-# Standard locations for the gcc-10 build.
+export TARGET
+export PATH="$TARGET/bin:/usr/bin:/bin"
+export BOOT_AR="$TARGET/bin/boot-ar"
 GCC10_SRC="$TARGET/gcc10-source"
 GCC10_BUILD="$TARGET/work/gcc10-all-gcc/build"
 GCC10_INSTALL="$TARGET/work/gcc10-all-gcc/install"
@@ -54,7 +43,7 @@ export CFLAGS="-O0 $GCC10_GGC"
 # these scripts are faithful even when run standalone (outside build.sh's PATH).
 export MAKE="${MAKE:-$TARGET/bin/make}"
 
-export AR="$ROOT/scripts/boot-ar"
+export AR="$BOOT_AR"
 export RANLIB="$ROOT/scripts/boot-ranlib"
 export AR_FOR_BUILD="$AR"
 export RANLIB_FOR_BUILD="$RANLIB"
@@ -62,3 +51,17 @@ export NM=/usr/bin/nm
 export STRIP=/usr/bin/strip
 export LIPO=/usr/bin/lipo
 export OTOOL=/usr/bin/otool
+
+# Use the compiler's own make targets. GCC_PASSES keeps the driver's
+# built-in specs, and STMP_FIXINC leaves the bootstrap headers untouched.
+gcc10_build_make() (
+    cd "$GCC10_BUILD"
+    jobs=${BOOT_GCC10_JOBS:-1}
+    case "$jobs" in ''|0|*[!0-9]*) echo "invalid GCC 10 parallelism: $jobs" >&2; exit 2 ;; esac
+    exec "$MAKE" "$@" -j"$jobs" MAKEINFO=true \
+        "TARGET-gcc=cc1 xgcc libgcc-support" GCC_PASSES=xgcc STMP_FIXINC= \
+        NATIVE_SYSTEM_HEADER_DIR="$GCC10_SYS" \
+        CPP="$CPP" CXXCPP="$CXXCPP" AR="$AR" RANLIB="$RANLIB" NM="$NM" \
+        AR_FOR_BUILD="$AR_FOR_BUILD" RANLIB_FOR_BUILD="$RANLIB_FOR_BUILD" \
+        CFLAGS="$CFLAGS" CXXFLAGS="$CXXFLAGS"
+)

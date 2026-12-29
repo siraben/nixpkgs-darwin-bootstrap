@@ -43,10 +43,10 @@ case "$TARGET_ROOT" in
 esac
 
 # A clean campaign must not inherit partial-build controls or external caches.
-unset BOOT_START_FROM BOOT_STOP_AFTER BOOT_METRICS_DIR BOOT_ALLOW_STUB_LIBGCC
+unset BOOT_START_FROM BOOT_STOP_AFTER BOOT_METRICS_DIR
 unset MAKE GCC10_BUILD TCC_DARWIN_CACHE_DIR SDKROOT MACOSX_DEPLOYMENT_TARGET
 unset CONFIG_SITE CC CXX CPP CXXCPP CFLAGS CXXFLAGS AR RANLIB CFLAGS_FOR_TARGET
-export BOOT_ALLOW_STUB_LIBGCC=0 BOOT_METRICS=0
+export BOOT_METRICS=0
 export BOOT_SIGN_EXECUTABLES="${BOOT_SIGN_EXECUTABLES:-0}"
 
 mkdir -p "$LOGDIR/accepted"
@@ -87,8 +87,6 @@ benchmark_record_input_tree "$LOGDIR/shell-input-files.tsv" \
   "$ROOT/scripts/gcc10-build-libgcc.sh" \
   "$ROOT/scripts/gcc10-env.sh" \
   "$ROOT/scripts/gcc10-goal-test.sh" \
-  "$ROOT/scripts/gcc10-link-cc1.sh" \
-  "$ROOT/scripts/gcc10-relink-xgcc.sh" \
   "$ROOT/scripts/gxx-cpp" \
   "$ROOT/scripts/build-gcc46.sh" \
   "$ROOT/scripts/build-gnumake.sh" \

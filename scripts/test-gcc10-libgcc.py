@@ -18,9 +18,6 @@ class LibgccTests(unittest.TestCase):
             libgcc = build / "x86_64-apple-darwin/libgcc"
             gcc.mkdir(parents=True)
             libgcc.mkdir(parents=True)
-            (target / "gcc10-source").mkdir()
-            (gcc / "Makefile").write_text("# fixture\n")
-            (gcc / "gcov").write_text("#!/bin/sh\nexit 0\n")
             (gcc / "libgcc.a").write_bytes(b"previous installed archive")
             (libgcc / "libgcc.a").write_bytes(b"stale incomplete archive")
             make = target / "fake-make"
@@ -39,7 +36,6 @@ class LibgccTests(unittest.TestCase):
             )
             self.assertEqual(result.returncode, 19 if configure_failure else 23, result.stderr)
             self.assertEqual((gcc / "libgcc.a").read_bytes(), b"previous installed archive")
-            self.assertNotIn("installed real core", result.stdout)
             if not configure_failure:
                 arguments = (target / "make-args").read_text().splitlines()
                 self.assertIn("libgcc.a", arguments)

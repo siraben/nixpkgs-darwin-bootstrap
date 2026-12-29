@@ -43,7 +43,7 @@ class ResumeTests(unittest.TestCase):
             actual = dict(line.split("=", 1) for line in (build / "env.txt").read_text().splitlines())
             self.assertEqual(actual["CC"], str(target / "bin/tcc-darwin-cc"))
             self.assertEqual(actual["CXX"], str(target / "gcc46-cxx/bin/g++"))
-            self.assertEqual(actual["AR_FOR_BUILD"], str(root / "scripts/boot-ar"))
+            self.assertEqual(actual["AR_FOR_BUILD"], str(target / "bin/boot-ar"))
             self.assertEqual(actual["TCC_DARWIN_CACHE_DIR"], str(target / "work/.tcc-darwin-archive-cache"))
             self.assertEqual(actual["GCC10_BUILD"], str(build))
             self.assertEqual(actual["MACOSX_DEPLOYMENT_TARGET"], "10.6")
@@ -51,7 +51,9 @@ class ResumeTests(unittest.TestCase):
             self.assertEqual(arguments[:3], ["all-gcc", "-j1", "MAKEINFO=true"])
             self.assertIn("CXXFLAGS=" + actual["CXXFLAGS"], arguments)
             self.assertIn("NATIVE_SYSTEM_HEADER_DIR=" + actual["GCC10_SYS"], arguments)
-            self.assertEqual(makefile.read_text(), f"AR = {root}/scripts/boot-ar\n")
+            self.assertIn("TARGET-gcc=cc1 xgcc libgcc-support", arguments)
+            self.assertEqual(makefile.read_text(), "AR = ar\n")
+            self.assertFalse((build / "gcc/gcov-tool").exists())
 
     def test_default_target(self):
         self.check_resume(False)

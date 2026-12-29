@@ -1,35 +1,9 @@
 #!/bin/sh
-## Darwin bootstrap driver — no Nix, no bootstrap-tools, no clang.
-##
-## Iterates steps/*.sh alphabetically.  Each step expects PATH to
-## include both /usr/bin (for the system shell utilities at startup)
-## and target/bin (for prior-phase binaries).  Steps write into
-## target/bin and target/share.
-##
-## Trust anchors:
-##   - seed/hex0-amd64-darwin       (4 KB Mach-O committed bytes)
-##   - sources/*                    (committed auditable text: stage0-posix,
-##                                   the hand-written tools, patches, scripts)
-##   - tarballs/*                   (upstream mes/gcc-4.6/gcc-10 release tarballs,
-##                                   NOT committed — fetched by scripts/fetch-
-##                                   sources.sh and rechecked before extraction)
-##   - /bin/sh, bash and POSIX utils (Apple-signed system components: sh, bash,
-##                                   make,
-##                                   tar, cp, nm, system cc/ld for the final
-##                                   goal-test exe link — the chain has no native
-##                                   Mach-O exe linker)
-##   - host source-prep tools       (NOT yet ported to the chain in the shell
-##                                   track: host awk for the early M1 code/data
-##                                   splits; host python3 in step 53b and host
-##                                   perl in steps 15/45/48/49/51 and
-##                                   scripts/phase13-* for deterministic text
-##                                   edits;
-##                                   committed patches are applied by chain-built
-##                                   boot-patch from step 14b; host /usr/bin/cc
-##                                   + ar for the libgcc
-##                                   EH/unwind stub archive in step 55 — see
-##                                   docs/REVIEW.md / docs/STATUS.md)
-##   - Darwin kernel + /usr/lib/dyld
+# Replay the x86_64 Darwin bootstrap in step order. Nix is optional.
+# The shell path uses the 4 KiB seed, checked-in sources and pinned
+# archives. Darwin provides the runtime, shell utilities, optional
+# signing and the Mach-O tools for the GCC 10 target runtime.
+# See README.md for the build boundary and the separate goal test.
 set -eu
 
 export PATH=/usr/bin:/bin LC_ALL=C LANG=C
