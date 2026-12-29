@@ -18,6 +18,7 @@ BASH = "darwin-stage0-bash"
 BYACC = "darwin-stage0-byacc"
 BYACC_SRC = "byacc-20260126.tgz"
 COREUTILS = "darwin-stage0-coreutils"
+FILE_TOOLS = "darwin-stage0-file-tools"
 COREUTILS_PATCHES = (
     "modechange.patch",
     "mbstate.patch",
@@ -41,6 +42,14 @@ PACKAGE_INPUTS = {
         "tools": ("darwin-stage0-text-tools",),
         "src": (BYACC_SRC,),
     },
+    FILE_TOOLS: {
+        "tools": ("darwin-stage0-text-tools",),
+        "byacc": (BYACC,),
+        "coreutils": (COREUTILS,),
+        "diffutils": ("diffutils-2.7.tar.gz",),
+        "gzip": ("gzip-1.2.4.tar.gz",),
+        "tar": ("tar-1.12.tar.gz",),
+    },
     BASH: {
         "tools": ("darwin-stage0-text-tools",),
         "byacc": (BYACC,),
@@ -57,6 +66,7 @@ PACKAGE_FILES = {
             "nix/patches/coreutils-hash-no-float.patch",
         ),
     },
+    FILE_TOOLS: {"script": ("nix/file-tools/build.sh",)},
     BYACC: {"script": ("nix/byacc/build.sh",)},
     BASH: {
         "script": ("nix/bash/build.sh",),
@@ -368,7 +378,7 @@ def audit(data, target, system, seed_system=None):
         host = set(env.get("__impureHostDeps", "").split())
         if name.startswith("darwin-stage0-gcc46") or name == BASH:
             allowed = HOST | CONFIGURE
-        elif name in {"darwin-stage0-text-tools", BYACC}:
+        elif name in {"darwin-stage0-text-tools", BYACC, FILE_TOOLS}:
             allowed = HOST
         else:
             allowed = HOST | {"/usr/bin/grep"}

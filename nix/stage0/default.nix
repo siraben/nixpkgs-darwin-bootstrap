@@ -214,6 +214,14 @@ let
     };
     coreutils = import ../coreutils { inherit system make; };
     byacc = import ../byacc { inherit system text-tools; };
+    file-tools = import ../file-tools {
+      inherit
+        system
+        text-tools
+        byacc
+        coreutils
+        ;
+    };
     bash = import ../bash {
       inherit
         system

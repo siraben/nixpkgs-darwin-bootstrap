@@ -33,3 +33,6 @@ bd4360b401d38507e358783dcad8536a99c6789f0d3a5bd0cfb8c4a34144696c  https://ftp.gn
 ae715d76c50341d7d7095e9a8d2eeed1ca9546152c2ac7289206f90cf30ac697  https://ftp.gnu.org/gnu/bash/bash-5.3-patches/bash53-018
 a25c581e4d0057dea3833918438a930e2e86ee4c6dc17fe15267b7f04cbc4e3d  https://ftp.gnu.org/gnu/bash/bash-5.3-patches/bash53-019
 df217ed3a9122aa2286d9b67bbe348661b6a9db262b580c29150dae55d532896  https://ftp.gnu.org/gnu/bash/bash-5.3-patches/bash53-020
+d5f2489c4056a31528e3ada4adacc23d498532b0af1a980f2f76158162b139d6  https://ftp.gnu.org/gnu/diffutils/diffutils-2.7.tar.gz
+1ca41818a23c9c59ef1d5e1d00c0d5eaa2285d931c0fb059637d7c0cc02ad967  https://ftp.gnu.org/gnu/gzip/gzip-1.2.4.tar.gz
+c6c37e888b136ccefab903c51149f4b7bd659d69d4aea21245f61053a57aa60a  https://ftp.gnu.org/gnu/tar/tar-1.12.tar.gz
