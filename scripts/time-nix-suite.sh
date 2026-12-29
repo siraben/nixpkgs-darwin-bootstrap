@@ -13,15 +13,23 @@ STAMP="$(date +%Y%m%d-%H%M%S)"
 LOGDIR="${LOGDIR:-/private/tmp/nixpkgs-darwin-bootstrap-nix-$PROFILE-$SYSTEM-$STAMP}"
 
 case "$RUNS" in
-  ''|*[!0-9]*|0) echo "RUNS must be a positive integer" >&2; exit 2 ;;
+  '' | *[!0-9]* | 0)
+    echo "RUNS must be a positive integer" >&2; exit 2
+    ;;
 esac
 case "$MAX_ATTEMPTS" in
-  ''|*[!0-9]*|0) echo "MAX_ATTEMPTS must be a positive integer" >&2; exit 2 ;;
+  '' | *[!0-9]* | 0)
+    echo "MAX_ATTEMPTS must be a positive integer" >&2; exit 2
+    ;;
 esac
-[ "$MAX_ATTEMPTS" -ge "$RUNS" ] || { echo "MAX_ATTEMPTS must be at least RUNS" >&2; exit 2; }
+[ "$MAX_ATTEMPTS" -ge "$RUNS" ] || {
+  echo "MAX_ATTEMPTS must be at least RUNS" >&2; exit 2
+}
 case "$PROFILE" in
-  stages|e2e) ;;
-  *) echo "PROFILE must be stages or e2e" >&2; exit 2 ;;
+  stages | e2e) ;;
+  *)
+    echo "PROFILE must be stages or e2e" >&2; exit 2
+    ;;
 esac
 
 mkdir -p "$LOGDIR/accepted"
@@ -53,27 +61,21 @@ while ((accepted < RUNS)); do
   start_ns="$(date +%s%N)"
   echo "== Nix $PROFILE attempt $attempt (accepted $accepted/$RUNS) =="
 
-  set +e
-  if [ "$PROFILE" = e2e ]; then
-    MODE=fresh \
-    SYSTEM="$SYSTEM" \
-    LOGDIR="$run_dir" \
-    STAGES_FILE="$final_stage_file" \
-    DELETE_STAGES_FILE="$ROOT/scripts/nix-bootstrap-stages.txt" \
-    NIX_MAX_JOBS="${NIX_MAX_JOBS:-1}" \
-    NIX_CORES="${NIX_CORES:-4}" \
-      sh "$ROOT/scripts/time-nix-e2e.sh"
-    rc=$?
-  else
-    MODE=rebuild \
-    SYSTEM="$SYSTEM" \
-    LOGDIR="$run_dir" \
-    NIX_MAX_JOBS="${NIX_MAX_JOBS:-1}" \
-    NIX_CORES="${NIX_CORES:-4}" \
-      sh "$ROOT/scripts/time-nix-e2e.sh"
-    rc=$?
-  fi
-  set -e
+  # Time one request for the entire seed-dependent chain, or check
+  # the reproducibility of each existing output individually.
+  case "$PROFILE" in
+    e2e)
+      mode=fresh
+      stages=$final_stage_file
+      ;;
+    stages)
+      mode=rebuild
+      stages=$ROOT/scripts/nix-bootstrap-stages.txt
+      ;;
+  esac
+  rc=0
+  MODE="$mode" SYSTEM="$SYSTEM" LOGDIR="$run_dir" STAGES_FILE="$stages" \
+    sh "$ROOT/scripts/time-nix-e2e.sh" || rc=$?
 
   ended="$(date -Iseconds)"
   end_ns="$(date +%s%N)"

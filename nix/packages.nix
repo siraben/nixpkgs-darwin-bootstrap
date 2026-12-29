@@ -11,13 +11,14 @@
   perl,
   runCommand,
   stdenv,
+  seedTag ? "",
 }:
 let
   inherit (stdenv) hostPlatform;
   supportedSystems = [ "x86_64-darwin" ];
   root = ./.;
   sources = import ./sources.nix;
-  stages = import ./stage0/intel-packages.nix;
+  stages = import ./stage0/intel-packages.nix { inherit seedTag; };
 
   # Each recipe declares the subset of these inputs it uses. Keep the
   # compiler that builds Hello for comparison outside the bootstrap.

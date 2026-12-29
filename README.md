@@ -319,15 +319,15 @@ The timing harnesses require three quiet preflight observations and reject an
 attempt if monitored background services or a competing `nix build` appear
 during the workload.  They also require AC power, lock the active `pmset`
 power-mode value before environment capture, and reject any power-source or
-power-mode transition.  `PROFILE=e2e` deletes only its evaluated, closed set of
-project output paths and exact `.drv` plans, then re-evaluates those plans
-before timing.  It refuses to proceed when an outside output or derivation
-referrer exists.  `PROFILE=stages` proves every measured output is already
-valid before monitoring starts and fails rather than folding missing
-dependencies into an isolated-stage sample.  Raw accepted and rejected
-attempts remain in the printed log directory.  Per-workload `vm_stat`, swap
-usage, and memory-pressure snapshots expose cache and memory state; fresh output
-deletion is not presented as a privileged cold-cache purge.
+power-mode transition.
+
+`PROFILE=e2e` gives the verified hex0 output a new name for each run.
+Nix rebuilds every consumer of that seed. Archive inputs, unpacked GCC
+sources and the Nixpkgs Hello control can remain cached. Each attempt
+records the evaluated derivations in `plan.tsv` and their initial cache
+state in `cache.tsv`. `PROFILE=stages` uses `--rebuild` on existing outputs.
+Both modes leave the store and the Darwin file cache intact.
+
 Because shell builds consume the working tree rather than a Git flake revision,
 their harness records the mode, size, and SHA-256 of every effective file under
 `build.sh`, `seed/`, `sources/`, and `steps/`, following source symlinks.  This

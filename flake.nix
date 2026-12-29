@@ -36,6 +36,10 @@
         pkgs.callPackage ./nix/packages.nix { };
     in
     {
+      # Give a timed Intel run a distinct seed path without changing the
+      # source or digest. Every derivation consuming that seed must rebuild.
+      lib.freshBootstrap = seedTag: (bootstrapFor "x86_64-darwin").override { inherit seedTag; };
+
       packages = forAllSystems (
         system:
         let

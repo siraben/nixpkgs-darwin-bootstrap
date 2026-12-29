@@ -1,9 +1,12 @@
 # Expose the tools under the conventional package names. In particular,
 # both GCC routes use the very same cc1 and cc1plus files. This part of
 # the graph is independent of stdenv, the SDK and Nixpkgs' binary tools.
+{
+  seedTag ? "",
+}:
 let
   system = "x86_64-darwin";
-  stage = import ./. { inherit system; };
+  stage = import ./. { inherit system seedTag; };
   host = import ./host-tools.nix;
   # The porting helper and M1 edition of the patcher are useful for
   # inspecting the hand-written sources. They depend on the early tools

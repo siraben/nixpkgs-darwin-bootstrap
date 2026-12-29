@@ -314,30 +314,22 @@ changes from silently changing either compiler work or its interpretation.
   (`BENCHMARK_MIN_AVAILABLE_KIB` overrides the threshold).  A low-space run
   fails before timing rather than becoming a performance sample.
 - The same boundaries retain `vm_stat`, `vm.swapusage`, and
-  `memory_pressure -Q` snapshots outside the timed interval.  “Fresh” means the
-  declared build outputs and derivation plans were deleted; it does not claim a
-  cold Darwin VM/APFS cache.  No privileged cache purge is performed.
-  Sample-order drift and the recorded swap and
-  inactive/speculative/purgeable-page state must therefore be inspected with
-  the dispersion statistics rather than silently treating cache warmth as
-  controlled.
+  `memory_pressure -Q` snapshots outside the timed interval. The Darwin
+  file cache can stay warm across builds. Compare the observed memory
+  pressure and swap usage alongside the run times.
 - `time-nix-e2e.sh` records sandbox, substitution, job/core settings, output
   hashes and sizes, and client resource use.  Nix CPU/RSS fields are labeled
   client-side because daemon builders are separate processes.
 - Nix builder logs are retained by the daemon and exported after the timed
   interval.  Streaming them through the client is opt-in, so terminal and log
   transport I/O are not mislabeled as compiler cost.
-- Nix “fresh” mode deletes only an explicit closed set of project outputs and
-  their exact evaluated `.drv` plans.  Nix requires the latter because each
-  plan refers to its own output; the harness re-evaluates the plans before the
-  timer starts.  It refuses deletion if an outside output or derivation
-  referrer exists and proves that every enumerated output is invalid before
-  starting.  Nyacc and both TinyCC source-preparation outputs are explicitly
-  included.
-- `time-nix-suite.sh` uses `--rebuild` for isolated stage cost and safe scoped
-  deletion for end-to-end cost.  Rebuild mode proves that every requested
-  output is valid before monitoring starts and fails closed rather than
-  silently including a missing dependency closure in a stage sample.
+- A fresh Nix run assigns a unique name to the same fixed-output hex0
+  build. The seed hash and output NAR hash remain pinned. Nix rebuilds
+  the seed and its consumers, including both GCC 16 builds. The two
+  GCC source trees and the Nixpkgs Hello control can be shared.
+- The harness resolves the measured derivations once in `plan.tsv`,
+  records their initial state in `cache.tsv` and builds those paths.
+  Rebuild mode requires valid outputs before timing each stage.
 - `benchmark-lib.sh` waits for three observations with at least 80% CPU idle,
   no active competing `nix build` client, no more than 5% Spotlight CPU, and no
   more than 5% aggregate CPU from background-service classes observed to

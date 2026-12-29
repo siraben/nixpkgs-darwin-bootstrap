@@ -3,11 +3,12 @@
 {
   system ? "x86_64-darwin",
   seedSystem ? system,
+  seedTag ? "",
 }:
 let
   host = import ./host-tools.nix;
   upstream = import ../archives.nix;
-  raw = import ../stage0-posix/hex0-raw.nix { inherit system seedSystem; };
+  raw = import ../stage0-posix/hex0-raw.nix { inherit system seedSystem seedTag; };
   root = ../..;
   startsWith = prefix: string: builtins.substring 0 (builtins.stringLength prefix) string == prefix;
   source =
