@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # regen-preported.sh — regenerate the committed pre-ported Darwin sources
 # from upstream stage0-posix.  Run this at design-time whenever
-# stage0Sources is bumped or nix/tools/macho-patcher.M1 changes.  The Nix
+# stage0Sources changes.  The Nix
 # build itself never invokes this — it consumes the committed outputs
 # directly, keeping the build closure free of awk/perl/python.
 #
@@ -9,7 +9,6 @@
 #   M2libc/amd64/catm_AMD64_darwin_body.hex2  — port of catm_AMD64.hex2
 #   M2libc/amd64/M0_AMD64_darwin_body.hex2    — port of M0_AMD64.hex2
 #   M2libc/amd64/cc_arch-0-darwin.hex2        — M0-expanded + ported cc_amd64.M1
-#   tools/macho-patcher-m0.M1                 — M0-friendly form of macho-patcher.M1
 #
 # Each port is a deterministic set of fixed-string substitutions that
 # turn Linux SysV syscalls into Darwin equivalents.  See the per-port
@@ -57,12 +56,3 @@ awk -f scripts/stage0/port-cc-arch-darwin.awk \
   "$tmp/cc_arch-0-linux.hex2" \
   > M2libc/amd64/cc_arch-0-darwin.hex2
 echo "  wrote M2libc/amd64/cc_arch-0-darwin.hex2"
-
-# 4. macho-patcher M0 form
-awk -f scripts/stage0/m1-to-m0-syntax.awk \
-  tools/macho-patcher.M1 \
-  > tools/macho-patcher-m0.M1
-echo "  wrote tools/macho-patcher-m0.M1"
-
-echo
-echo "Now: git add the four files above and commit."

@@ -25,7 +25,7 @@ M1 \
 hex2 \
     --architecture amd64 \
     --little-endian \
-    --base-address 0x1000000 \
+    --base-address 0x600000 \
     -f "$SOURCES/stage0-posix/M2libc/amd64/MACHO-amd64-lowdata.hex2" \
     -f tcc.hex2 \
     -o tcc

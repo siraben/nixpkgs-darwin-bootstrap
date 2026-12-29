@@ -21,6 +21,6 @@ done
     -f "$MES_PREFIX/lib/x86_64-mes/x86_64.M1" \
     -f "$MES_PREFIX/lib/darwin/x86_64-mes-mescc/crt1-libc.M1" \
     -f puts-smoke-combined.M1 -o puts-smoke.hex2
-"$HEX2" --architecture amd64 --little-endian --base-address 0x1000000 \
+"$HEX2" --architecture amd64 --little-endian --base-address 0x600000 \
     -f "$MACHO_HEADER" -f puts-smoke.hex2 -o puts-smoke
 "$MACHO_PATCHER" m2-segments puts-smoke.hex2 puts-smoke

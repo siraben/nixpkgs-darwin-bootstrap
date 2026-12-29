@@ -116,11 +116,10 @@ let
         "sources/MACHO-amd64-catm-header.hex2"
         "sources/MACHO-amd64-lowdata.hex2"
         "sources/MACHO-amd64.hex2"
-        "sources/amd64_byte_defs.M1"
         "sources/amd64_defs.M1"
         "sources/catm_AMD64_darwin_body.hex2"
         "sources/cc_arch-0-darwin.hex2"
-        "sources/macho-patcher-m0.M1"
+        "sources/macho-patcher.M1"
         "sources/tools/boot-patch.c"
         "sources/tools/m1-split.c"
         "nix/hex0/sources/hex1_AMD64_darwin.hex0"
@@ -128,7 +127,7 @@ let
         "nix/bootstrap/m1-split.c"
         "nix/tools/templates/MACHO-amd64-catm-header.hex2"
         "nix/tools/templates/MACHO-amd64-lowdata.hex2"
-        "nix/tools/macho-patcher-m0.M1"
+        "nix/tools/macho-patcher.M1"
       ];
     };
     mes = stage "darwin-stage0-mes" {
