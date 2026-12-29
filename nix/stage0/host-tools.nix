@@ -35,6 +35,7 @@
     "/usr/bin/mktemp"
     "/usr/bin/readlink"
   ];
+  coreutils = [ "/usr/bin/stat" ];
   objects = [
     "/usr/bin/od"
     "/usr/bin/tr"

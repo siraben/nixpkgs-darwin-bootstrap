@@ -57,7 +57,6 @@ let
     ];
 
   packages = stages // {
-    coreutils-boot = call ./coreutils;
     gcc46-source = gccSource sources.gcc46Version [
       sources.gcc46Tarball
       sources.gcc46GmpTarball

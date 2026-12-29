@@ -200,6 +200,7 @@ let
           "nix/tinycc/fixtures"
         ];
     };
+    coreutils = import ../coreutils { inherit system make; };
     gcc46-frontends = stage "darwin-stage0-gcc46-frontends" {
       parents = [ make ];
       tools = gccTools ++ host.archives;

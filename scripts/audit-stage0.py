@@ -13,6 +13,17 @@ STORE = Path("/nix/store")
 SEEDS = {"x86_64-darwin": "amd64", "aarch64-darwin": "aarch64"}
 MES = "mes-0.28.tar.gz"
 MAKE = "make-4.4.1.tar.gz"
+COREUTILS = "darwin-stage0-coreutils"
+COREUTILS_PATCHES = (
+    "modechange.patch",
+    "mbstate.patch",
+    "ls-strcmp.patch",
+    "touch-dereference.patch",
+    "expr-strcmp.patch",
+    "sort-locale.patch",
+    "uniq-fopen.patch",
+)
+COREUTILS_FILES = {"coreutils-5.0.tar.gz", "main.mk", *COREUTILS_PATCHES}
 NYACC = "nyacc-4.0.0.tar.gz"
 GCC46_SOURCES = {"gcc-4.6.4.tar.bz2", "gmp-4.3.2.tar.bz2", "mpfr-2.4.2.tar.bz2", "mpc-0.8.1.tar.gz"}
 
@@ -113,6 +124,8 @@ EDGES = {
     "hex0-raw": set(),
     MES: set(),
     MAKE: set(),
+    **{src: set() for src in COREUTILS_FILES},
+    COREUTILS: {"darwin-stage0-make", *COREUTILS_FILES},
     "darwin-stage0-make": {"darwin-stage0-cc", MAKE},
     **{src: set() for src in GCC46_SOURCES},
     "darwin-stage0-gcc46-frontends": {"darwin-stage0-make", *GCC46_SOURCES},
@@ -261,6 +274,33 @@ def native_command(drv, parents, sources):
     return len(files)
 
 
+def coreutils_inputs(script, sources, env, outputs):
+    """Check the separate Coreutils builder and patch order."""
+    check(
+        env["tools"] == outputs["darwin-stage0-make"]
+        and env["src"] == outputs["coreutils-5.0.tar.gz"]
+        and env["makefile"] == outputs["main.mk"],
+        "wrong Coreutils inputs",
+    )
+    check(
+        env["patches"].split() == [outputs[p] for p in COREUTILS_PATCHES],
+        "wrong Coreutils patch sequence",
+    )
+    patches = [store_path(path) for path in env["darwinPatches"].split()]
+    check(sources == {script, *patches}, "unexpected Coreutils source inputs")
+    expected = (
+        "coreutils/build.sh",
+        "patches/coreutils-touch.patch",
+        "patches/coreutils-hash-no-float.patch",
+    )
+    for path, local in zip([script, *patches], expected, strict=True):
+        check(
+            path.read_bytes() == (ROOT / "nix" / local).read_bytes(),
+            f"unexpected content for {local}",
+        )
+    return len(expected)
+
+
 def audit(data, target, system, seed_system=None):
     seed_system = seed_system or system
     raw = "hex0-raw"
@@ -275,9 +315,12 @@ def audit(data, target, system, seed_system=None):
     graph = {store_path(k): v for k, v in drvs.items()}
     check(target in graph, f"missing root {target}")
     pins = {}
-    for line in (ROOT / "scripts/tarballs.txt").read_text().splitlines():
-        digest, url = line.split()
-        pins[url.rsplit("/", 1)[1]] = (digest, url)
+    for manifest in ("scripts/tarballs.txt", "nix/pins.txt"):
+        for line in (ROOT / manifest).read_text().splitlines():
+            digest, url = line.split()
+            filename = url.rsplit("/", 1)[1]
+            check(filename not in pins, f"duplicate pin for {filename}")
+            pins[filename] = (digest, url)
     seen = set()
     hosts = set()
     files = {}
@@ -294,6 +337,8 @@ def audit(data, target, system, seed_system=None):
         sources = {store_path(s) for s in inputs.get("srcs", drv.get("inputSrcs", []))}
         host = set(env.get("__impureHostDeps", "").split())
         allowed = HOST | CONFIGURE if name.startswith("darwin-stage0-gcc46") else HOST
+        if name == COREUTILS:
+            allowed = HOST | {"/usr/bin/stat"}
         check(host <= allowed, f"{name} unexpected host paths {sorted(host - allowed)}")
         hosts.update(host)
         for key in ("__noChroot", "__sandboxProfile", "__impure", "__structuredAttrs"):
@@ -349,6 +394,12 @@ def audit(data, target, system, seed_system=None):
             continue
         check(drv["builder"] == "/bin/sh" and len(drv["args"]) == 1, f"wrong builder for {name}")
         script = store_path(drv["args"][0])
+        if name == COREUTILS:
+            outputs = {
+                node_name(graph[store_path(d)]): graph[store_path(d)]["env"]["out"] for d in deps
+            }
+            files[name] = coreutils_inputs(script, sources, env, outputs)
+            continue
         tree = store_path(env["inputs"])
         check(sources == {script, tree}, f"unexpected source inputs for {name}")
         check(

@@ -100,6 +100,7 @@ in
   gcc46-darwin-bootstrap-src = subtree "gcc46-darwin-bootstrap-src" "${stage.gcc46-frontends}/gcc46-darwin-bootstrap-src";
   tinycc-darwin-cc = subtree "tinycc-darwin-cc" "${stage.cc}/tcc-darwin-cc-root";
   bootstrap-gnumake = stage.make;
+  coreutils-boot = stage.coreutils;
   gcc46-all-gcc = subtree "gcc46-all-gcc" "${stage.gcc46-frontends}/gcc46-all-gcc";
   gcc46-libgcc = subtree "gcc46-libgcc" "${stage.gcc46}/gcc46-libgcc";
   gcc46 = subtree "gcc46" "${stage.gcc46}/gcc46-bootstrap";
