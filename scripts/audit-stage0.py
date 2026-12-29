@@ -11,9 +11,9 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 STORE = Path("/nix/store")
 SEEDS = {"x86_64-darwin": "amd64", "aarch64-darwin": "aarch64"}
-MES = "mes-0.27.1.tar.gz"
+MES = "mes-0.28.tar.gz"
 MAKE = "make-4.4.1.tar.gz"
-NYACC = "nyacc-1.09.1.tar.gz"
+NYACC = "nyacc-4.0.0.tar.gz"
 GCC46_SOURCES = {"gcc-4.6.4.tar.bz2", "gmp-4.3.2.tar.bz2", "mpfr-2.4.2.tar.bz2", "mpc-0.8.1.tar.gz"}
 # Explicit direct edges, including fixed-output sources. In particular there
 # is no implicit allowance for a "bootstrap" package, compiler or shell.

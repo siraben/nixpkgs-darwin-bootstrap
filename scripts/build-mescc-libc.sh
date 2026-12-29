@@ -42,7 +42,7 @@ case "$variant" in
 esac
 
 export srcdest="$MES_PREFIX/" includedir="$MES_PREFIX/include" libdir="$MES_PREFIX/lib"
-export MES_STACK=6000000 MES_ARENA=60000000 MES_MAX_ARENA=60000000
+export MES_STACK=60000 MES_ARENA=60000000
 
 compile() {
     # MesCC uses the output name in string labels. Give it the canonical

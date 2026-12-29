@@ -4,7 +4,7 @@
 set -eu
 
 mes_source="$TARGET/mes-source"
-nyacc_dir="$TARGET/nyacc/share/nyacc-1.09.1"
+nyacc_dir="$TARGET/nyacc"
 work="$TARGET/work/mescc-trivial"
 rm -rf "$work"
 mkdir -p "$work"
@@ -13,33 +13,26 @@ cd "$work"
 cp "$mes_source/scripts/mescc.scm.in" mescc.scm
 chmod 444 mescc.scm
 
-## Compile m2-trivial.c → trivial.M1 via mes-m2 driving mescc.scm.
 cp "$SOURCES/mes-fixtures/m2-trivial.c" trivial.c
 
-mesLoadPath="$mes_source/module:$mes_source/mes/module:$nyacc_dir/module"
-
-## MES_STACK/MES_ARENA/MES_MAX_ARENA size the interpreter's stack and
-## heap for the mescc workload.  M1/HEX2 point mescc.scm at the chain
-## assembler and linker.  -S stops after the compile stage, so this
-## run produces M1 assembly text only.
+# Stop at assembly. The next step will link a program with a C library.
 MES_PREFIX="$mes_source" \
-    GUILE_LOAD_PATH="$mesLoadPath" \
-    MES_STACK=6000000 \
+    GUILE_LOAD_PATH="$mes_source/module:$mes_source/mes/module:$nyacc_dir/module" \
+    MES_STACK=60000 \
     MES_ARENA=60000000 \
-    MES_MAX_ARENA=60000000 \
     srcdest="$mes_source/" \
     includedir="$mes_source/include" \
     libdir="$mes_source/lib" \
     M1="$TARGET/bin/M1" \
     HEX2="$TARGET/bin/hex2" \
     mes-m2 --no-auto-compile -e main mescc.scm -- \
-      -S -I "$mes_source/include" -D HAVE_CONFIG_H=1 \
-      trivial.c -o trivial.M1 \
-    > mescc-trivial.stdout 2> mescc-trivial.stderr
+    -S -I "$mes_source/include" -D HAVE_CONFIG_H=1 \
+    trivial.c -o trivial.M1 \
+    >mescc-trivial.stdout 2>mescc-trivial.stderr
 
 test -s trivial.M1
 grep -q main trivial.M1
 
 install -d "$TARGET/share/mescc-trivial"
 cp trivial.M1 mescc.scm mescc-trivial.stdout mescc-trivial.stderr \
-   "$TARGET/share/mescc-trivial/"
+    "$TARGET/share/mescc-trivial/"

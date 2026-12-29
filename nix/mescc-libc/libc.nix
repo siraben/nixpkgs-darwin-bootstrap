@@ -1,6 +1,5 @@
 {
   mesNyacc,
-  nyaccVersion,
   hex2,
   mes-source,
   mescc-libc-probe,
@@ -17,7 +16,7 @@ in
 runCommand "mescc-${variant}-probe"
   {
     MES_PREFIX = mes-source;
-    GUILE_LOAD_PATH = "${mes-source}/module:${mes-source}/mes/module:${mesNyacc}/share/nyacc-${nyaccVersion}/module";
+    GUILE_LOAD_PATH = "${mes-source}/module:${mes-source}/mes/module:${mesNyacc}/module";
     MES = "${mes-m2}/bin/mes-m2";
     MESCC = "${mes-m2}/bin/mescc.scm";
     M1 = "${m1}/bin/M1";

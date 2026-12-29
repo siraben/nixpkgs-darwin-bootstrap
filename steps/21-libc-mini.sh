@@ -5,7 +5,7 @@
 set -eu
 
 mes_source="$TARGET/mes-source"
-nyacc_dir="$TARGET/nyacc/share/nyacc-1.09.1"
+nyacc_dir="$TARGET/nyacc"
 work="$TARGET/work/libc-mini"
 rm -rf "$work"
 mkdir -p "$work/m1"
@@ -22,9 +22,8 @@ mescc() {
       libdir="$mes_source/lib" \
       M1="$TARGET/bin/M1" \
       HEX2="$TARGET/bin/hex2" \
-      MES_STACK=6000000 \
+      MES_STACK=60000 \
       MES_ARENA=60000000 \
-      MES_MAX_ARENA=60000000 \
       mes-m2 --no-auto-compile -e main \
         "$TARGET/share/mescc-trivial/mescc.scm" -- "$@"
 }

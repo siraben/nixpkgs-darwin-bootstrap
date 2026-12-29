@@ -1,91 +1,101 @@
 --- a/kaem.run
 +++ b/kaem.run
-@@ -24,5 +24,4 @@
+@@ -25,5 +25,4 @@
  mes_cpu=${mes_cpu:-x86}
  stage0_cpu=${stage0_cpu:-x86}
 -blood_elf_flag=${blood_elf_flag:---little-endian}
  
  mkdir -p m2
-@@ -36,19 +35,19 @@
+@@ -37,20 +36,20 @@
      -f ${srcdest}include/mes/lib-mini.h                 \
      -f ${srcdest}include/mes/lib.h                      \
 -    -f ${srcdest}lib/linux/${mes_cpu}-mes-m2/crt1.c     \
-+    -f ${srcdest}lib/darwin/${mes_cpu}-mes-m2/crt1.c     \
++    -f ${srcdest}lib/darwin/${mes_cpu}-mes-m2/crt1.c    \
      -f ${srcdest}lib/mes/__init_io.c                    \
 -    -f ${srcdest}lib/linux/${mes_cpu}-mes-m2/_exit.c    \
 -    -f ${srcdest}lib/linux/${mes_cpu}-mes-m2/_write.c   \
-+    -f ${srcdest}lib/darwin/${mes_cpu}-mes-m2/_exit.c    \
-+    -f ${srcdest}lib/darwin/${mes_cpu}-mes-m2/_write.c   \
++    -f ${srcdest}lib/darwin/${mes_cpu}-mes-m2/_exit.c   \
++    -f ${srcdest}lib/darwin/${mes_cpu}-mes-m2/_write.c  \
      -f ${srcdest}lib/mes/globals.c                      \
      -f ${srcdest}lib/m2/cast.c                          \
      -f ${srcdest}lib/stdlib/exit.c                      \
      -f ${srcdest}lib/mes/write.c                        \
 -    -f ${srcdest}include/linux/${mes_cpu}/syscall.h     \
 -    -f ${srcdest}lib/linux/${mes_cpu}-mes-m2/syscall.c  \
-+    -f ${srcdest}include/darwin/${mes_cpu}/syscall.h     \
-+    -f ${srcdest}lib/darwin/${mes_cpu}-mes-m2/syscall.c  \
++    -f ${srcdest}include/darwin/${mes_cpu}/syscall.h    \
++    -f ${srcdest}lib/darwin/${mes_cpu}-mes-m2/syscall.c \
      -f ${srcdest}lib/stub/__raise.c                     \
 -    -f ${srcdest}lib/linux/brk.c                        \
 -    -f ${srcdest}lib/linux/malloc.c                     \
-+    -f ${srcdest}lib/darwin/brk.c                        \
-+    -f ${srcdest}lib/darwin/malloc.c                     \
++    -f ${srcdest}lib/darwin/brk.c                       \
++    -f ${srcdest}lib/darwin/malloc.c                    \
      -f ${srcdest}lib/string/memset.c                    \
 -    -f ${srcdest}lib/linux/read.c                       \
-+    -f ${srcdest}lib/darwin/read.c                       \
-     -f ${srcdest}lib/mes/fdgetc.c                       \
+-    -f ${srcdest}lib/mes/fdgetc.c                       \
++    -f ${srcdest}lib/darwin/read.c                      \
++    -f ${srcdest}lib/darwin/fdgetc.c                    \
      -f ${srcdest}lib/stdio/getchar.c                    \
-@@ -57,6 +56,6 @@
+     -f ${srcdest}lib/stdio/putchar.c                    \
+@@ -58,6 +57,6 @@
      -f ${srcdest}include/errno.h                        \
      -f ${srcdest}include/fcntl.h                        \
 -    -f ${srcdest}lib/linux/_open3.c                     \
 -    -f ${srcdest}lib/linux/open.c                       \
-+    -f ${srcdest}lib/darwin/_open3.c                     \
-+    -f ${srcdest}lib/darwin/open.c                       \
++    -f ${srcdest}lib/darwin/_open3.c                    \
++    -f ${srcdest}lib/darwin/open.c                      \
      -f ${srcdest}lib/mes/mes_open.c                     \
      -f ${srcdest}lib/string/strlen.c                    \
-@@ -97,30 +96,30 @@
-     -f ${srcdest}lib/mes/fdungetc.c                     \
+@@ -72,4 +71,5 @@
+     -f ${srcdest}include/sys/utsname.h                  \
+     -f ${srcdest}include/mes/constants.h                \
++    -f ${srcdest}src/globals.c                          \
+     -f ${srcdest}include/mes/mes.h                      \
+     -f ${srcdest}include/mes/builtins.h                 \
+@@ -96,32 +96,31 @@
+     -f ${srcdest}lib/mes/itoa.c                         \
+     -f ${srcdest}lib/mes/ltoa.c                         \
+-    -f ${srcdest}lib/mes/fdungetc.c                     \
      -f ${srcdest}lib/posix/setenv.c                     \
 -    -f ${srcdest}lib/linux/access.c                     \
-+    -f ${srcdest}lib/darwin/access.c                     \
++    -f ${srcdest}lib/darwin/access.c                    \
      -f ${srcdest}include/linux/m2/kernel-stat.h         \
      -f ${srcdest}include/sys/stat.h                     \
 -    -f ${srcdest}lib/linux/chmod.c                      \
 -    -f ${srcdest}lib/linux/ioctl3.c                     \
-+    -f ${srcdest}lib/darwin/chmod.c                      \
-+    -f ${srcdest}lib/darwin/ioctl3.c                     \
++    -f ${srcdest}lib/darwin/chmod.c                     \
++    -f ${srcdest}lib/darwin/ioctl3.c                    \
      -f ${srcdest}include/sys/ioctl.h                    \
      -f ${srcdest}lib/m2/isatty.c                        \
      -f ${srcdest}include/signal.h                       \
 -    -f ${srcdest}lib/linux/fork.c                       \
 -    -f ${srcdest}lib/m2/execve.c                        \
-+    -f ${srcdest}lib/darwin/fork.c                       \
-+    -f ${srcdest}lib/darwin/execve.c                        \
++    -f ${srcdest}lib/darwin/fork.c                      \
++    -f ${srcdest}lib/darwin/execve.c                    \
      -f ${srcdest}lib/m2/execv.c                         \
      -f ${srcdest}include/sys/resource.h                 \
 -    -f ${srcdest}lib/linux/wait4.c                      \
 -    -f ${srcdest}lib/linux/waitpid.c                    \
 -    -f ${srcdest}lib/linux/gettimeofday.c               \
 -    -f ${srcdest}lib/linux/clock_gettime.c              \
-+    -f ${srcdest}lib/darwin/wait4.c                      \
-+    -f ${srcdest}lib/darwin/waitpid.c                    \
-+    -f ${srcdest}lib/darwin/gettimeofday.c               \
-+    -f ${srcdest}lib/darwin/clock_gettime.c              \
++    -f ${srcdest}lib/darwin/wait4.c                     \
++    -f ${srcdest}lib/darwin/waitpid.c                   \
++    -f ${srcdest}lib/darwin/gettimeofday.c              \
++    -f ${srcdest}lib/darwin/clock_gettime.c             \
      -f ${srcdest}lib/m2/time.c                          \
 -    -f ${srcdest}lib/linux/_getcwd.c                    \
-+    -f ${srcdest}lib/darwin/_getcwd.c                    \
++    -f ${srcdest}lib/darwin/_getcwd.c                   \
      -f ${srcdest}include/limits.h                       \
      -f ${srcdest}lib/m2/getcwd.c                        \
 -    -f ${srcdest}lib/linux/dup.c                        \
 -    -f ${srcdest}lib/linux/dup2.c                       \
-+    -f ${srcdest}lib/darwin/dup.c                        \
-+    -f ${srcdest}lib/darwin/dup2.c                       \
++    -f ${srcdest}lib/darwin/dup.c                       \
++    -f ${srcdest}lib/darwin/dup2.c                      \
      -f ${srcdest}lib/string/strcmp.c                    \
      -f ${srcdest}lib/string/memcmp.c                    \
 -    -f ${srcdest}lib/linux/uname.c                      \
 -    -f ${srcdest}lib/linux/unlink.c                     \
-+    -f ${srcdest}lib/darwin/uname.c                      \
-+    -f ${srcdest}lib/darwin/unlink.c                     \
++    -f ${srcdest}lib/darwin/uname.c                     \
++    -f ${srcdest}lib/darwin/unlink.c                    \
      -f ${srcdest}src/builtins.c                         \
      -f ${srcdest}src/core.c                             \
 @@ -143,29 +142,2 @@
@@ -175,8 +185,71 @@
 -
 -(define %kernel (if (string-prefix? "@mes_kernel" "@mes_kernel@") %kernel
 -                    "@mes_kernel@"))
-+(define %version "0.27.1")
++(define %version "0.28")
 +(define %arch "x86_64")
 +(define %kernel "darwin")
  
  (setenv "%prefix" %prefix)
+--- a/include/mes/mes.h
++++ b/include/mes/mes.h
+@@ -85,12 +85,6 @@
+ };
+ 
+-/* M2-Planet does not support pointer arithmetic.  Explicitly compensate
+-   for that by multiplying with M2_CELL_SIZE when using cell
+-   pointers. */
+-#if __M2__
+-#define M2_CELL_SIZE sizeof (struct scm)
+-#else
++/* The pinned M2-Planet counts pointer offsets in elements.  */
+ #define M2_CELL_SIZE 1
+-#endif
+ 
+ /* mes */
+--- a/include/mes/lib-mini.h
++++ b/include/mes/lib-mini.h
+@@ -38,12 +38,6 @@
+ #endif
+ 
+-/* M2-Planet does not support pointer arithmetic.  Explicitly compensate
+-   for that by multiplying with M2_PTR_SIZE when using (char)
+-   pointers. */
+-#if __M2__
+-#define M2_PTR_SIZE sizeof (void*)
+-#else
++/* The pinned M2-Planet counts pointer offsets in elements.  */
+ #define M2_PTR_SIZE 1
+-#endif
+ 
+ extern char **environ;
+--- a/src/eval-apply.c
++++ b/src/eval-apply.c
+@@ -41,14 +41,10 @@
+ stack_index (long i)
+ {
+-  char *c = (char *)STACK + i * M2_PTR_SIZE;
+-  struct scm **t = (struct scm **)c;
+-  return *t;
++  return STACK[i];
+ }
+ void
+ stack_set (long i, struct scm *v)
+ {
+-  char *c = (char *)(STACK) + i * M2_PTR_SIZE;
+-  struct scm **t = (struct scm **)c;
+-  *t = v;
++  STACK[i] = v;
+ }
+ void
+--- a/src/gc.c
++++ b/src/gc.c
+@@ -288,7 +288,6 @@
+ gc_cellcpy (struct scm *dest, struct scm *src, size_t n)
+ {
+-  void *p = src;
+-  void *q = dest;
+-  long dist = p - q;
++  /* Relocate the integer fields below by the distance in bytes.  */
++  long dist = (char *) src - (char *) dest;
+   long t;
+   long a;

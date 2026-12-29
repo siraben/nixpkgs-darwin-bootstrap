@@ -93,30 +93,13 @@ let
     dontFixup = true;
     installPhase = ''
       runHook preInstall
-      mkdir -p $out/share
-      cp -R . $out/share/nyacc-${nyaccVersion}
+      ${phaseDefs.boot-patch}/bin/boot-patch -p1 < ${../sources/mes-darwin/nyacc.patch}
+      mkdir -p $out/module/ice-9
+      cp -R module/nyacc $out/module/
+      cp ${../sources/mes-darwin/vlist.scm} $out/module/ice-9/vlist.scm
       runHook postInstall
     '';
   };
-
-  mesDarwinConfigH = builtins.toFile "darwin-mes-config.h" ''
-    #ifndef _MES_CONFIG_H
-    #undef SYSTEM_LIBC
-    #define MES_VERSION "${mesVersion}"
-    #ifndef __M2__
-    typedef unsigned long uintptr_t;
-    typedef unsigned long size_t;
-    typedef long ssize_t;
-    typedef long intptr_t;
-    typedef long ptrdiff_t;
-    #define __MES_SIZE_T
-    #define __MES_SSIZE_T
-    #define __MES_INTPTR_T
-    #define __MES_UINTPTR_T
-    #define __MES_PTRDIFF_T
-    #endif
-    #endif
-  '';
 
   tinyccBootstrappableSrc = runCommand "darwin-bootstrap-tinycc-bootstrappable-source" { } ''
     mkdir -p $out
@@ -168,7 +151,7 @@ let
     inherit gcc10GmpTarball gccLatestVersion gccLatestTarball gccLatestGmpVersion gccLatestGmpTarball gccModernMpfrVersion;
     inherit gccModernMpfrTarball gccModernMpcVersion gccModernMpcTarball gccModernIslVersion gccModernIslTarball gnumakeVersion;
     inherit gnumakeTarball gnupatchVersion gnupatchTarball coreutilsVersion coreutilsLiveBootstrap coreutilsTarball;
-    inherit coreutilsMakefile coreutilsPatches nyaccVersion nyaccTarball mesNyacc mesDarwinConfigH;
+    inherit coreutilsMakefile coreutilsPatches mesNyacc;
     inherit tinyccBootstrappableSrc tinyccMesSrc hex0;
   };
 

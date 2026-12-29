@@ -1,0 +1,9 @@
+--- a/module/nyacc/lang/c99/parser.scm
++++ b/module/nyacc/lang/c99/parser.scm
+@@ -828,5 +828,5 @@
+                                         #:show-incs show-incs)
+                          #:debug debug)))
+-                (when (parameter? ddict)
++                (when (procedure? ddict)
+                   (ddict
+                    (vhash-fold-right

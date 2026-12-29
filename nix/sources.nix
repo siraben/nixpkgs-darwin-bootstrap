@@ -5,7 +5,7 @@ let
   archive = name: fetchurl releases.${name};
 in
 rec {
-  mesVersion = "0.27.1";
+  mesVersion = "0.28";
   mesTarball = archive "mes-${mesVersion}.tar.gz";
 
   gcc46Version = "4.6.4";
@@ -112,6 +112,6 @@ rec {
     ./patches/coreutils-hash-no-float.patch
   ];
 
-  nyaccVersion = "1.09.1";
+  nyaccVersion = "4.0.0";
   nyaccTarball = archive "nyacc-${nyaccVersion}.tar.gz";
 }

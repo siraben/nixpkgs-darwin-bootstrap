@@ -11,7 +11,7 @@ rm -rf "$work"
 mkdir -p "$work"
 cd "$work"
 export MES_PREFIX="$TARGET/mes-source"
-export GUILE_LOAD_PATH="$MES_PREFIX/module:$MES_PREFIX/mes/module:$TARGET/nyacc/share/nyacc-1.09.1/module"
+export GUILE_LOAD_PATH="$MES_PREFIX/module:$MES_PREFIX/mes/module:$TARGET/nyacc/module"
 export MES="$TARGET/bin/mes-m2" MESCC="$TARGET/share/mescc-trivial/mescc.scm"
 export M1="$TARGET/bin/M1" HEX2="$TARGET/bin/hex2" M1_SPLIT="$TARGET/bin/m1-split"
 exec /bin/sh "$ROOT/scripts/build-mescc-libc.sh" "$1" \

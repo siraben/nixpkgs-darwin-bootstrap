@@ -1,5 +1,5 @@
-183a40ea47ea49f8a1e3bd1b9d12e676374d64d63bc79e7bc1ae7d673dfdf25d  https://ftp.gnu.org/gnu/mes/mes-0.27.1.tar.gz
-0ec9ae537e0d951781a50de3c7929ac97a85c1d4b5e85e5d51542e3751022717  https://download.savannah.nongnu.org/releases/nyacc/nyacc-1.09.1.tar.gz
+22d92e0b76d413dacd2eaa6db864093926f111389aa515a447555d4a2ff07842  https://ftp.gnu.org/gnu/mes/mes-0.28.tar.gz
+2aef45e5641c2ccd2a7a914da8668fb4e91ccebef12b13497528fcd7b0c76a05  https://download.savannah.nongnu.org/releases/nyacc/nyacc-4.0.0.tar.gz
 dd16fb1d67bfab79a72f5e8390735c49e3e8e70b4945a15ab1f81ddb78658fb3  https://ftp.gnu.org/gnu/make/make-4.4.1.tar.gz
 35af16afa0b67af9b8eb15cafb76d2bc5f568540552522f5dc2c88dd45d977e8  https://ftp.gnu.org/gnu/gcc/gcc-4.6.4/gcc-4.6.4.tar.bz2
 936162c0312886c21581002b79932829aa048cfaf9937c6265aeaa14f1cd1775  https://ftp.gnu.org/gnu/gmp/gmp-4.3.2.tar.bz2

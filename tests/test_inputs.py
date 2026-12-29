@@ -66,7 +66,7 @@ class ArchiveTests(unittest.TestCase):
 
     def test_nyacc_and_make_check_before_extraction(self):
         shutil.copy(ROOT / "scripts/tarballs.txt", self.manifest)
-        for step, archive in [("19-nyacc", "nyacc-1.09.1.tar.gz"),
+        for step, archive in [("19-nyacc", "nyacc-4.0.0.tar.gz"),
                               ("45-gnumake", "make-4.4.1.tar.gz")]:
             with self.subTest(step=step):
                 (self.cache.parent / archive).write_bytes(b"corrupted")

@@ -4,7 +4,7 @@
 set -eu
 
 mes_source="$TARGET/mes-source"
-nyacc_dir="$TARGET/nyacc/share/nyacc-1.09.1"
+nyacc_dir="$TARGET/nyacc"
 tinycc_src="$TARGET/tinycc-mes-src"
 work="$TARGET/work/tinycc-mescc-m1"
 rm -rf "$work"
@@ -13,6 +13,6 @@ cd "$work"
 
 M1="$TARGET/bin/M1" HEX2="$TARGET/bin/hex2" \
     /bin/sh "$ROOT/scripts/mescc-tinycc.sh" "$mes_source" "$nyacc_dir" "$tinycc_src" \
-        "$TARGET/bin/mes-m2" "$TARGET/share/mescc-trivial/mescc.scm" "$TARGET/bin/m1-split"
+    "$TARGET/bin/mes-m2" "$TARGET/share/mescc-trivial/mescc.scm" "$TARGET/bin/m1-split"
 install -d "$TARGET/share/tinycc-mescc-m1"
 cp tcc.M1 tcc-mescc.stdout tcc-mescc.stderr "$TARGET/share/tinycc-mescc-m1/"

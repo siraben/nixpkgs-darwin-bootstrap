@@ -1,6 +1,5 @@
 {
   boot-patch,
-  mesDarwinConfigH,
   mesTarball,
   mesVersion,
   mkDarwin,
@@ -23,7 +22,6 @@ mkDarwin {
     mkdir -p $out/share/darwin-bootstrap
     cp -R . $out/
     chmod -R u+w $out
-    cp ${mesDarwinConfigH} $out/include/mes/config.h
     cp -R ${root + "/mes-darwin"}/. $out/
     mkdir -p $out/include/arch
     cp $out/include/darwin/x86_64/kernel-stat.h $out/include/arch/kernel-stat.h
@@ -44,7 +42,6 @@ mkDarwin {
     test -f $out/include/arch/signal.h
     test -f $out/include/arch/syscall.h
     grep -q 'MES_VERSION "${mesVersion}"' $out/include/mes/config.h
-    grep -q 'typedef unsigned long uintptr_t' $out/include/mes/config.h
 
     runHook postInstall
   '';

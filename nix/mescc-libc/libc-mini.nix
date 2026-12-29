@@ -2,7 +2,6 @@
   darwin,
   lib,
   mesNyacc,
-  nyaccVersion,
   hex2,
   mes-source,
   mes-m2,
@@ -19,7 +18,7 @@
 runCommand "mescc-libc-mini-probe" { } ''
   mkdir -p $out/share/darwin-bootstrap m1
 
-  mesLoadPath=${mes-source}/module:${mes-source}/mes/module:${mesNyacc}/share/nyacc-${nyaccVersion}/module
+  mesLoadPath=${mes-source}/module:${mes-source}/mes/module:${mesNyacc}/module
   mescc() {
     MES_PREFIX=${mes-source} \
       GUILE_LOAD_PATH="$mesLoadPath" \
@@ -28,9 +27,8 @@ runCommand "mescc-libc-mini-probe" { } ''
       libdir=${mes-source}/lib \
       M1=${m1}/bin/M1 \
       HEX2=${hex2}/bin/hex2 \
-      MES_STACK=6000000 \
+      MES_STACK=60000 \
       MES_ARENA=60000000 \
-      MES_MAX_ARENA=60000000 \
       ${mes-m2}/bin/mes-m2 --no-auto-compile -e main ${mes-m2}/bin/mescc.scm -- "$@"
   }
 

@@ -2,7 +2,6 @@
   darwin,
   lib,
   mesNyacc,
-  nyaccVersion,
   hex2,
   mes-source,
   mes-macho-link-probe,
@@ -21,8 +20,9 @@ runCommand "mes-m2" { } ''
   cp ${mes-source}/scripts/mescc.scm.in $out/bin/mescc.scm
   chmod 444 $out/bin/mescc.scm
 
+  export MES_STACK=60000 MES_ARENA=60000000
   cp ${root + "/mes/fixtures/m2-trivial.c"} trivial.c
-  mesLoadPath=${mes-source}/module:${mes-source}/mes/module:${mesNyacc}/share/nyacc-${nyaccVersion}/module
+  mesLoadPath=${mes-source}/module:${mes-source}/mes/module:${mesNyacc}/module
 
   MES_PREFIX=${mes-source} \
     GUILE_LOAD_PATH="$mesLoadPath" \
