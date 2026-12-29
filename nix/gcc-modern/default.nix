@@ -38,7 +38,6 @@ runCommand "gcc-${version}${lib.optionalString strict "-strict"}"
     GCC_MODERN_LD = "${darwinBuildTools.target}/bin/ld";
     GCC_MODERN_PREPARED_SYSROOT = root + "/bootstrap/headers/gcc-modern-sysroot";
     GCC_MODERN_SOURCE_PATCHES = patches;
-    GCC_MODERN_BUILD_TARGET_LIBS = if strict then "0" else "1";
   }
   ''
     ${gccTools}

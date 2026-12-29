@@ -16,16 +16,9 @@ bootstrap_share="$out/share/darwin-bootstrap"
 sdk=${GCC_MODERN_SDK_PATH:?provide the target SDK}
 make_tool=${BOOTSTRAP_MAKE:?provide the bootstrap Make executable}
 jobs=${BOOTSTRAP_JOBS:-1}
-build_runtime=${GCC_MODERN_BUILD_TARGET_LIBS:-0}
 patches=${GCC_MODERN_SOURCE_PATCHES:?provide the GCC patches}
 
 test -x "$compiler/bin/g++"
-runtimes=("$compiler/lib/gcc/$target"/*/libgcc.a)
-if [ "${#runtimes[@]}" -ne 1 ] || [ ! -s "${runtimes[0]}" ]; then
-    echo "$label needs one target libgcc.a under $compiler/lib/gcc/$target" >&2
-    exit 1
-fi
-gcc_lib_dir=${runtimes[0]%/*}
 
 prepare_sources() {
     # Preserve the release timestamps. Otherwise Make can try to rebuild
@@ -41,10 +34,17 @@ prepare_sources() {
 
     # GCC prefers bundled libraries to --with-* paths. Only the second
     # build of the latest release uses separately built prerequisites.
-    if [ "$build_runtime" = 0 ]; then
+    if [ -n "${GCC_MODERN_EXTERNAL_GMP:-}" ]; then
         rm -rf src/gmp src/mpfr src/mpc src/isl
+        libs=(
+            --with-gmp="$GCC_MODERN_EXTERNAL_GMP"
+            --with-mpfr="${GCC_MODERN_EXTERNAL_MPFR:?}"
+            --with-mpc="${GCC_MODERN_EXTERNAL_MPC:?}"
+            --with-isl="${GCC_MODERN_EXTERNAL_ISL:?}"
+        )
     else
         rm -rf src/isl
+        libs=(--without-isl)
         "$BOOT_PATCH" -p1 -d src < "$patches/prerequisites.patch"
     fi
     mkdir build/bootstrap-sysroot
@@ -52,9 +52,7 @@ prepare_sources() {
 }
 
 mkdir -p "$bootstrap_share"
-if [ "${GCC_MODERN_RESUME:-0}" != 1 ]; then
-    prepare_sources
-fi
+prepare_sources
 cd build
 sysroot="$PWD/bootstrap-sysroot"
 includes="-isystem $sysroot/include"
@@ -86,15 +84,6 @@ export CFLAGS_FOR_BUILD="$CFLAGS" CXXFLAGS_FOR_BUILD="$CXXFLAGS"
 export GMP_CONFIGURE_ARGS=--disable-assembly
 
 configure_compiler() {
-    local libs=(--without-isl)
-    if [ "$build_runtime" = 0 ]; then
-        libs=(
-            --with-gmp="$GCC_MODERN_EXTERNAL_GMP"
-            --with-mpfr="$GCC_MODERN_EXTERNAL_MPFR"
-            --with-mpc="$GCC_MODERN_EXTERNAL_MPC"
-            --with-isl="$GCC_MODERN_EXTERNAL_ISL"
-        )
-    fi
     ../src/configure --prefix="$out" \
         --build="$target" --host="$target" --target="$target" \
         --with-native-system-header-dir=/include --with-sysroot="$sysroot" \
@@ -148,23 +137,16 @@ package_modern_compiler() {
     if [ -d "$gcc_build_dir/include-fixed" ]; then
         cp -R "$gcc_build_dir/include-fixed" "$gcc_runtime_dir/"
     fi
-    # A same-version rebuild can reuse its predecessor's runtime.
+
     local cxx_include="$out/include/c++/$version"
     mkdir -p "$cxx_include"
-    if [ "$build_runtime" = 1 ]; then
-        cp "$target/libgcc/libgcc.a" "$target/libgcc/libgcov.a" "$gcc_runtime_dir/"
-        cp "$libstdcxx_build_dir/src/.libs/libstdc++.a" \
-            "$libstdcxx_build_dir/libsupc++/.libs/libsupc++.a" "$out/lib/"
-        cp -RL "$libstdcxx_build_dir/include/." "$cxx_include/"
-        find "$PWD/../src/libstdc++-v3/libsupc++" -maxdepth 1 -type f \
-            \( -name '*.h' -o ! -name '*.*' \) \
-            -exec cp {} "$cxx_include/" \;
-    else
-        test "${gcc_lib_dir##*/}" = "$version"
-        cp "$gcc_lib_dir/libgcc.a" "$gcc_lib_dir/libgcov.a" "$gcc_runtime_dir/"
-        cp "$compiler/lib/libstdc++.a" "$compiler/lib/libsupc++.a" "$out/lib/"
-        cp -R "$compiler/include/c++/$version/." "$cxx_include/"
-    fi
+    cp "$target/libgcc/libgcc.a" "$target/libgcc/libgcov.a" "$gcc_runtime_dir/"
+    cp "$libstdcxx_build_dir/src/.libs/libstdc++.a" \
+        "$libstdcxx_build_dir/libsupc++/.libs/libsupc++.a" "$out/lib/"
+    cp -RL "$libstdcxx_build_dir/include/." "$cxx_include/"
+    find "$PWD/../src/libstdc++-v3/libsupc++" -maxdepth 1 -type f \
+        \( -name '*.h' -o ! -name '*.*' \) \
+        -exec cp {} "$cxx_include/" \;
     "$AR" t "$gcc_runtime_dir/libgcc.a" > "$bootstrap_share/libgcc.members"
     grep -q '^_divdi3[.]o$' "$bootstrap_share/libgcc.members"
     test -f "$cxx_include/type_traits"
@@ -231,12 +213,8 @@ CXX
     "$bootstrap_share/smoke"
 }
 
-if [ "${GCC_MODERN_RESUME:-0}" != 1 ] || [ ! -f Makefile ]; then
-    configure_compiler 2>&1 | tee "$bootstrap_share/configure.log"
-fi
+configure_compiler 2>&1 | tee "$bootstrap_share/configure.log"
 build all-gcc 2>&1 | tee "$bootstrap_share/make.log"
-if [ "$build_runtime" = 1 ]; then
-    build_target_libraries
-fi
+build_target_libraries
 package_modern_compiler
 check_compiler
