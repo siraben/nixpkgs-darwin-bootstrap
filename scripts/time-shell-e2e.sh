@@ -89,7 +89,7 @@ benchmark_record_input_tree "$LOGDIR/shell-input-files.tsv" \
   "$ROOT/scripts/gcc10-link-cc1.sh" \
   "$ROOT/scripts/gcc10-relink-xgcc.sh" \
   "$ROOT/scripts/gxx-cpp" \
-  "$ROOT/scripts/phase39-patch-job.sh" \
+  "$ROOT/scripts/build-gnumake.sh" \
   "$ROOT/scripts/tarballs.txt" \
   "$ROOT/scripts/tarball-sha256s.sh" \
   "$ROOT/scripts/verify-seed.sh" \

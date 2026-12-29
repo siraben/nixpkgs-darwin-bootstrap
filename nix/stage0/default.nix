@@ -203,6 +203,20 @@ let
         "nix/tools/elf64-to-m1.M1"
       ];
     };
+    make = stage "darwin-stage0-make" {
+      parents = [ cc ];
+      tools = host.driver ++ host.archives;
+      steps = [ "45-gnumake.sh" ];
+      archives = [ "make-4.4.1.tar.gz" ];
+      files = [
+        "scripts/build-gnumake.sh"
+        "scripts/tarball-sha256s.sh"
+        "scripts/tarballs.txt"
+        "sources/gnumake"
+        "nix/gnumake/fixtures/default-bootstrap-smoke.mk"
+        "nix/patches/gnumake-4.4.1-bootstrap.patch"
+      ];
+    };
     cc = stage "darwin-stage0-cc" {
       parents = [ tinycc ];
       tools = host.driver;

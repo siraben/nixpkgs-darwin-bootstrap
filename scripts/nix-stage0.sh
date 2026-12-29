@@ -10,7 +10,7 @@ if [ "$(/usr/bin/uname -m)" = arm64 ]; then
     # The Intel stages run through Apple's translator on this host.
     sandbox_paths="$sandbox_paths /Library/Apple/usr/libexec/oah /usr/libexec/rosetta /private/var/db/oah /System/Volumes/Preboot/Cryptexes/OS/System/Library/dyld /System/Cryptexes/OS/System/Library/dyld"
 fi
-if [ "$#" = 0 ]; then set -- tinycc; fi
+if [ "$#" = 0 ]; then set -- make; fi
 exec nix build --file "$root/nix/stage0" --print-out-paths \
     --option sandbox true --option sandbox-fallback false \
     --option builders "" --option substitute false \

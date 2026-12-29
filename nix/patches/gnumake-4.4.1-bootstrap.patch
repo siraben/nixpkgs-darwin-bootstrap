@@ -1,0 +1,57 @@
+--- a/src/job.c
++++ b/src/job.c
+@@ -2059,7 +2059,10 @@
+ static int
+ load_too_high (void)
+ {
+-#if defined(__MSDOS__) || defined(VMS) || defined(_AMIGA) || defined(__riscos__)
++#if defined (BOOTSTRAP_MAKE)
++  /* The bootstrap runtime has no load-average interface. */
++  return 0;
++#elif defined(__MSDOS__) || defined(VMS) || defined(_AMIGA) || defined(__riscos__)
+   return 1;
+ #else
+   static double last_sec;
+@@ -2345,7 +2348,7 @@
+   {
+     /* The child may clobber environ so remember ours and restore it.  */
+     char **parent_env = environ;
+-    pid = vfork ();
++    pid = fork ();
+     if (pid != 0)
+       {
+         environ = parent_env;
+--- a/src/read.c
++++ b/src/read.c
+@@ -111,9 +111,6 @@
+     INCLUDEDIR,
+ #endif
+ #ifndef _AMIGA
+-    "/usr/gnu/include",
+-    "/usr/local/include",
+-    "/usr/include",
+ #endif
+     0
+   };
+--- a/src/remake.c
++++ b/src/remake.c
+@@ -1699,8 +1699,6 @@
+   static const char *dirs[] =
+     {
+ #ifndef _AMIGA
+-      "/lib",
+-      "/usr/lib",
+ #endif
+ #if defined(WINDOWS32) && !defined(LIBDIR)
+ /*
+--- a/lib/glob.c
++++ b/lib/glob.c
+@@ -149,7 +149,7 @@
+ #    ifdef WINDOWS32
+ #     include <malloc.h>
+ #    else
+-extern char *alloca ();
++/* alloca is mapped to malloc by the bootstrap configuration. */
+ #    endif /* WINDOWS32 */
+ #   endif /* Not _AIX.  */
+ #  endif /* sparc or HAVE_ALLOCA_H.  */

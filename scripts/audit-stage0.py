@@ -12,12 +12,15 @@ ROOT = Path(__file__).resolve().parents[1]
 STORE = Path("/nix/store")
 SEEDS = {"x86_64-darwin": "amd64", "aarch64-darwin": "aarch64"}
 MES = "mes-0.27.1.tar.gz"
+MAKE = "make-4.4.1.tar.gz"
 NYACC = "nyacc-1.09.1.tar.gz"
 # Explicit direct edges, including fixed-output sources. In particular there
 # is no implicit allowance for a "bootstrap" package, compiler or shell.
 EDGES = {
     "hex0-raw": set(),
     MES: set(),
+    MAKE: set(),
+    "darwin-stage0-make": {"darwin-stage0-cc", MAKE},
     NYACC: set(),
     "darwin-stage0-cc": {"darwin-stage0-tinycc"},
     "darwin-stage0-tools": {"hex0-raw"},
@@ -121,7 +124,7 @@ def audit(data, target, system):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("stage", nargs="?", default="tinycc")
+    parser.add_argument("stage", nargs="?", default="make")
     parser.add_argument("--system", choices=SEEDS, default="x86_64-darwin")
     args = parser.parse_args()
     target = Path(subprocess.check_output([
