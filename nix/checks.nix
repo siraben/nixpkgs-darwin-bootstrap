@@ -47,55 +47,6 @@ in
     mkdir $out
   '';
 
-  ## Confirm M2libc/{amd64,aarch64} are properly ported to Darwin syscalls.
-  ## Pure grep-based check; fast.
-  m2libc-darwin-smoke = runCommand "m2libc-darwin-smoke" { } ''
-    for source in ${./M2libc + "/aarch64/Darwin/bootstrap.c"} ${./M2libc + "/aarch64/libc-core-Darwin.M1"}; do
-      if grep -q 'mov_x8,' "$source"; then
-        echo "$source still uses the Linux aarch64 syscall register" >&2
-        exit 1
-      fi
-    done
-
-    if grep -q 'ldr_x0,\[x18\]' ${./M2libc + "/aarch64/libc-core-Darwin.M1"}; then
-      echo "aarch64 Darwin startup still reads argc from the Linux initial stack" >&2
-      exit 1
-    fi
-    grep -q 'mov_x14,x0' ${./M2libc + "/aarch64/libc-core-Darwin.M1"}
-    grep -q 'mov_x15,x1' ${./M2libc + "/aarch64/libc-core-Darwin.M1"}
-    grep -q 'DEFINE svc_0 011000d4' ${./M2libc + "/aarch64/aarch64_defs.M1"}
-
-    for source in ${./M2libc + "/amd64/Darwin/bootstrap.c"} ${./M2libc + "/amd64/libc-core-Darwin.M1"}; do
-      if grep -q 'mov_rax, %0x3C\|mov_rax, %[0-9][^x]' "$source"; then
-        echo "$source still uses an unclassified Linux syscall number" >&2
-        exit 1
-      fi
-    done
-
-    for token in \
-      'mov_x16,1' \
-      'mov_x16,3' \
-      'mov_x16,4' \
-      'mov_x16,5' \
-      'mov_x16,6' \
-      'mov_x16,17'
-    do
-      grep -q "DEFINE $token " ${./M2libc + "/aarch64/aarch64_defs.M1"}
-    done
-
-    for source in \
-      ${./M2libc + "/aarch64/MACHO-aarch64.hex2"} \
-      ${./M2libc + "/amd64/MACHO-amd64.hex2"}
-    do
-      grep -q ':MACHO_base' "$source"
-      grep -q ':MACHO_text' "$source"
-      grep -q '2f 75 73 72 2f 6c 69 62' "$source"
-      grep -q '6c 69 62 53 79 73 74' "$source"
-    done
-
-    mkdir $out
-  '';
-
   ## Build a tiny hello world via the MACHO-${arch}.hex2 template + the
   ## C hex2 linker from upstream stage0, sign it, and run it.  Verifies
   ## that our committed Mach-O templates are still well-formed Mach-O

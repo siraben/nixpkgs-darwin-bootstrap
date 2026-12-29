@@ -52,6 +52,37 @@ let
     in
     compile name tools.macho unsigned;
 
+  libc = ../../M2libc/aarch64;
+  sources = ../../../sources/stage0-posix;
+  bootstrap = libc + "/Darwin/bootstrap.c";
+  runtime = [ ./runtime.M1 (libc + "/libc-core-Darwin.M1") ];
+  assemble = name: files:
+    let source = join "${name}-source" files;
+    in link name (compile "${name}-body" tools.m0 source);
+  fromC = name: files:
+    let
+      source = join "${name}-c" ([ bootstrap ] ++ files);
+      generated = compile "${name}-m1" tools.cc source;
+    in
+    assemble name (runtime ++ [ generated ]);
+
+  # A single ordered source keeps both generations independent of the
+  # checkout path. Neither compiler needs a preprocessor or host libc.
+  m2Sources = [
+    (sources + "/M2-Planet/cc.h")
+    (sources + "/M2libc/bootstrappable.c")
+  ] ++ map (file: sources + "/M2-Planet/${file}.c") [
+    "cc_globals" "cc_reader" "cc_strings" "cc_types" "cc_emit" "cc_core" "cc_macro" "cc"
+  ];
+  m2Source = join "m2-c" ([ bootstrap ] ++ m2Sources);
+  fromM2 = name: compiler: source:
+    let
+      generated = run "${name}-m1" compiler [
+        "-A" "aarch64-darwin" "--bootstrap-mode" "-f" source "-o" out
+      ];
+    in
+    assemble name (runtime ++ [ (libc + "/aarch64_defs.M1") generated ]);
+
   tools = rec {
     hex1 = image "hex1" raw ./hex1.hex0 137
       "818877101f51915f29bb43c5bf2b9755117471908f21619ae71d3cb58c8d5a77";
@@ -65,13 +96,13 @@ let
     macho = image "macho" hex2 ./macho.hex2 258
       "e9edb9c7dde9f6d9a3ee71494905a43e8722d426e119d7429ed89a38cb8dfff6";
     cc = link "cc" (compile "cc-body" m0 ./cc.M1);
-    return42 =
-      let
-        generated = compile "return42-m1" cc ./return42.c;
-        source = join "return42-source" [ ./runtime.M1 generated ];
-        body = compile "return42-body" m0 source;
-      in
-      link "return42" body;
+    return42 = assemble "return42" [ ./runtime.M1 (compile "return42-m1" cc ./return42.c) ];
+
+    compare = fromC "compare" [ ./compare.c ];
+    m2-0 = assemble "m2-0" (runtime ++ [ (compile "m2-0-m1" cc m2Source) ]);
+    m2-1 = fromM2 "m2-1" m2-0 m2Source;
+    m2-2 = fromM2 "m2-2" m2-1 m2Source;
+    m2 = run "m2" compare [ m2-1 m2-2 out ];
   };
 in
 tools

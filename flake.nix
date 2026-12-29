@@ -153,11 +153,18 @@
           native-catm = native.catm;
           native-macho = native.macho;
           native-cc = native.cc;
+          native-m2 = native.m2;
           native-return42 = native.return42;
         }
       );
 
-      checks = forAllSystems (system: (bootstrapFor system).tests);
+      checks = forAllSystems (
+        system:
+        (bootstrapFor system).tests
+        // nixpkgs.lib.optionalAttrs (system == "aarch64-darwin") {
+          native-m2 = (import ./nix/stage0 { inherit system; }).m2;
+        }
+      );
 
       devShells = forAllSystems (
         system:

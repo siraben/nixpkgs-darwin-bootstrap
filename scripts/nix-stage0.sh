@@ -7,7 +7,7 @@ if [ "${1:-}" = --native ]; then
     shift
     platform_tools=/usr/lib/libSystem.B.dylib
     sandbox_paths=
-    if [ "$#" = 0 ]; then set -- return42; fi
+    if [ "$#" = 0 ]; then set -- m2; fi
     set -- --argstr system aarch64-darwin "$@"
 else
     platform_tools=$(nix eval --raw --file "$root/nix/stage0/host-tools.nix" \

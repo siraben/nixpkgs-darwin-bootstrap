@@ -22,23 +22,50 @@ def native(name):
     return "hex0-raw" if name == "raw" else f"darwin-stage0-{name}-aarch64"
 
 
+ARM_LIBC = "../../M2libc/aarch64"
+ARM_C = f"{ARM_LIBC}/Darwin/bootstrap.c"
+ARM_RUNTIME = ("runtime.M1", f"{ARM_LIBC}/libc-core-Darwin.M1")
+UPSTREAM = "../../../sources/stage0-posix"
+M2_FILES = ("cc_globals", "cc_reader", "cc_strings", "cc_types", "cc_emit", "cc_core", "cc_macro", "cc")
+OUTPUT = "/1rz4g4znpzjwh1xymhjpm42vipw92pr73vdgl6xs1hycac8kf2n9"
+
+
+def linked(name, *inputs):
+    return {
+        native(f"{name}-body"): ("m0", f"@{name}-source" if inputs else "cc.M1", "out"),
+        native(f"{name}-image"): ("catm", "out", "header.hex0", f"@{name}-body"),
+        native(f"{name}-unsigned"): ("hex2", f"@{name}-image", "out"),
+        native(name): ("macho", f"@{name}-unsigned", "out"),
+        **({native(f"{name}-source"): ("catm", "out", *inputs)} if inputs else {}),
+    }
+
+
 NATIVE = {
     native("hex1"): ("raw", "image:hex1.hex0", "out"),
     native("hex2"): ("hex1", "image:hex2.hex1", "out"),
     native("m0"): ("hex2", "image:m0.hex2", "out"),
     native("catm"): ("hex2", "image:catm.hex2", "out"),
     native("macho"): ("hex2", "image:macho.hex2", "out"),
-    native("cc-body"): ("m0", "cc.M1", "out"),
-    native("cc-image"): ("catm", "out", "header.hex0", "@cc-body"),
-    native("cc-unsigned"): ("hex2", "@cc-image", "out"),
-    native("cc"): ("macho", "@cc-unsigned", "out"),
+    **linked("cc"),
     native("return42-m1"): ("cc", "return42.c", "out"),
-    native("return42-source"): ("catm", "out", "runtime.M1", "@return42-m1"),
-    native("return42-body"): ("m0", "@return42-source", "out"),
-    native("return42-image"): ("catm", "out", "header.hex0", "@return42-body"),
-    native("return42-unsigned"): ("hex2", "@return42-image", "out"),
-    native("return42"): ("macho", "@return42-unsigned", "out"),
+    **linked("return42", "runtime.M1", "@return42-m1"),
+    native("compare-c"): ("catm", "out", ARM_C, "compare.c"),
+    native("compare-m1"): ("cc", "@compare-c", "out"),
+    **linked("compare", *ARM_RUNTIME, "@compare-m1"),
+    native("m2-c"): ("catm", "out", ARM_C, f"{UPSTREAM}/M2-Planet/cc.h",
+                     f"{UPSTREAM}/M2libc/bootstrappable.c",
+                     *(f"{UPSTREAM}/M2-Planet/{file}.c" for file in M2_FILES)),
+    native("m2-0-m1"): ("cc", "@m2-c", "out"),
+    **linked("m2-0", *ARM_RUNTIME, "@m2-0-m1"),
+    native("m2"): ("compare", "@m2-1", "@m2-2", "out"),
 }
+for generation in (1, 2):
+    compiler = f"m2-{generation}"
+    NATIVE[native(f"{compiler}-m1")] = (
+        f"m2-{generation - 1}", "=-A", "=aarch64-darwin", "=--bootstrap-mode", "=-f", "@m2-c", "=-o", "out",
+    )
+    NATIVE.update(linked(compiler, *ARM_RUNTIME, f"{ARM_LIBC}/aarch64_defs.M1", f"@{compiler}-m1"))
+
 EDGES = {
     **{name: {native(builder)} | {native(a[1:]) for a in args if a.startswith("@")}
        for name, (builder, *args) in NATIVE.items()},
@@ -121,8 +148,9 @@ def native_command(drv, parents, sources):
     for spec, value in zip(args, drv["args"]):
         if spec == "out":
             # Nix serializes builtins.placeholder "out" before rewriting it.
-            check(value == "/1rz4g4znpzjwh1xymhjpm42vipw92pr73vdgl6xs1hycac8kf2n9",
-                  f"unexpected output argument for {name}")
+            check(value == OUTPUT, f"unexpected output argument for {name}")
+        elif spec.startswith("="):
+            check(value == spec[1:], f"unexpected argument for {name}")
         elif spec.startswith("@"):
             check(value == parents[native(spec[1:])], f"unexpected input {spec} for {name}")
         else:
@@ -178,7 +206,7 @@ def audit(data, target, system):
             files[name] = native_command(drv, outputs, sources)
             continue
         if name == "hex0-raw":
-            check(len(drv["args"]) == 2, f"unexpected assembler arguments for {name}")
+            check(len(drv["args"]) == 2 and drv["args"][1] == OUTPUT, "unexpected seed arguments")
             seed = store_path(drv["builder"])
             listing = store_path(drv["args"][0])
             stem = f"hex0-{SEEDS[system]}-darwin"
@@ -205,7 +233,7 @@ def main():
     parser.add_argument("stage", nargs="?")
     parser.add_argument("--system", choices=SEEDS, default="x86_64-darwin")
     args = parser.parse_args()
-    stage = args.stage or ("return42" if args.system == "aarch64-darwin" else "make")
+    stage = args.stage or ("m2" if args.system == "aarch64-darwin" else "make")
     target = Path(subprocess.check_output([
         "nix-instantiate", str(ROOT / "nix/stage0"), "--argstr", "system", args.system,
         "-A", stage,

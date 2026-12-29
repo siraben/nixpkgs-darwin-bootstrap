@@ -16,54 +16,69 @@
  * along with M2-Planet.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-unsigned read(FILE* f, char* buffer, unsigned count) {
-	asm("mov_x0,x17" "sub_x0,x0,24" "ldr_x0,[x0]"
-	    "mov_x2,x0"
-	    "mov_x0,x17" "sub_x0,x0,16" "ldr_x0,[x0]"
-	    "mov_x1,x0"
-	    "mov_x0,x17" "sub_x0,x0,8" "ldr_x0,[x0]"
-	    "mov_x16,3"
-	    "svc_0");
-}
+/* Darwin arm64 stage0. Descriptors are offset by one so that zero is
+ * always an invalid FILE*. The libc-core entry points use the same calling
+ * convention as the bootstrap C compiler. */
+enum { stdin = 1, stdout = 2, stderr = 3, };
+enum { EOF = 0xFFFFFFFF, NULL = 0, };
+enum { EXIT_FAILURE = 1, EXIT_SUCCESS = 0, };
+enum { TRUE = 1, FALSE = 0, };
 
-unsigned write(FILE* f, char* buffer, unsigned count) {
-	asm("mov_x0,x17" "sub_x0,x0,24" "ldr_x0,[x0]"
-	    "mov_x2,x0"
-	    "mov_x0,x17" "sub_x0,x0,16" "ldr_x0,[x0]"
-	    "mov_x1,x0"
-	    "mov_x0,x17" "sub_x0,x0,8" "ldr_x0,[x0]"
-	    "mov_x16,4"
-	    "svc_0");
-}
+void exit(int status);
+void* malloc(int size);
+int fgetc(FILE* f);
+void fputc(char c, FILE* f);
+unsigned write(FILE* f, char* bytes, unsigned count);
+FILE* open(char* path, int flags, int mode);
+int fclose(FILE* f);
 
-FILE* open(char* name, int flag, int mode)
+FILE* fopen(char* path, char* mode)
 {
-	asm("mov_x0,x17" "sub_x0,x0,24" "ldr_x0,[x0]"
-	    "mov_x2,x0"
-	    "mov_x0,x17" "sub_x0,x0,16" "ldr_x0,[x0]"
-	    "mov_x1,x0"
-	    "mov_x0,x17" "sub_x0,x0,8" "ldr_x0,[x0]"
-	    "mov_x16,5"
-	    "svc_0");
+	if('w' == mode[0]) return open(path, 1537, 384);
+	return open(path, 0, 0);
 }
 
-int close(int fd)
+int strlen(char* s)
 {
-	asm("mov_x0,x17" "sub_x0,x0,8" "ldr_x0,[x0]"
-	    "mov_x16,6"
-	    "svc_0");
+	int n = 0;
+	while(0 != s[n]) n = n + 1;
+	return n;
 }
 
-int brk(void *addr)
+void fputs(char* text, FILE* f)
 {
-	asm("mov_x0,x17" "sub_x0,x0,8" "ldr_x0,[x0]"
-	    "mov_x16,17"
-	    "svc_0");
+	write(f, text, strlen(text));
 }
 
-void exit(int value)
+unsigned fwrite(char* bytes, unsigned size, unsigned count, FILE* f)
 {
-	asm("mov_x0,x17" "sub_x0,x0,8" "ldr_x0,[x0]"
-	    "mov_x16,1"
-	    "svc_0");
+	if(0 == size) return 0;
+	return write(f, bytes, size * count) / size;
+}
+
+void* memset(void* ptr, int value, int n)
+{
+	char* s = ptr;
+	while(0 < n)
+	{
+		n = n - 1;
+		s[n] = value;
+	}
+	return ptr;
+}
+
+/* malloc takes fresh, zero-filled memory from the private mapping. */
+void* calloc(int count, int size)
+{
+	if((count < 0) || (size < 0)) return NULL;
+	if(0 < size)
+	{
+		if(count > 134217728 / size) return NULL;
+	}
+	return malloc(count * size);
+}
+
+void free(void* ptr)
+{
+	return;
 }

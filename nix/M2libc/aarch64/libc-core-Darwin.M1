@@ -14,39 +14,94 @@
 ## You should have received a copy of the GNU General Public License
 ## along with M2-Planet.  If not, see <http://www.gnu.org/licenses/>.
 
-:_start
-	mov_x18,sp
-	mov_x17,x18
-	mov_x14,x0
-	mov_x15,x1
-	str_x0,[x18,-8]!
-	str_x1,[x18,-8]!
-	mov_x16,x0
-	mov_x0,1
-	mov_x1,x0
-	mov_x0,x16
-	add_x0,x1,x0
-	mov_x1,8
-	mul_x0,x1,x0
-	add_x0,x15,x0
-	str_x0,[x18,-8]!
-
-	ldr_w16,8
-	b_8
-	&FUNCTION_main
-	blr_x16
-
-	ldr_x1,[x18],8
-	ldr_x1,[x18],8
-	ldr_x1,[x18],8
-	str_x0,[x18,-8]!                     ; Put return on the stack
-	str_x0,[x18,-8]!                     ; So that _exit has it
-	str_x0,[x18,-8]!                     ; So that _exit has it
-
+# Bootstrap ABI. x17 is the frame pointer. Arguments are eight bytes
+# each at negative offsets. x25 descends and x26 grows in the private
+# mapping set up by runtime.M1. Darwin reports syscall errors in carry.
+:FUNCTION_malloc
+    '21825ff8'    # ldr x1, [x17, #-8]
+    '3f0000f1'    # cmp x1, #0
+    '4b010054'    # b.lt io_fail
+    '211c0091'    # add x1, x1, #7
+    '21f07d92'    # and x1, x1, #-8
+    'e0031aaa'    # mov x0, x26
+    '5a0301ab'    # adds x26, x26, x1
+    'a2000054'    # b.cs io_fail
+    # Leave space for the compiler's recursive stack.
+    '220344d1'    # sub x2, x25, #0x100000
+    '5f0302eb'    # cmp x26, x2
+    '48000054'    # b.hi io_fail
+    'c0035fd6'    # ret
+:io_fail
+    '200080d2'    # mov x0, #1
+    '02000014'    # b io_exit
 :FUNCTION_exit
-:FUNCTION__exit
-	mov_x0,x17
-	sub_x0,x0,8
-	ldr_x0,[x0]
-	mov_x16,1
-	svc_0
+    '20825ff8'    # ldr x0, [x17, #-8]
+:io_exit
+    '300080d2'    # mov x16, #1
+    '011000d4'    # svc #0x80
+    '000020d4'    # brk #0
+:FUNCTION_open
+    '20825ff8'    # ldr x0, [x17, #-8]
+    '21025ff8'    # ldr x1, [x17, #-16]
+    '22825ef8'    # ldr x2, [x17, #-24]
+    'b00080d2'    # mov x16, #5
+    '011000d4'    # svc #0x80
+    'e027809a'    # csinc x0, xzr, x0, cs
+    'c0035fd6'    # ret
+:FUNCTION_fclose
+    '20825ff8'    # ldr x0, [x17, #-8]
+    '000400d1'    # sub x0, x0, #1
+    'd00080d2'    # mov x16, #6
+    '011000d4'    # svc #0x80
+    'e2fdff54'    # b.cs io_fail
+    'c0035fd6'    # ret
+:FUNCTION_fgetc
+    '20825ff8'    # ldr x0, [x17, #-8]
+    '000400d1'    # sub x0, x0, #1
+    '212300d1'    # sub x1, x25, #8
+    '220080d2'    # mov x2, #1
+    '700080d2'    # mov x16, #3
+    '011000d4'    # svc #0x80
+    '83000054'    # b.cc io_read_ok
+    '1f1000f1'    # cmp x0, #4
+    '00ffff54'    # b.eq FUNCTION_fgetc
+    'e4ffff17'    # b io_fail
+:io_read_ok
+    '600000b4'    # cbz x0, io_eof
+    '20835f38'    # ldrb w0, [x25, #-8]
+    'c0035fd6'    # ret
+:io_eof
+    '00008092'    # mov x0, #-1
+    'c0035fd6'    # ret
+:FUNCTION_fputc
+    '23025ff8'    # ldr x3, [x17, #-16]
+    '630400d1'    # sub x3, x3, #1
+    '242200d1'    # sub x4, x17, #8
+    '250080d2'    # mov x5, #1
+    '05000014'    # b io_start
+:FUNCTION_write
+    '23825ff8'    # ldr x3, [x17, #-8]
+    '630400d1'    # sub x3, x3, #1
+    '24025ff8'    # ldr x4, [x17, #-16]
+    '25825ef8'    # ldr x5, [x17, #-24]
+:io_start
+    'e60305aa'    # mov x6, x5
+    'c50100b4'    # cbz x5, io_complete
+:io_write
+    'e00303aa'    # mov x0, x3
+    'e10304aa'    # mov x1, x4
+    'e20305aa'    # mov x2, x5
+    '900080d2'    # mov x16, #4
+    '011000d4'    # svc #0x80
+    '83000054'    # b.cc io_written
+    '1f1000f1'    # cmp x0, #4
+    '20ffff54'    # b.eq io_write
+    'cbffff17'    # b io_fail
+:io_written
+    '40f9ffb4'    # cbz x0, io_fail
+    '8400008b'    # add x4, x4, x0
+    'a50000eb'    # subs x5, x5, x0
+    '81feff54'    # b.ne io_write
+:io_complete
+    'e00306aa'    # mov x0, x6
+    'c0035fd6'    # ret
