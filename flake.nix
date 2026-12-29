@@ -149,6 +149,7 @@
           native-hex0 = native.raw;
           native-hex1 = native.hex1;
           native-hex2 = native.hex2;
+          native-m0 = native.m0;
         }
       );
 

@@ -1,0 +1,781 @@
+# Copyright (C) 2017 Jeremiah Orians
+# Copyright (C) 2020 Sanne Wouda
+# This file is part of stage0.
+#
+# stage0 is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# stage0 is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with stage0.  If not, see <http:#www.gnu.org/licenses/>.
+
+# Darwin port of stage0-posix 1.9.1, AArch64/GAS/M0_AArch64.S.
+# Replace Linux startup, brk and I/O. Check token lengths, EOF and errors.
+# Each ^~ reference is a signed word displacement from its instruction.
+# Nodes have four 8-byte fields: next, type, text, expansion.
+
+:_start
+# Darwin LC_MAIN, x15 input, x14 output, x12 arena, x13 list head.
+1f 0c 00 f1  # cmp x0, #3
+c1 05 00 54  # b.ne fail
+f3 03 01 aa  # mov x19, x1
+60 06 40 f9  # ldr x0, [x19, #8]
+01 00 80 d2  # mov x1, #0
+02 00 80 d2  # mov x2, #0
+b0 00 80 d2  # mov x16, #5
+01 10 00 d4  # svc #0x80
+e2 04 00 54  # b.cs fail
+ef 03 00 aa  # mov x15, x0
+60 0a 40 f9  # ldr x0, [x19, #16]
+21 c0 80 d2  # mov x1, #0x601
+02 30 80 d2  # mov x2, #0x180
+b0 00 80 d2  # mov x16, #5
+01 10 00 d4  # svc #0x80
+02 04 00 54  # b.cs fail
+ee 03 00 aa  # mov x14, x0
+# Bound allocations to a private zero-filled 128 MiB mapping.
+00 00 80 d2  # mov x0, #0
+01 00 a1 d2  # mov x1, #0x8000000
+62 00 80 d2  # mov x2, #3
+43 00 82 d2  # mov x3, #0x1002
+04 00 80 92  # mov x4, #-1
+05 00 80 d2  # mov x5, #0
+b0 18 80 d2  # mov x16, #197
+01 10 00 d4  # svc #0x80
+c2 02 00 54  # b.cs fail
+ec 03 00 aa  # mov x12, x0
+01 00 a1 d2  # mov x1, #0x8000000
+13 00 01 8b  # add x19, x0, x1
+0d 00 80 d2  # mov x13, #0
+^~Tokenize_Line 94  # bl Tokenize_Line
+4d 01 00 b4  # cbz x13, Done
+e0 03 0d aa  # mov x0, x13
+^~Reverse_List 94  # bl Reverse_List
+ed 03 00 aa  # mov x13, x0
+^~Identify_Macros 94  # bl Identify_Macros
+^~Line_Macro 94  # bl Line_Macro
+^~Process_String 94  # bl Process_String
+^~Eval_Immediates 94  # bl Eval_Immediates
+^~Preserve_Other 94  # bl Preserve_Other
+^~Print_Hex 94  # bl Print_Hex
+
+:Done
+e0 03 0e aa  # mov x0, x14
+d0 00 80 d2  # mov x16, #6
+01 10 00 d4  # svc #0x80
+62 00 00 54  # b.cs fail
+00 00 80 d2  # mov x0, #0
+^~exit_process 14  # b exit_process
+
+:fail
+20 00 80 d2  # mov x0, #1
+
+:exit_process
+30 00 80 d2  # mov x16, #1
+01 10 00 d4  # svc #0x80
+00 00 20 d4  # brk #0
+
+:Tokenize_Line
+e1 0f 1f f8  # str x1, [sp, #-16]!
+e2 0f 1f f8  # str x2, [sp, #-16]!
+e3 0f 1f f8  # str x3, [sp, #-16]!
+fe 0f 1f f8  # str x30, [sp, #-16]!
+
+:restart
+^~fgetc 94  # bl fgetc
+1f 10 00 b1  # cmp x0, -4
+00 03 00 54  # b.eq done
+00 1c 40 92  # and x0, x0, 0xff
+e2 03 00 aa  # mov x2, x0
+01 10 00 10  # adr x1, comments
+^~In_Set 94  # bl In_Set
+1f 04 00 f1  # cmp x0, 1
+00 06 00 54  # b.eq Purge_LineComment
+e0 03 02 aa  # mov x0, x2
+41 0f 00 10  # adr x1, terminators
+^~In_Set 94  # bl In_Set
+1f 04 00 f1  # cmp x0, 1
+60 fe ff 54  # b.eq restart
+00 04 80 d2  # mov x0, 32
+^~malloc 94  # bl malloc
+e3 03 00 aa  # mov x3, x0
+6d 00 00 f9  # str x13, [x3]
+ed 03 03 aa  # mov x13, x3
+e0 03 02 aa  # mov x0, x2
+41 0e 00 10  # adr x1, string_char
+^~In_Set 94  # bl In_Set
+1f 04 00 f1  # cmp x0, 1
+00 05 00 54  # b.eq Store_String
+^~Store_Atom 94  # bl Store_Atom
+^~restart 17  # b restart
+
+:done
+fe 07 41 f8  # ldr x30, [sp], #16
+e3 07 41 f8  # ldr x3, [sp], #16
+e2 07 41 f8  # ldr x2, [sp], #16
+e1 07 41 f8  # ldr x1, [sp], #16
+c0 03 5f d6  # ret
+
+:fgetc
+e1 0b bf a9  # stp x1, x2, [sp, #-16]!
+ff 43 00 d1  # sub sp, sp, #16
+
+:read_retry
+e1 03 00 91  # mov x1, sp
+e0 03 0f aa  # mov x0, x15
+70 00 80 d2  # mov x16, #3
+22 00 80 d2  # mov x2, #1
+01 10 00 d4  # svc #0x80
+83 00 00 54  # b.cc read_ok
+1f 10 00 f1  # cmp x0, #4
+20 ff ff 54  # b.eq read_retry
+^~fail 17  # b fail
+
+:read_ok
+1f 00 00 f1  # cmp x0, #0
+e0 03 40 39  # ldrb w0, [sp]
+61 00 80 92  # mov x1, #-4
+00 10 81 9a  # csel x0, x0, x1, ne
+ff 43 00 91  # add sp, sp, #16
+e1 0b c1 a8  # ldp x1, x2, [sp], #16
+c0 03 5f d6  # ret
+
+:malloc
+f4 03 0c aa  # mov x20, x12
+8c 01 00 ab  # adds x12, x12, x0
+a2 f8 ff 54  # b.cs fail
+9f 01 13 eb  # cmp x12, x19
+68 f8 ff 54  # b.hi fail
+e0 03 14 aa  # mov x0, x20
+c0 03 5f d6  # ret
+
+:Purge_LineComment
+^~fgetc 97  # bl fgetc
+1f 10 00 b1  # cmp x0, #-4
+00 fc ff 54  # b.eq done
+00 1c 40 92  # and x0, x0, 0xff
+1f 28 00 f1  # cmp x0, 10
+61 ff ff 54  # b.ne Purge_LineComment
+^~restart 17  # b restart
+
+:Store_String
+e1 0f 1f f8  # str x1, [sp, #-16]!
+e2 0f 1f f8  # str x2, [sp, #-16]!
+e3 0f 1f f8  # str x3, [sp, #-16]!
+40 00 80 d2  # mov x0, 2
+60 04 00 f9  # str x0, [x3, 8]
+00 40 80 d2  # mov x0, 512
+^~malloc 97  # bl malloc
+60 08 00 f9  # str x0, [x3,16]
+e1 03 02 aa  # mov x1, x2
+e3 03 00 aa  # mov x3, x0
+f5 3f 80 d2  # mov x21, #511
+
+:Store_String_Loop
+d5 f5 ff b4  # cbz x21, fail
+b5 06 00 d1  # sub x21, x21, #1
+62 14 00 38  # strb w2, [x3], 1
+^~fgetc 97  # bl fgetc
+1f 10 00 b1  # cmp x0, #-4
+20 f5 ff 54  # b.eq fail
+00 1c 40 92  # and x0, x0, 0xff
+e2 03 00 aa  # mov x2, x0
+5f 00 01 eb  # cmp x2, x1
+e1 fe ff 54  # b.ne Store_String_Loop
+e3 07 41 f8  # ldr x3, [sp], #16
+e2 07 41 f8  # ldr x2, [sp], #16
+e1 07 41 f8  # ldr x1, [sp], #16
+e0 03 03 aa  # mov x0, x3
+^~restart 17  # b restart
+
+:Store_Atom
+e1 0f 1f f8  # str x1, [sp, #-16]!
+e2 0f 1f f8  # str x2, [sp, #-16]!
+e3 0f 1f f8  # str x3, [sp, #-16]!
+fe 0f 1f f8  # str x30, [sp, #-16]!
+00 20 80 d2  # mov x0, 256
+^~malloc 97  # bl malloc
+60 08 00 f9  # str x0, [x3,16]
+81 04 00 10  # adr x1, terminators
+e3 03 00 aa  # mov x3, x0
+f5 1f 80 d2  # mov x21, #255
+
+:Store_Atom_loop
+b5 f2 ff b4  # cbz x21, fail
+b5 06 00 d1  # sub x21, x21, #1
+62 14 00 38  # strb w2, [x3], 1
+^~fgetc 97  # bl fgetc
+1f 10 00 b1  # cmp x0, #-4
+c0 00 00 54  # b.eq atom_end
+00 1c 40 92  # and x0, x0, 0xff
+e2 03 00 aa  # mov x2, x0
+^~In_Set 94  # bl In_Set
+1f 00 00 f1  # cmp x0, 0
+c0 fe ff 54  # b.eq Store_Atom_loop
+
+:atom_end
+fe 07 41 f8  # ldr x30, [sp], #16
+e3 07 41 f8  # ldr x3, [sp], #16
+e2 07 41 f8  # ldr x2, [sp], #16
+e1 07 41 f8  # ldr x1, [sp], #16
+e0 03 03 aa  # mov x0, x3
+c0 03 5f d6  # ret
+
+:In_Set
+e1 0f 1f f8  # str x1, [sp, #-16]!
+e2 0f 1f f8  # str x2, [sp, #-16]!
+
+:In_Set_loop
+22 14 40 38  # ldrb w2, [x1], 1
+1f 00 02 eb  # cmp x0, x2
+80 00 00 54  # b.eq In_Set_True
+5f 00 00 f1  # cmp x2, 0
+c0 00 00 54  # b.eq In_Set_False
+^~In_Set_loop 17  # b In_Set_loop
+
+:In_Set_True
+20 00 80 d2  # mov x0, 1
+e2 07 41 f8  # ldr x2, [sp], #16
+e1 07 41 f8  # ldr x1, [sp], #16
+c0 03 5f d6  # ret
+
+:In_Set_False
+00 00 80 d2  # mov x0, 0
+e2 07 41 f8  # ldr x2, [sp], #16
+e1 07 41 f8  # ldr x1, [sp], #16
+c0 03 5f d6  # ret
+
+:terminators
+0a 09 20 00  # .byte 10, 9, 32, 0
+
+:comments
+23 3b 00 00  # .byte 35, 59, 0, 0
+
+:string_char
+22 27 00 00  # .byte 34, 39, 0, 0
+
+:Reverse_List
+e1 0f 1f f8  # str x1, [sp, #-16]!
+e2 0f 1f f8  # str x2, [sp, #-16]!
+e1 03 00 aa  # mov x1, x0
+00 00 80 d2  # mov x0, 0
+
+:Reverse_List_Loop
+3f 00 00 f1  # cmp x1, 0
+c0 00 00 54  # b.eq Reverse_List_Done
+22 00 40 f9  # ldr x2, [x1]
+20 00 00 f9  # str x0, [x1]
+e0 03 01 aa  # mov x0, x1
+e1 03 02 aa  # mov x1, x2
+^~Reverse_List_Loop 17  # b Reverse_List_Loop
+
+:Reverse_List_Done
+e2 07 41 f8  # ldr x2, [sp], #16
+e1 07 41 f8  # ldr x1, [sp], #16
+c0 03 5f d6  # ret
+
+:Identify_Macros
+e0 0f 1f f8  # str x0, [sp, #-16]!
+e1 0f 1f f8  # str x1, [sp, #-16]!
+e2 0f 1f f8  # str x2, [sp, #-16]!
+e3 0f 1f f8  # str x3, [sp, #-16]!
+fe 0f 1f f8  # str x30, [sp, #-16]!
+c1 03 00 10  # adr x1, DEFINE_str
+e2 03 00 aa  # mov x2, x0
+
+:Identify_Macros_Loop
+40 08 40 f9  # ldr x0, [x2,16]
+^~match 94  # bl match
+1f 00 00 f1  # cmp x0, 0
+01 02 00 54  # b.ne Identify_Macros_Next
+20 00 80 d2  # mov x0, 1
+40 04 00 f9  # str x0, [x2, 8]
+40 00 40 f9  # ldr x0, [x2]
+a0 ea ff b4  # cbz x0, fail
+00 08 40 f9  # ldr x0, [x0,16]
+40 08 00 f9  # str x0, [x2,16]
+40 00 40 f9  # ldr x0, [x2]
+00 00 40 f9  # ldr x0, [x0]
+00 ea ff b4  # cbz x0, fail
+00 08 40 f9  # ldr x0, [x0,16]
+40 0c 00 f9  # str x0, [x2,24]
+40 00 40 f9  # ldr x0, [x2]
+00 00 40 f9  # ldr x0, [x0]
+00 00 40 f9  # ldr x0, [x0]
+40 00 00 f9  # str x0, [x2]
+
+:Identify_Macros_Next
+42 00 40 f9  # ldr x2, [x2]
+5f 00 00 f1  # cmp x2, 0
+61 fd ff 54  # b.ne Identify_Macros_Loop
+fe 07 41 f8  # ldr x30, [sp], #16
+e3 07 41 f8  # ldr x3, [sp], #16
+e2 07 41 f8  # ldr x2, [sp], #16
+e1 07 41 f8  # ldr x1, [sp], #16
+e0 07 41 f8  # ldr x0, [sp], #16
+c0 03 5f d6  # ret
+
+:DEFINE_str
+44 45 46 49 4e 45 00 00  # .byte 68, 69, 70, 73, 78, 69, 0, 0
+
+:match
+e1 0f 1f f8  # str x1, [sp, #-16]!
+e2 0f 1f f8  # str x2, [sp, #-16]!
+e3 0f 1f f8  # str x3, [sp, #-16]!
+fe 0f 1f f8  # str x30, [sp, #-16]!
+e2 03 00 aa  # mov x2, x0
+e3 03 01 aa  # mov x3, x1
+
+:match_Loop
+40 14 40 38  # ldrb w0, [x2], 1
+61 14 40 38  # ldrb w1, [x3], 1
+1f 00 01 eb  # cmp x0, x1
+81 00 00 54  # b.ne match_False
+1f 00 00 f1  # cmp x0, 0
+60 00 00 54  # b.eq match_Done
+^~match_Loop 17  # b match_Loop
+
+:match_False
+20 00 80 d2  # mov x0, 1
+
+:match_Done
+fe 07 41 f8  # ldr x30, [sp], #16
+e3 07 41 f8  # ldr x3, [sp], #16
+e2 07 41 f8  # ldr x2, [sp], #16
+e1 07 41 f8  # ldr x1, [sp], #16
+c0 03 5f d6  # ret
+
+:Line_Macro
+e0 0f 1f f8  # str x0, [sp, #-16]!
+e1 0f 1f f8  # str x1, [sp, #-16]!
+e2 0f 1f f8  # str x2, [sp, #-16]!
+e3 0f 1f f8  # str x3, [sp, #-16]!
+fe 0f 1f f8  # str x30, [sp, #-16]!
+
+:Line_Macro_Loop
+01 04 40 f9  # ldr x1, [x0,8]
+3f 04 00 f1  # cmp x1, 1
+c1 00 00 54  # b.ne Line_Macro_Next
+01 08 40 f9  # ldr x1, [x0,16]
+02 0c 40 f9  # ldr x2, [x0,24]
+00 00 40 f9  # ldr x0, [x0]
+^~Set_Expression 94  # bl Set_Expression
+^~Line_Macro_Loop 17  # b Line_Macro_Loop
+
+:Line_Macro_Next
+00 00 40 f9  # ldr x0, [x0]
+1f 00 00 f1  # cmp x0, 0
+c1 fe ff 54  # b.ne Line_Macro_Loop
+fe 07 41 f8  # ldr x30, [sp], #16
+e3 07 41 f8  # ldr x3, [sp], #16
+e2 07 41 f8  # ldr x2, [sp], #16
+e1 07 41 f8  # ldr x1, [sp], #16
+e0 07 41 f8  # ldr x0, [sp], #16
+c0 03 5f d6  # ret
+
+:Set_Expression
+e0 0f 1f f8  # str x0, [sp, #-16]!
+e1 0f 1f f8  # str x1, [sp, #-16]!
+e2 0f 1f f8  # str x2, [sp, #-16]!
+e3 0f 1f f8  # str x3, [sp, #-16]!
+fe 0f 1f f8  # str x30, [sp, #-16]!
+e3 03 00 aa  # mov x3, x0
+
+:Set_Expression_Loop
+60 04 40 f9  # ldr x0, [x3,8]
+1f 04 00 f1  # cmp x0, 1
+c0 00 00 54  # b.eq Set_Expression_Next
+60 08 40 f9  # ldr x0, [x3,16]
+^~match 97  # bl match
+1f 00 00 f1  # cmp x0, 0
+41 00 00 54  # b.ne Set_Expression_Next
+62 0c 00 f9  # str x2, [x3, 24]
+
+:Set_Expression_Next
+63 00 40 f9  # ldr x3, [x3]
+7f 00 00 f1  # cmp x3, 0
+c1 fe ff 54  # b.ne Set_Expression_Loop
+fe 07 41 f8  # ldr x30, [sp], #16
+e3 07 41 f8  # ldr x3, [sp], #16
+e2 07 41 f8  # ldr x2, [sp], #16
+e1 07 41 f8  # ldr x1, [sp], #16
+e0 07 41 f8  # ldr x0, [sp], #16
+c0 03 5f d6  # ret
+
+:Process_String
+e0 0f 1f f8  # str x0, [sp, #-16]!
+e1 0f 1f f8  # str x1, [sp, #-16]!
+e2 0f 1f f8  # str x2, [sp, #-16]!
+e3 0f 1f f8  # str x3, [sp, #-16]!
+fe 0f 1f f8  # str x30, [sp, #-16]!
+e2 03 00 aa  # mov x2, x0
+
+:Process_String_loop
+40 04 40 f9  # ldr x0, [x2,8]
+1f 08 00 f1  # cmp x0, 2
+01 03 00 54  # b.ne Process_String_Next
+41 08 40 f9  # ldr x1, [x2,16]
+20 00 40 39  # ldrb w0, [x1]
+1f 9c 00 f1  # cmp x0, 39
+81 00 00 54  # b.ne Process_String_Raw
+21 04 00 91  # add x1, x1, 1
+41 0c 00 f9  # str x1, [x2, 24]
+^~Process_String_Next 14  # b Process_String_Next
+
+:Process_String_Raw
+e0 03 01 aa  # mov x0, x1
+^~string_length 94  # bl string_length
+00 fc 42 d3  # lsr x0, x0, 2
+00 04 00 91  # add x0, x0, 1
+00 f0 7d d3  # lsl x0, x0, 3
+^~malloc 97  # bl malloc
+e3 03 01 aa  # mov x3, x1
+63 04 00 91  # add x3, x3, 1
+40 0c 00 f9  # str x0, [x2, 24]
+e1 03 00 aa  # mov x1, x0
+
+:Process_String_Raw_Loop
+60 14 40 38  # ldrb w0, [x3], 1
+e0 0f 1f f8  # str x0, [sp, #-16]!
+^~hex8 94  # bl hex8
+e0 07 41 f8  # ldr x0, [sp], #16
+1f 00 00 f1  # cmp x0, 0
+61 ff ff 54  # b.ne Process_String_Raw_Loop
+
+:Process_String_Next
+42 00 40 f9  # ldr x2, [x2]
+5f 00 00 f1  # cmp x2, 0
+81 fc ff 54  # b.ne Process_String_loop
+fe 07 41 f8  # ldr x30, [sp], #16
+e3 07 41 f8  # ldr x3, [sp], #16
+e2 07 41 f8  # ldr x2, [sp], #16
+e1 07 41 f8  # ldr x1, [sp], #16
+e0 07 41 f8  # ldr x0, [sp], #16
+c0 03 5f d6  # ret
+
+:string_length
+e1 0f 1f f8  # str x1, [sp, #-16]!
+e2 0f 1f f8  # str x2, [sp, #-16]!
+e1 03 00 aa  # mov x1, x0
+02 00 80 d2  # mov x2, 0
+
+:string_length_loop
+20 68 62 38  # ldrb w0, [x1,x2]
+1f 00 00 f1  # cmp x0, 0
+60 00 00 54  # b.eq string_length_done
+42 04 00 91  # add x2, x2, 1
+^~string_length_loop 17  # b string_length_loop
+
+:string_length_done
+e0 03 02 aa  # mov x0, x2
+e2 07 41 f8  # ldr x2, [sp], #16
+e1 07 41 f8  # ldr x1, [sp], #16
+c0 03 5f d6  # ret
+
+:Eval_Immediates
+e0 0f 1f f8  # str x0, [sp, #-16]!
+e1 0f 1f f8  # str x1, [sp, #-16]!
+e2 0f 1f f8  # str x2, [sp, #-16]!
+e3 0f 1f f8  # str x3, [sp, #-16]!
+fe 0f 1f f8  # str x30, [sp, #-16]!
+e3 03 00 aa  # mov x3, x0
+
+:Eval_Immediates_Loop
+60 04 40 f9  # ldr x0, [x3,8]
+1f 04 00 f1  # cmp x0, 1
+c0 01 00 54  # b.eq Eval_Immediates_Next
+60 0c 40 f9  # ldr x0, [x3,24]
+1f 00 00 f1  # cmp x0, 0
+61 01 00 54  # b.ne Eval_Immediates_Next
+60 08 40 f9  # ldr x0, [x3,16]
+01 14 40 38  # ldrb w1, [x0], 1
+02 00 40 39  # ldrb w2, [x0]
+^~numerate_string 94  # bl numerate_string
+1f 00 00 f1  # cmp x0, 0
+61 00 00 54  # b.ne Eval_Immediates_value
+5f c0 00 f1  # cmp x2, 48
+61 00 00 54  # b.ne Eval_Immediates_Next
+
+:Eval_Immediates_value
+^~express_number 94  # bl express_number
+60 0c 00 f9  # str x0, [x3, 24]
+
+:Eval_Immediates_Next
+63 00 40 f9  # ldr x3, [x3]
+7f 00 00 f1  # cmp x3, 0
+c1 fd ff 54  # b.ne Eval_Immediates_Loop
+fe 07 41 f8  # ldr x30, [sp], #16
+e3 07 41 f8  # ldr x3, [sp], #16
+e2 07 41 f8  # ldr x2, [sp], #16
+e1 07 41 f8  # ldr x1, [sp], #16
+e0 07 41 f8  # ldr x0, [sp], #16
+c0 03 5f d6  # ret
+
+:numerate_string
+e1 0f 1f f8  # str x1, [sp, #-16]!
+e2 0f 1f f8  # str x2, [sp, #-16]!
+e3 0f 1f f8  # str x3, [sp, #-16]!
+e4 0f 1f f8  # str x4, [sp, #-16]!
+e1 03 00 aa  # mov x1, x0
+00 00 80 d2  # mov x0, 0
+
+:numerate_string_loop
+22 04 40 39  # ldrb w2, [x1,1]
+5f e0 01 f1  # cmp x2, 120
+40 03 00 54  # b.eq numerate_hex
+04 00 80 d2  # mov x4, 0
+22 00 40 39  # ldrb w2, [x1]
+5f b4 00 f1  # cmp x2, 45
+61 00 00 54  # b.ne numerate_decimal
+24 00 80 d2  # mov x4, 1
+21 04 00 91  # add x1, x1, 1
+
+:numerate_decimal
+22 00 40 39  # ldrb w2, [x1]
+5f 00 00 f1  # cmp x2, 0
+a0 01 00 54  # b.eq numerate_decimal_done
+e1 0f 1f f8  # str x1, [sp, #-16]!
+41 01 80 d2  # mov x1, 10
+00 7c 01 9b  # mul x0, x0, x1
+e1 07 41 f8  # ldr x1, [sp], #16
+42 c0 00 d1  # sub x2, x2, 48
+5f 24 00 f1  # cmp x2, 9
+4c 03 00 54  # b.gt numerate_string_fail
+5f 00 00 f1  # cmp x2, 0
+0b 03 00 54  # b.lt numerate_string_fail
+00 00 02 8b  # add x0, x0, x2
+21 04 00 91  # add x1, x1, 1
+^~numerate_decimal 17  # b numerate_decimal
+
+:numerate_decimal_done
+9f 04 00 f1  # cmp x4, 1
+81 02 00 54  # b.ne numerate_string_done
+e0 03 00 cb  # neg x0, x0
+^~numerate_string_done 14  # b numerate_string_done
+
+:numerate_hex
+21 08 00 91  # add x1, x1, 2
+
+:numerate_hex_loop
+22 00 40 39  # ldrb w2, [x1]
+5f 00 00 f1  # cmp x2, 0
+c0 01 00 54  # b.eq numerate_string_done
+00 ec 7c d3  # lsl x0, x0, 4
+42 c0 00 d1  # sub x2, x2, 48
+5f 28 00 f1  # cmp x2, 10
+4b 00 00 54  # b.lt numerate_hex_digit
+42 1c 00 d1  # sub x2, x2, 7
+
+:numerate_hex_digit
+5f 3c 00 f1  # cmp x2, 15
+cc 00 00 54  # b.gt numerate_string_fail
+5f 00 00 f1  # cmp x2, 0
+8b 00 00 54  # b.lt numerate_string_fail
+00 00 02 8b  # add x0, x0, x2
+21 04 00 91  # add x1, x1, 1
+^~numerate_hex_loop 17  # b numerate_hex_loop
+
+:numerate_string_fail
+00 00 80 d2  # mov x0, 0
+
+:numerate_string_done
+e4 07 41 f8  # ldr x4, [sp], #16
+e3 07 41 f8  # ldr x3, [sp], #16
+e2 07 41 f8  # ldr x2, [sp], #16
+e1 07 41 f8  # ldr x1, [sp], #16
+c0 03 5f d6  # ret
+
+:express_number
+e1 0f 1f f8  # str x1, [sp, #-16]!
+e2 0f 1f f8  # str x2, [sp, #-16]!
+e3 0f 1f f8  # str x3, [sp, #-16]!
+fe 0f 1f f8  # str x30, [sp, #-16]!
+e2 03 01 aa  # mov x2, x1
+e1 03 00 aa  # mov x1, x0
+5f 94 00 f1  # cmp x2, 37
+21 01 00 54  # b.ne express_number2
+20 01 80 d2  # mov x0, 9
+^~malloc 97  # bl malloc
+e3 03 00 aa  # mov x3, x0
+e0 03 01 aa  # mov x0, x1
+e1 03 03 aa  # mov x1, x3
+e1 0f 1f f8  # str x1, [sp, #-16]!
+^~hex32l 94  # bl hex32l
+^~express_number_done 14  # b express_number_done
+
+:express_number2
+5f 00 01 f1  # cmp x2, 64
+21 01 00 54  # b.ne express_number1
+a0 00 80 d2  # mov x0, 5
+^~malloc 97  # bl malloc
+e3 03 00 aa  # mov x3, x0
+e0 03 01 aa  # mov x0, x1
+e1 03 03 aa  # mov x1, x3
+e1 0f 1f f8  # str x1, [sp, #-16]!
+^~hex16l 94  # bl hex16l
+^~express_number_done 14  # b express_number_done
+
+:express_number1
+60 00 80 d2  # mov x0, 3
+^~malloc 97  # bl malloc
+e3 03 00 aa  # mov x3, x0
+e0 03 01 aa  # mov x0, x1
+e1 03 03 aa  # mov x1, x3
+e1 0f 1f f8  # str x1, [sp, #-16]!
+^~hex8 94  # bl hex8
+
+:express_number_done
+e0 07 41 f8  # ldr x0, [sp], #16
+fe 07 41 f8  # ldr x30, [sp], #16
+e3 07 41 f8  # ldr x3, [sp], #16
+e2 07 41 f8  # ldr x2, [sp], #16
+e1 07 41 f8  # ldr x1, [sp], #16
+c0 03 5f d6  # ret
+
+:hex64l
+fe 0f 1f f8  # str x30, [sp, #-16]!
+e0 0f 1f f8  # str x0, [sp, #-16]!
+^~hex32l 94  # bl hex32l
+e0 07 41 f8  # ldr x0, [sp], #16
+00 fc 60 d3  # lsr x0, x0, 32
+^~hex32l 94  # bl hex32l
+fe 07 41 f8  # ldr x30, [sp], #16
+c0 03 5f d6  # ret
+
+:hex32l
+fe 0f 1f f8  # str x30, [sp, #-16]!
+e0 0f 1f f8  # str x0, [sp, #-16]!
+^~hex16l 94  # bl hex16l
+e0 07 41 f8  # ldr x0, [sp], #16
+00 fc 50 d3  # lsr x0, x0, 16
+^~hex16l 94  # bl hex16l
+fe 07 41 f8  # ldr x30, [sp], #16
+c0 03 5f d6  # ret
+
+:hex16l
+fe 0f 1f f8  # str x30, [sp, #-16]!
+e0 0f 1f f8  # str x0, [sp, #-16]!
+^~hex8 94  # bl hex8
+e0 07 41 f8  # ldr x0, [sp], #16
+00 fc 48 d3  # lsr x0, x0, 8
+^~hex8 94  # bl hex8
+fe 07 41 f8  # ldr x30, [sp], #16
+c0 03 5f d6  # ret
+
+:hex8
+fe 0f 1f f8  # str x30, [sp, #-16]!
+e0 0f 1f f8  # str x0, [sp, #-16]!
+00 fc 44 d3  # lsr x0, x0, 4
+^~hex4 94  # bl hex4
+e0 07 41 f8  # ldr x0, [sp], #16
+^~hex4 94  # bl hex4
+fe 07 41 f8  # ldr x30, [sp], #16
+c0 03 5f d6  # ret
+
+:hex4
+00 0c 40 92  # and x0, x0, 0xf
+00 c0 00 91  # add x0, x0, '0'
+1f e4 00 f1  # cmp x0,'9'
+4d 00 00 54  # b.le hex1
+00 1c 00 91  # add x0, x0, 7
+
+:hex1
+20 14 00 38  # strb w0, [x1], 1
+c0 03 5f d6  # ret
+
+:Preserve_Other
+e0 0f 1f f8  # str x0, [sp, #-16]!
+e1 0f 1f f8  # str x1, [sp, #-16]!
+e2 0f 1f f8  # str x2, [sp, #-16]!
+e3 0f 1f f8  # str x3, [sp, #-16]!
+
+:Preserve_Other_Loop
+01 0c 40 f9  # ldr x1, [x0,24]
+3f 00 00 f1  # cmp x1, 0
+61 00 00 54  # b.ne Preserve_Other_Next
+01 08 40 f9  # ldr x1, [x0,16]
+01 0c 00 f9  # str x1, [x0,24]
+
+:Preserve_Other_Next
+00 00 40 f9  # ldr x0, [x0]
+1f 00 00 f1  # cmp x0, 0
+21 ff ff 54  # b.ne Preserve_Other_Loop
+e3 07 41 f8  # ldr x3, [sp], #16
+e2 07 41 f8  # ldr x2, [sp], #16
+e1 07 41 f8  # ldr x1, [sp], #16
+e0 07 41 f8  # ldr x0, [sp], #16
+c0 03 5f d6  # ret
+
+:Print_Hex
+e1 0f 1f f8  # str x1, [sp, #-16]!
+e2 0f 1f f8  # str x2, [sp, #-16]!
+fe 0f 1f f8  # str x30, [sp, #-16]!
+e1 03 0d aa  # mov x1, x13
+
+:Print_Hex_Loop
+20 04 40 f9  # ldr x0, [x1,8]
+1f 04 00 f1  # cmp x0, 1
+a0 00 00 54  # b.eq Print_Hex_Next
+20 0c 40 f9  # ldr x0, [x1,24]
+^~File_Print 94  # bl File_Print
+40 01 80 d2  # mov x0, 10
+^~fputc 94  # bl fputc
+
+:Print_Hex_Next
+21 00 40 f9  # ldr x1, [x1]
+3f 00 00 f1  # cmp x1, 0
+e1 fe ff 54  # b.ne Print_Hex_Loop
+fe 07 41 f8  # ldr x30, [sp], #16
+e2 07 41 f8  # ldr x2, [sp], #16
+e1 07 41 f8  # ldr x1, [sp], #16
+c0 03 5f d6  # ret
+
+:File_Print
+e1 0f 1f f8  # str x1, [sp, #-16]!
+e2 0f 1f f8  # str x2, [sp, #-16]!
+fe 0f 1f f8  # str x30, [sp, #-16]!
+e1 03 00 aa  # mov x1, x0
+1f 00 00 f1  # cmp x0, 0
+e0 00 00 54  # b.eq File_Print_Done
+
+:File_Print_Loop
+20 00 40 39  # ldrb w0, [x1]
+1f 00 00 f1  # cmp x0, 0
+80 00 00 54  # b.eq File_Print_Done
+^~fputc 94  # bl fputc
+21 04 00 91  # add x1, x1, 1
+^~File_Print_Loop 17  # b File_Print_Loop
+
+:File_Print_Done
+fe 07 41 f8  # ldr x30, [sp], #16
+e2 07 41 f8  # ldr x2, [sp], #16
+e1 07 41 f8  # ldr x1, [sp], #16
+c0 03 5f d6  # ret
+
+:fputc
+e1 0b bf a9  # stp x1, x2, [sp, #-16]!
+e0 0f 1f f8  # str x0, [sp, #-16]!
+
+:write_retry
+e1 03 00 91  # mov x1, sp
+e0 03 0e aa  # mov x0, x14
+90 00 80 d2  # mov x16, #4
+22 00 80 d2  # mov x2, #1
+01 10 00 d4  # svc #0x80
+83 00 00 54  # b.cc write_ok
+1f 10 00 f1  # cmp x0, #4
+20 ff ff 54  # b.eq write_retry
+^~fail 17  # b fail
+
+:write_ok
+1f 04 00 f1  # cmp x0, #1
+81 bc ff 54  # b.ne fail
+e0 07 41 f8  # ldr x0, [sp], #16
+e1 0b c1 a8  # ldp x1, x2, [sp], #16
+c0 03 5f d6  # ret

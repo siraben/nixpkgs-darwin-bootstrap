@@ -25,11 +25,12 @@ the same recipes as `build.sh`.
 
 ```sh
 python3 scripts/audit-stage0.py --system aarch64-darwin
-scripts/nix-stage0.sh --argstr system aarch64-darwin raw hex1 hex2 -L
+scripts/nix-stage0.sh --argstr system aarch64-darwin raw hex1 hex2 m0 -L
 ```
 
 Here the seed reassembles itself and the resulting hex0 builds hex1.
-The latter resolves single-character branch labels to assemble hex2.
+Hex1 resolves single-character branch labels to assemble hex2, which
+resolves named labels to build M0.
 Each builder accepts an input listing and an output filename. The listings
 describe little-endian arm64 instructions, including branch displacements.
 The common Mach-O header and ad-hoc signature are text as well. Nix supplies

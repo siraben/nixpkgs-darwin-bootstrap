@@ -18,6 +18,7 @@ NYACC = "nyacc-1.09.1.tar.gz"
 # is no implicit allowance for a "bootstrap" package, compiler or shell.
 NATIVE = {
     "darwin-stage0-hex1-aarch64": ("hex0-raw", "hex1.hex0"),
+    "darwin-stage0-m0-aarch64": ("darwin-stage0-hex2-aarch64", "m0.hex2"),
     "darwin-stage0-hex2-aarch64": ("darwin-stage0-hex1-aarch64", "hex2.hex1"),
 }
 EDGES = {
@@ -149,7 +150,7 @@ def main():
     parser.add_argument("stage", nargs="?")
     parser.add_argument("--system", choices=SEEDS, default="x86_64-darwin")
     args = parser.parse_args()
-    stage = args.stage or ("hex2" if args.system == "aarch64-darwin" else "make")
+    stage = args.stage or ("m0" if args.system == "aarch64-darwin" else "make")
     target = Path(subprocess.check_output([
         "nix-instantiate", str(ROOT / "nix/stage0"), "--argstr", "system", args.system,
         "-A", stage,
