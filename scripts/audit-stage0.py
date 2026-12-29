@@ -179,7 +179,16 @@ def native_command(drv, parents, sources):
     return len(files)
 
 
-def audit(data, target, system):
+def audit(data, target, system, seed_system=None):
+    seed_system = seed_system or system
+    raw = "hex0-raw"
+    if seed_system != system:
+        raw += f"-{SEEDS[seed_system]}-to-{SEEDS[system]}"
+
+    def node_name(drv):
+        name = drv["env"]["name"]
+        return "hex0-raw" if name == raw else name
+
     drvs = data.get("derivations", data)
     graph = {store_path(k): v for k, v in drvs.items()}
     check(target in graph, f"missing root {target}")
@@ -192,13 +201,13 @@ def audit(data, target, system):
     files = {}
     for path, drv in graph.items():
         env = drv["env"]
-        name = env["name"]
+        name = node_name(drv)
         check(name in EDGES, f"unexpected derivation {name}")
         check(name not in seen, f"duplicate derivation {name}")
         seen.add(name)
         inputs = drv.get("inputs", {})
         deps = inputs.get("drvs", drv.get("inputDrvs", {}))
-        parents = {graph[store_path(d)]["env"]["name"] for d in deps}
+        parents = {node_name(graph[store_path(d)]) for d in deps}
         check(parents == EDGES[name], f"{name} depends on {sorted(parents)}")
         sources = {store_path(s) for s in inputs.get("srcs", drv.get("inputSrcs", []))}
         host = set(env.get("__impureHostDeps", "").split())
@@ -214,25 +223,32 @@ def audit(data, target, system):
                   env["outputHashAlgo"] == "sha256" and env["outputHashMode"] == "flat",
                   f"wrong pin for {name}")
             continue
-        check(drv["system"] == system, f"unexpected platform for {name}")
+        platform = seed_system if name == "hex0-raw" else system
+        check(drv["system"] == platform, f"unexpected platform for {name}")
         if name in NATIVE or name == "hex0-raw":
             check(host == {"/usr/lib/libSystem.B.dylib"}, f"{name} uses extra host tools")
         if name in NATIVE:
             check(system == "aarch64-darwin", f"unexpected system for {name}")
-            outputs = {graph[store_path(d)]["env"]["name"]: graph[store_path(d)]["env"]["out"]
+            outputs = {node_name(graph[store_path(d)]): graph[store_path(d)]["env"]["out"]
                        for d in deps}
             files[name] = native_command(drv, outputs, sources)
             continue
         if name == "hex0-raw":
+            check(env["name"] == raw, "wrong seed derivation")
             check(len(drv["args"]) == 2 and drv["args"][1] == OUTPUT, "unexpected seed arguments")
             seed = store_path(drv["builder"])
             listing = store_path(drv["args"][0])
-            stem = f"hex0-{SEEDS[system]}-darwin"
+            stem = f"hex0-{SEEDS[seed_system]}-darwin"
             pin = (ROOT / "seed" / (stem + ".sha256")).read_text().strip()
             check(sources == {seed, listing} and hashlib.sha256(seed.read_bytes()).hexdigest() == pin,
                   "unexpected seed inputs")
-            check((ROOT / "nix/hex0" / (stem + ".hex0")).read_bytes() == listing.read_bytes(),
+            assembled = f"hex0-{SEEDS[system]}-darwin"
+            check((ROOT / "nix/hex0" / (assembled + ".hex0")).read_bytes() == listing.read_bytes(),
                   "unexpected hex0 listing")
+            expected = subprocess.check_output(
+                ["nix", "hash", "path", ROOT / "seed" / assembled], text=True).strip()
+            check(env["outputHashMode"] == "recursive" and env["outputHashAlgo"] == "sha256"
+                  and env["outputHash"] == expected, "wrong executable output pin")
             continue
         check(drv["builder"] == "/bin/sh" and len(drv["args"]) == 1, f"wrong builder for {name}")
         script = store_path(drv["args"][0])
@@ -242,7 +258,8 @@ def audit(data, target, system):
               f"unexpected script for {name}")
         files[name] = text_tree(tree)
     check("hex0-raw" in seen, "graph has no seed")
-    return {"system": system, "target": str(target), "derivations": sorted(seen),
+    return {"system": system, "seedSystem": seed_system, "target": str(target),
+            "derivations": sorted(raw if name == "hex0-raw" else name for name in seen),
             "hostPaths": sorted(hosts), "textFiles": files}
 
 
@@ -250,14 +267,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("stage", nargs="?")
     parser.add_argument("--system", choices=SEEDS, default="x86_64-darwin")
+    parser.add_argument("--seed-system", choices=SEEDS)
     args = parser.parse_args()
     stage = args.stage or ("m2" if args.system == "aarch64-darwin" else "make")
     target = Path(subprocess.check_output([
         "nix-instantiate", str(ROOT / "nix/stage0"), "--argstr", "system", args.system,
+        "--argstr", "seedSystem", args.seed_system or args.system,
         "-A", stage,
     ], text=True).strip())
     data = json.loads(subprocess.check_output(["nix", "derivation", "show", "--recursive", target]))
-    print(json.dumps(audit(data, target, args.system), indent=2, sort_keys=True))
+    print(json.dumps(audit(data, target, args.system, args.seed_system), indent=2, sort_keys=True))
 
 
 if __name__ == "__main__":

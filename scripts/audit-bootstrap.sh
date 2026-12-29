@@ -66,25 +66,39 @@ fail() {
 git -C "$ROOT" status --short > "$OUTPUT_DIR/git-status.txt"
 
 printf 'path\tbytes\tsha256\tfile_type\n' > "$OUTPUT_DIR/seeds.tsv"
-for seed in "$ROOT"/seed/hex0-*-darwin; do
-  [ -f "$seed" ] || continue
-  bytes="$(/usr/bin/stat -f %z "$seed")"
-  sha="$(shasum -a 256 "$seed" | awk '{ print $1 }')"
+printf 'assembler\ttarget\tresult\n' > "$OUTPUT_DIR/seed-replays.tsv"
+: > "$OUTPUT_DIR/seed-macho-header.txt"
+: > "$OUTPUT_DIR/seed-load-commands.txt"
+for arch in amd64 aarch64; do
+  seed="$ROOT/seed/hex0-$arch-darwin"
+  expected=4096
+  if [ "$arch" = aarch64 ]; then expected=34656; fi
+  if [ ! -f "$seed" ] || [ "$(/usr/bin/stat -f %z "$seed")" != "$expected" ]; then
+    fail "$arch seed is missing or has unexpected size"
+    continue
+  fi
+  if ! /bin/sh "$ROOT/scripts/verify-seed.sh" "$seed.sha256" "$seed"; then
+    fail "$arch seed did not match its pin, skipped execution"
+    continue
+  fi
   type="$(/usr/bin/file -b "$seed" | tr '\t' ' ')"
-  printf '%s\t%s\t%s\t%s\n' "${seed#"$ROOT/"}" "$bytes" "$sha" "$type" >> "$OUTPUT_DIR/seeds.tsv"
+  printf '%s\t%s\t%s\t%s\n' "${seed#"$ROOT/"}" "$expected" "$(cat "$seed.sha256")" "$type" >> "$OUTPUT_DIR/seeds.tsv"
+  otool -hv "$seed" >> "$OUTPUT_DIR/seed-macho-header.txt"
+  otool -l "$seed" >> "$OUTPUT_DIR/seed-load-commands.txt"
+  if [ "$arch" = aarch64 ] && [ "$(sysctl -in hw.optional.arm64)" != 1 ]; then
+    printf 'aarch64\t-\tunsupported-host\n' >> "$OUTPUT_DIR/seed-replays.tsv"
+    continue
+  fi
+  for target in amd64 aarch64; do
+    assembled="$tmp_dir/$arch-to-$target"
+    if "$seed" "$ROOT/nix/hex0/hex0-$target-darwin.hex0" "$assembled" &&
+       cmp "$ROOT/seed/hex0-$target-darwin" "$assembled"; then
+      printf '%s\t%s\tmatch\n' "$arch" "$target" >> "$OUTPUT_DIR/seed-replays.tsv"
+    else
+      fail "$arch assembler failed to reproduce $target"
+    fi
+  done
 done
-
-amd64_seed="$ROOT/seed/hex0-amd64-darwin"
-amd64_source="$ROOT/nix/hex0/hex0-amd64-darwin.hex0"
-[ "$(/usr/bin/stat -f %z "$amd64_seed")" -eq 4096 ] || fail "amd64 seed is not exactly 4096 bytes"
-if /bin/sh "$ROOT/scripts/verify-seed.sh" "$amd64_seed.sha256" "$amd64_seed"; then
-  "$amd64_seed" "$amd64_source" "$tmp_dir/hex0-self" || fail "amd64 seed could not assemble its committed source"
-  cmp "$amd64_seed" "$tmp_dir/hex0-self" || fail "amd64 seed is not byte-identical to its self-assembled source"
-else
-  fail "amd64 seed did not match its pin; skipped execution"
-fi
-otool -hv "$amd64_seed" > "$OUTPUT_DIR/seed-macho-header.txt"
-otool -l "$amd64_seed" > "$OUTPUT_DIR/seed-load-commands.txt"
 
 : > "$OUTPUT_DIR/lfs-pointers.txt"
 if rg -l '^version https://git-lfs.github.com/spec/' "$ROOT/nix/hex0/sources" >> "$OUTPUT_DIR/lfs-pointers.txt"; then

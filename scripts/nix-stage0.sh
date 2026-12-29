@@ -7,8 +7,13 @@ if [ "${1:-}" = --native ]; then
     shift
     platform_tools=/usr/lib/libSystem.B.dylib
     sandbox_paths=
+    seed_system=aarch64-darwin
+    if [ "${1:-}" = --from-amd64 ]; then
+        shift
+        seed_system=x86_64-darwin
+    fi
     if [ "$#" = 0 ]; then set -- m2; fi
-    set -- --argstr system aarch64-darwin "$@"
+    set -- --argstr system aarch64-darwin --argstr seedSystem "$seed_system" "$@"
 else
     platform_tools=$(nix eval --raw --file "$root/nix/stage0/host-tools.nix" \
         --apply 'h: builtins.concatStringsSep " " (builtins.concatLists (builtins.attrValues h))')

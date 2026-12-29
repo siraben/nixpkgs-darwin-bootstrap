@@ -1,9 +1,9 @@
 # Try the seed-built response-file reader in Nixpkgs' Darwin bootstrap.
 # No patch to the supplied Nixpkgs tree. Only the first package set changes.
-{ nixpkgs }:
+{ nixpkgs, seedSystem ? "aarch64-darwin" }:
 let
   system = "aarch64-darwin";
-  native = import ./stage0 { inherit system; };
+  native = import ./stage0 { inherit system seedSystem; };
   helper = native.expand-response-params;
   stdenvStages = args:
     let

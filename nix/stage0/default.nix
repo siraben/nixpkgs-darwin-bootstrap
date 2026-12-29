@@ -2,11 +2,12 @@
 # The Intel recipes can run on Apple silicon only with x86_64-darwin support.
 {
   system ? "x86_64-darwin",
+  seedSystem ? system,
 }:
 let
   host = import ./host-tools.nix;
   upstream = import ./archives.nix;
-  raw = import ../stage0-posix/hex0-raw.nix { inherit system; };
+  raw = import ../stage0-posix/hex0-raw.nix { inherit system seedSystem; };
   root = ../..;
   startsWith = prefix: string: builtins.substring 0 (builtins.stringLength prefix) string == prefix;
   source =

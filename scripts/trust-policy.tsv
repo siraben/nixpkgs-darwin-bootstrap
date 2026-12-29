@@ -1,5 +1,5 @@
 class	status	examples	review_rule
-opaque-seed	allowed	seed/hex0-amd64-darwin	Must be hash-pinned, exactly 4096 bytes, self-reproducing from committed text, and manually auditable.
+opaque-seed	allowed	seed/hex0-amd64-darwin,seed/hex0-aarch64-darwin	One pinned assembler per graph. The Intel seed is 4096 bytes and the native arm64 seed is 34656 bytes. Reassemble each from commented text and compare every byte.
 platform-runtime	allowed	Darwin kernel,/usr/lib/dyld,libSystem	Must be disclosed with OS/build version; it may execute chain output but not translate source.
 platform-sdk	allowed	pinned macOS SDK headers and libraries	Must be a declared Nix input or recorded system SDK and may only supply the documented target ABI.
 platform-binary-tools	allowed-with-evidence	as,ld,ar,ranlib,codesign	Every invocation and input class must be logged; no source-language compilation is permitted.
