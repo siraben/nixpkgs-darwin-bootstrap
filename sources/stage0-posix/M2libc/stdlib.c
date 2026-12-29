@@ -347,21 +347,8 @@ void* realloc(void* ptr, unsigned size)
 	return new_alloc;
 }
 
-/************************************************************************
- * Provide a POSIX standardish memset function to keep things working   *
- ************************************************************************/
-void* memset(void* ptr, int value, int num)
-{
-	char* s;
-	/* basically walk the block 1 byte at a time and set it to any value you want */
-	for(s = ptr; 0 < num; num = num - 1)
-	{
-		s[0] = value;
-		s = s + 1;
-	}
-
-	return ptr;
-}
+/* The Darwin builds include string.c in the same translation unit. */
+void* memset(void* dest, int ch, size_t count);
 
 /************************************************************************
  * Provide a POSIX standardish calloc function to keep things working   *

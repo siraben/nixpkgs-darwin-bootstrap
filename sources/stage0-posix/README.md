@@ -12,7 +12,12 @@ its own upstream revision when updating it.
 | [mescc-tools](https://github.com/oriansj/mescc-tools) | [76e9d5f35dc965f383f325b5f3352d6154f31e81](https://github.com/oriansj/mescc-tools/tree/76e9d5f35dc965f383f325b5f3352d6154f31e81) |
 
 The Darwin overlays live in [nix/M2libc](../../nix/M2libc). The Intel
-tree also carries a Mach-O header with a low data segment. On Apple
+tree also carries a Mach-O header with a low data segment. The full
+runtime compiles M2libc's stdlib.c and string.c together. We keep
+the definition of memset in string.c and declare it before calloc
+in stdlib.c. The core runtime gets exit from Darwin/bootstrap.c.
+
+On Apple
 Silicon we assemble the upstream instruction definitions together with
 the Darwin extensions.
 

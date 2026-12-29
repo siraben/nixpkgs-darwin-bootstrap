@@ -28,7 +28,7 @@
 	push_rax                    ; Put return value on the stack
 	push_rax                    ; So that _exit gets it
 
-:FUNCTION_exit
+## bootstrap.c supplies exit. This is the startup return path.
 :FUNCTION__exit
 	pop_rbx
 	pop_rdi
