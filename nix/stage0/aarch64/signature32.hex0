@@ -1,0 +1,21 @@
+# Ad-hoc signature prefix for 32 KiB images.
+# SuperBlob, three slots (CodeDirectory, empty requirements, empty CMS).
+fa de 0c c0 00 00 01 15 00 00 00 03 00 00 00 00
+00 00 00 24 00 00 00 02 00 00 01 01 00 01 00 00
+00 00 01 0d
+
+# CodeDirectory, 0x20400, CS_ADHOC, SHA-256, two 16 KiB code pages.
+fa de 0c 02 00 00 00 dd 00 02 04 00 00 00 00 02
+00 00 00 9d 00 00 00 58 00 00 00 02 00 00 00 02
+00 00 80 00 20 02 00 0e 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 80 00
+00 00 00 00 00 00 00 01
+
+# Identifier "boot", hash of the empty requirements, empty info slot.
+62 6f 6f 74 00 98 79 20 90 4e ab 65 0e 75 78 8c
+05 4a a0 b0 52 4e 6a 80 bf c7 1a a3 2d f8 d2 37
+a6 17 43 f9 86 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00
+# The two 32-byte page hashes and the final two slots follow in default.nix.

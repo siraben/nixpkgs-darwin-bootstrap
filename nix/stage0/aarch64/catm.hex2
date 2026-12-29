@@ -1,0 +1,79 @@
+:_start
+# catm output input... Concatenate files without separators.
+1f 0c 00 f1  # cmp x0, #3
+03 07 00 54  # b.lo fail
+ff 07 40 d1  # sub sp, sp, #4096
+13 08 00 d1  # sub x19, x0, #2
+34 40 00 91  # add x20, x1, #16
+20 04 40 f9  # ldr x0, [x1, #8]
+21 c0 80 d2  # mov x1, #0x601
+02 30 80 d2  # mov x2, #0x180
+b0 00 80 d2  # mov x16, #5
+01 10 00 d4  # svc #0x80
+e2 05 00 54  # b.cs fail
+f5 03 00 aa  # mov x21, x0
+
+:next_file
+80 86 40 f8  # ldr x0, [x20], #8
+01 00 80 d2  # mov x1, #0
+02 00 80 d2  # mov x2, #0
+b0 00 80 d2  # mov x16, #5
+01 10 00 d4  # svc #0x80
+02 05 00 54  # b.cs fail
+f6 03 00 aa  # mov x22, x0
+
+:read_block
+e0 03 16 aa  # mov x0, x22
+e1 03 00 91  # mov x1, sp
+02 00 82 d2  # mov x2, #4096
+70 00 80 d2  # mov x16, #3
+01 10 00 d4  # svc #0x80
+83 00 00 54  # b.cc read_ok
+1f 10 00 f1  # cmp x0, #4
+20 ff ff 54  # b.eq read_block
+^~fail 14  # b fail
+
+:read_ok
+20 02 00 b4  # cbz x0, close_input
+f7 03 00 91  # mov x23, sp
+f8 03 00 aa  # mov x24, x0
+
+:write_more
+e0 03 15 aa  # mov x0, x21
+e1 03 17 aa  # mov x1, x23
+e2 03 18 aa  # mov x2, x24
+90 00 80 d2  # mov x16, #4
+01 10 00 d4  # svc #0x80
+83 00 00 54  # b.cc write_ok
+1f 10 00 f1  # cmp x0, #4
+20 ff ff 54  # b.eq write_more
+^~fail 14  # b fail
+
+:write_ok
+20 02 00 b4  # cbz x0, fail
+f7 02 00 8b  # add x23, x23, x0
+18 03 00 eb  # subs x24, x24, x0
+81 fe ff 54  # b.ne write_more
+^~read_block 17  # b read_block
+
+:close_input
+e0 03 16 aa  # mov x0, x22
+d0 00 80 d2  # mov x16, #6
+01 10 00 d4  # svc #0x80
+22 01 00 54  # b.cs fail
+73 06 00 f1  # subs x19, x19, #1
+41 fb ff 54  # b.ne next_file
+e0 03 15 aa  # mov x0, x21
+d0 00 80 d2  # mov x16, #6
+01 10 00 d4  # svc #0x80
+62 00 00 54  # b.cs fail
+00 00 80 d2  # mov x0, #0
+^~exit_process 14  # b exit_process
+
+:fail
+20 00 80 d2  # mov x0, #1
+
+:exit_process
+30 00 80 d2  # mov x16, #1
+01 10 00 d4  # svc #0x80
+00 00 20 d4  # brk #0

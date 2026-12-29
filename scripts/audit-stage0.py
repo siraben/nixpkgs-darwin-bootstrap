@@ -16,13 +16,29 @@ MAKE = "make-4.4.1.tar.gz"
 NYACC = "nyacc-1.09.1.tar.gz"
 # Explicit direct edges, including fixed-output sources. In particular there
 # is no implicit allowance for a "bootstrap" package, compiler or shell.
+# Native builders have no shell. Record the ordered command line as well
+# as the graph edges so the audit also checks what catm concatenates.
+def native(name):
+    return "hex0-raw" if name == "raw" else f"darwin-stage0-{name}-aarch64"
+
+
 NATIVE = {
-    "darwin-stage0-hex1-aarch64": ("hex0-raw", "hex1.hex0"),
-    "darwin-stage0-m0-aarch64": ("darwin-stage0-hex2-aarch64", "m0.hex2"),
-    "darwin-stage0-hex2-aarch64": ("darwin-stage0-hex1-aarch64", "hex2.hex1"),
+    native("hex1"): ("raw", "image:hex1.hex0", "out"),
+    native("hex2"): ("hex1", "image:hex2.hex1", "out"),
+    native("m0"): ("hex2", "image:m0.hex2", "out"),
+    native("catm"): ("hex2", "image:catm.hex2", "out"),
+    native("cc-body"): ("m0", "cc.M1", "out"),
+    native("cc-image"): ("catm", "out", "header32.hex0", "@cc-body", "tail:32"),
+    native("cc"): ("hex2", "@cc-image", "out"),
+    native("return42-m1"): ("cc", "return42.c", "out"),
+    native("return42-source"): ("catm", "out", "runtime.M1", "@return42-m1"),
+    native("return42-body"): ("m0", "@return42-source", "out"),
+    native("return42-image"): ("catm", "out", "header.hex0", "@return42-body", "tail:16"),
+    native("return42"): ("hex2", "@return42-image", "out"),
 }
 EDGES = {
-    **{name: {parent} for name, (parent, _) in NATIVE.items()},
+    **{name: {native(builder)} | {native(a[1:]) for a in args if a.startswith("@")}
+       for name, (builder, *args) in NATIVE.items()},
     "hex0-raw": set(),
     MES: set(),
     MAKE: set(),
@@ -71,6 +87,52 @@ def text_tree(root):
     return count
 
 
+def native_text(spec, text):
+    root = ROOT / "nix/stage0/aarch64"
+    if spec.startswith("image:"):
+        body = (root / spec.split(":")[1]).read_text()
+        prefix = (root / "header.hex0").read_text() + "\n" + body + "\n"
+        check(text.startswith(prefix), f"unexpected assembly for {spec}")
+        text = text[len(prefix):]
+    elif not spec.startswith("tail:"):
+        check(text == (root / spec).read_text(), f"unexpected source for {spec}")
+        return
+    two_pages = spec == "tail:32"
+    signature = (root / ("signature32.hex0" if two_pages else "signature.hex0")).read_text()
+    zeros, separator, trailer = text.partition(signature)
+    check(separator and set(zeros) <= set("0\n") and zeros.count("0") % 2 == 0,
+          f"unexpected padding or CodeDirectory for {spec}")
+    hashes = trailer.strip("\n").splitlines()
+    pages = 2 if two_pages else 1
+    check(len(hashes) == pages + 2 and all(len(v) == 64 and set(v) <= set("0123456789abcdef")
+                                          for v in hashes[:pages]), f"invalid page hash for {spec}")
+    check(bytes.fromhex("".join(hashes[pages:])) ==
+          bytes.fromhex("fade0c010000000c00000000fade0b0100000008") + bytes(11),
+          f"unexpected signature slots for {spec}")
+
+
+def native_command(drv, parents, sources):
+    name = drv["env"]["name"]
+    builder, *args = NATIVE[name]
+    check(drv["builder"] == parents[native(builder)], f"unexpected builder for {name}")
+    check(len(drv["args"]) == len(args), f"wrong argument count for {name}")
+    files = set()
+    for spec, value in zip(args, drv["args"]):
+        if spec == "out":
+            # Nix serializes builtins.placeholder "out" before rewriting it.
+            check(value == "/1rz4g4znpzjwh1xymhjpm42vipw92pr73vdgl6xs1hycac8kf2n9",
+                  f"unexpected output argument for {name}")
+        elif spec.startswith("@"):
+            check(value == parents[native(spec[1:])], f"unexpected input {spec} for {name}")
+        else:
+            path = store_path(value)
+            check(path in sources, f"undeclared source for {name}")
+            native_text(spec, path.read_text())
+            files.add(path)
+    check(files == sources, f"unexpected source inputs for {name}")
+    return len(files)
+
+
 def audit(data, target, system):
     drvs = data.get("derivations", data)
     graph = {store_path(k): v for k, v in drvs.items()}
@@ -108,22 +170,14 @@ def audit(data, target, system):
         check(drv["system"] == system, f"unexpected platform for {name}")
         if name in NATIVE or name == "hex0-raw":
             check(host == {"/usr/lib/libSystem.B.dylib"}, f"{name} uses extra host tools")
-            check(len(drv["args"]) == 2, f"unexpected assembler arguments for {name}")
         if name in NATIVE:
-            parent = graph[store_path(next(iter(deps)))]
-            check(system == "aarch64-darwin" and drv["builder"] == parent["env"]["out"],
-                  f"unexpected native assembler for {name}")
-            listing = store_path(drv["args"][0])
-            check(sources == {listing}, f"unexpected inputs for {name}")
-            native = ROOT / "nix/stage0/aarch64"
-            body = (native / NATIVE[name][1]).read_text()
-            text = listing.read_text()
-            check(text.startswith((native / "header.hex0").read_text() + "\n" + body + "\n")
-                  and (native / "signature.hex0").read_text() in text and "\0" not in text,
-                  f"unexpected native source for {name}")
-            files[name] = 1
+            check(system == "aarch64-darwin", f"unexpected system for {name}")
+            outputs = {graph[store_path(d)]["env"]["name"]: graph[store_path(d)]["env"]["out"]
+                       for d in deps}
+            files[name] = native_command(drv, outputs, sources)
             continue
         if name == "hex0-raw":
+            check(len(drv["args"]) == 2, f"unexpected assembler arguments for {name}")
             seed = store_path(drv["builder"])
             listing = store_path(drv["args"][0])
             stem = f"hex0-{SEEDS[system]}-darwin"
@@ -150,7 +204,7 @@ def main():
     parser.add_argument("stage", nargs="?")
     parser.add_argument("--system", choices=SEEDS, default="x86_64-darwin")
     args = parser.parse_args()
-    stage = args.stage or ("m0" if args.system == "aarch64-darwin" else "make")
+    stage = args.stage or ("return42" if args.system == "aarch64-darwin" else "make")
     target = Path(subprocess.check_output([
         "nix-instantiate", str(ROOT / "nix/stage0"), "--argstr", "system", args.system,
         "-A", stage,
