@@ -158,6 +158,7 @@ let
         "23-tinycc-mescc-m1.sh"
       ];
       files = [
+        "scripts/mescc-tinycc.sh"
         "sources/tinycc"
         "nix/vendor/tinycc-bootstrappable"
         "nix/patches/tinycc-mes-bootstrap.patch"

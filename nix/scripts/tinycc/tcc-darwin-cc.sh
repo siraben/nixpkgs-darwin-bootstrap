@@ -2,6 +2,7 @@
 # Bash 3 treats empty arrays as unbound under nounset.
 set -eo pipefail
 export LC_ALL=C
+unset CPATH C_INCLUDE_PATH LIBRARY_PATH
 self=${BASH_SOURCE[0]}
 while [ -L "$self" ]; do
   link=$(readlink "$self")
@@ -19,7 +20,7 @@ out=a.out
 explicit_output=0
 compile_only=0
 preprocess_only=0
-args=()
+args=(-nostdinc)
 inputs=()
 objects=()
 archives=()

@@ -75,6 +75,7 @@ benchmark_record_input_tree "$LOGDIR/shell-input-files.tsv" \
   "$ROOT/scripts/check-tinycc-driver.sh" \
   "$ROOT/scripts/rebuild-tinycc-tool.sh" \
   "$ROOT/scripts/check-tinycc-tools.sh" \
+  "$ROOT/scripts/mescc-tinycc.sh" \
   "$ROOT/scripts/compile-tinycc.sh" \
   "$ROOT/scripts/link-tinycc-m1.sh" \
   "$ROOT/scripts/tinycc-generation.sh" \

@@ -10,14 +10,19 @@ mkdir include
 cp -R "$mes_source/include/." include/
 chmod -R u+w include
 cp -R "$tinycc_src/include/." include/
+# Use a relative input name so the ELF FILE symbol is just "tcc.c".
+work=$PWD
+cd "$tinycc_src"
+unset C_INCLUDE_PATH CPATH LIBRARY_PATH
 exec "$cc" -c \
-  -I"$PWD/include" \
+  -I"$work/include" \
   -DBOOTSTRAP=1 \
   -DHAVE_LONG_LONG=1 \
   -DHAVE_FLOAT=1 \
   -DTCC_TARGET_X86_64=1 \
   -Dinline= \
   -D'CONFIG_TCCDIR=""' \
+  -D'CONFIG_TCC_SYSINCLUDEPATHS=""' \
   -D'CONFIG_SYSROOT=""' \
   -D'CONFIG_TCC_CRTPREFIX="{B}"' \
   -D'CONFIG_TCC_ELFINTERP="/mes/loader"' \
@@ -31,5 +36,5 @@ exec "$cc" -c \
   -DTCC_MES_LIBC=1 \
   -D'TCC_VERSION="0.9.28-darwin-bootstrap"' \
   -DONE_SOURCE=1 \
-  "$tinycc_src/tcc.c" \
-  -o "$object"
+  tcc.c \
+  -o "$work/$object"

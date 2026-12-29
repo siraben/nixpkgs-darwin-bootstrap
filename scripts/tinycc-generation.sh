@@ -36,7 +36,8 @@ if [ "$2" = object ]; then
     exit 0
 fi
 
-"$cc" -c "$SOURCES/bootstrap-c/tinycc-sysv-libc.c" -o tinycc-sysv-libc.o \
+cp "$SOURCES/bootstrap-c/tinycc-sysv-libc.c" tinycc-sysv-libc.c
+"$cc" -c tinycc-sysv-libc.c -o tinycc-sysv-libc.o \
     > tinycc-sysv-libc.stdout 2> tinycc-sysv-libc.stderr
 elf64-to-m1 --prefix tinycc_sysv_libc_ tinycc-sysv-libc.o tinycc-sysv-libc.M1
 if [ "$generation" = self ]; then

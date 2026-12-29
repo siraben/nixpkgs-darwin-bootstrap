@@ -52,7 +52,8 @@ let
                 hex2-data-relocs
               ]
             }:$PATH
-            ${compiler} -c ${../bootstrap/tinycc-sysv-libc.c} -o tinycc-sysv-libc.o \
+            cp ${../bootstrap/tinycc-sysv-libc.c} tinycc-sysv-libc.c
+            ${compiler} -c tinycc-sysv-libc.c -o tinycc-sysv-libc.o \
               > tinycc-sysv-libc.stdout 2> tinycc-sysv-libc.stderr
             ${elf64-to-m1}/bin/elf64-to-m1 --prefix tinycc_sysv_libc_ \
               tinycc-sysv-libc.o tinycc-sysv-libc.M1

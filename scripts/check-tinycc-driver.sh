@@ -23,7 +23,11 @@ fixtures=$3
 ./runtime > runtime.stdout
 cmp "$fixtures/runtime.expected" runtime.stdout
 
-mkdir -p 'src dir' include
+mkdir -p 'src dir' include ambient
+printf '#error read host header\n' > ambient/value.h
+printf '#error read host header\n' > ambient/stdio.h
+printf '#include <stdio.h>\nint main(void) { return 42; }\n' > include-test.c
+CPATH="$PWD/ambient" C_INCLUDE_PATH="$PWD/ambient" "$cc" -c include-test.c -o include-test.o
 printf '#define LOCAL 40\n' > 'src dir/local.h'
 printf '#define OTHER 2\n' > include/value.h
 printf '#include "local.h"\n#include "value.h"\nint two(void) { return LOCAL+OTHER; }\n' > 'src dir/two.c'
