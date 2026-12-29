@@ -58,6 +58,7 @@ benchmark_record_harness_files "$LOGDIR/harness-files.tsv" \
   "$ROOT/scripts/summarize-process-snapshots.py" \
   "$ROOT/build.sh" \
   "$ROOT/scripts/fetch-sources.sh" \
+  "$ROOT/scripts/tarballs.txt" \
   "$ROOT/scripts/tarball-sha256s.sh" \
   "$ROOT/scripts/gcc10-goal-test.sh"
 benchmark_record_input_tree "$LOGDIR/shell-input-files.tsv" \
@@ -75,6 +76,7 @@ benchmark_record_input_tree "$LOGDIR/shell-input-files.tsv" \
   "$ROOT/scripts/gxx-cpp" \
   "$ROOT/scripts/phase13-patch-assert-fail.sh" \
   "$ROOT/scripts/phase39-patch-job.sh" \
+  "$ROOT/scripts/tarballs.txt" \
   "$ROOT/scripts/tarball-sha256s.sh" \
   "$ROOT/scripts/tcc-cpp"
 

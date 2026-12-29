@@ -15,10 +15,8 @@
 set -eu
 
 tarball="$ROOT/tarballs/nyacc-1.09.1.tar.gz"
-if [ ! -f "$tarball" ]; then
-    echo "missing $tarball; run scripts/fetch-sources.sh first" >&2
-    exit 1
-fi
+. "$ROOT/scripts/tarball-sha256s.sh"
+boot_verify_tarball "$tarball"
 
 out="$TARGET/nyacc"
 rm -rf "$out"

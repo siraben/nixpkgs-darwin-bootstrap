@@ -25,7 +25,8 @@
 set -eu
 
 tarball="$ROOT/tarballs/make-4.4.1.tar.gz"
-test -f "$tarball" || { echo "missing $tarball" >&2; exit 1; }
+. "$ROOT/scripts/tarball-sha256s.sh"
+boot_verify_tarball "$tarball"
 
 work="$TARGET/work/gnumake"
 rm -rf "$work"
