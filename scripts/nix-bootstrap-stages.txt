@@ -57,6 +57,7 @@ gcc46-darwin-bootstrap-src
 gcc46-all-gcc
 gcc46-libgcc
 gcc46
+gcc46-macho-libgcc
 gcc46-cxx
 gcc10-source
 gcc10

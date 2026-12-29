@@ -261,6 +261,7 @@ let
     gcc46-all-gcc       = callPhase ./gcc-4.6/all-gcc.nix;
     gcc46-libgcc        = callPhase ./gcc-4.6/libgcc.nix;
     gcc46     = callPhase ./gcc-4.6/bootstrap.nix;
+    gcc46-macho-libgcc = callPhase ./gcc-4.6/macho-libgcc.nix;
     gcc46-cxx = callPhase ./gcc-4.6/cxx.nix;
 
     ## gcc-10 — GCC 4.6 builds GCC 10

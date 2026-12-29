@@ -10,8 +10,7 @@ cd "$work"
 export MAKE="$TARGET/bin/make" NM=/usr/bin/nm
 export RANLIB="$ROOT/scripts/boot-ranlib"
 /bin/bash "$SOURCES/gcc46-scripts/phase36-libgcc.sh" \
-    "$TARGET/gcc46-all-gcc" \
-    "$TARGET/tcc-darwin-cc-root" \
+    elf "$TARGET/gcc46-all-gcc" \
+    "$TARGET/tcc-darwin-cc-root" "$out" 4.6.4 \
     "$SOURCES/gcc46-scripts/phase36-bootstrap-as.c" \
-    "$SOURCES/gcc46-scripts/phase36-xgcc-wrapper.sh" \
-    "$out" 4.6.4
+    "$SOURCES/gcc46-scripts/phase36-xgcc-wrapper.sh"

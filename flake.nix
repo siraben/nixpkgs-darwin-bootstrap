@@ -104,6 +104,7 @@
             "gcc-4.6/all-gcc"              = b.gcc46-all-gcc;
             "gcc-4.6/libgcc"               = b.gcc46-libgcc;
             "gcc-4.6/bootstrap"            = b.gcc46;
+            "gcc-4.6/macho-libgcc"         = b.gcc46-macho-libgcc;
             "gcc-4.6/cxx"                  = b.gcc46-cxx;
 
             "gcc-10/source"    = b.gcc10-source;
