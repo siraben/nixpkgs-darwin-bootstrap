@@ -66,6 +66,7 @@ benchmark_record_input_tree "$LOGDIR/shell-input-files.tsv" \
   "$ROOT/scripts/build-mescc-libc.sh" \
   "$ROOT/scripts/mescc-libc-step.sh" \
   "$ROOT/scripts/check-m1-split.sh" \
+  "$ROOT/scripts/check-cc-arch.sh" \
   "$ROOT/scripts/check-kaem.sh" \
   "$ROOT/scripts/build-m2-tool.sh" \
   "$ROOT/scripts/boot-ar" \

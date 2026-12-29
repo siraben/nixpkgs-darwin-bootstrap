@@ -1,4 +1,7 @@
 :_start
+83FF03
+0F85
+%Exit_Failure
 4889F3
 488B7B08
 48C7C6
@@ -6,6 +9,8 @@
 48C7C0
 05000002
 0F05
+0F82
+%Exit_Failure
 4989C7
 488B7B10
 48C7C6
@@ -15,13 +20,8 @@
 48C7C0
 05000002
 0F05
-483D
-00000000
-0F8F
-%_start_out
-48C7C0
-01000000
-:_start_out
+0F82
+%Exit_Failure
 4989C6
 49BD
 0000F00000000000
@@ -536,6 +536,8 @@ FCFFFFFF
 51
 4153
 0F05
+0F82
+%Exit_Failure
 415B
 59
 :fgetc_1
@@ -625,6 +627,11 @@ C3
 51
 4153
 0F05
+0F82
+%Exit_Failure
+4883F801
+0F85
+%Exit_Failure
 415B
 59
 5A

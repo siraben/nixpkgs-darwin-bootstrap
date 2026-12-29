@@ -1,30 +1,6 @@
 #!/bin/sh
-## 07-cc-arch — build cc_arch, the first C compiler in the chain.
-##
-## cc_arch is the Darwin port of stage0-posix's cc_amd64: a C-subset
-## compiler that reads one C file and emits M1 assembly
-## (cc_arch-darwin INPUT.c OUTPUT.M1).  Step 08 uses it to compile
-## M2-Planet.  The body is committed hex2 text
-## (sources/cc_arch-0-darwin.hex2); catm prepends the lowdata Mach-O
-## header template and hex2-darwin assembles.  First use of
-## macho-patcher: the m2-segments fixup (see step 06) moves the static
-## data to the __DATA file offset and repoints RIP-rel32
-## displacements.  Mirrors cc-arch.nix.
-##
-## Runs:     catm-darwin (step 04), hex2-darwin (step 03),
-##           macho-patcher (step 06); Apple cp, dd, chmod, grep; the
-##           fresh cc_arch-darwin for its own smoke test.
-## Inputs:   sources/MACHO-amd64-lowdata.hex2,
-##           sources/cc_arch-0-darwin.hex2.
-## Outputs:  target/bin/cc_arch-darwin.
-## Verifies: smoke test — run cc_arch with no arguments and grep the
-##           captured output for the M1 section banners it emits.
-##           The banners are string constants in the relocated data
-##           segment, so their presence shows the binary loads, runs,
-##           and addresses __DATA after the m2-segments fixup.
-## Trust:    translation and layout by chain-built catm + hex2-darwin
-##           + macho-patcher.  Apple dd appends content-free zero
-##           padding; /bin/sh orchestrates.
+# Build the first C subset compiler, then check its file interface and
+# relocated data. Step 08 feeds its M1 output to M0 to build M2-Planet.
 set -eu
 
 work="$TARGET/work/cc-arch"; mkdir -p "$work"; cd "$work"
@@ -38,8 +14,4 @@ macho-patcher m2-segments cc_arch-0.hex2 "$TARGET/bin/cc_arch-darwin"
 /bin/sh "$ROOT/scripts/pad-macho.sh" "$TARGET/bin/cc_arch-darwin" 41943040
 chmod +x "$TARGET/bin/cc_arch-darwin"
 
-## Smoke test: run with no arguments (exit status ignored via
-## || true); the banner strings must appear in the captured output.
-cc_arch-darwin > out 2>&1 || true
-grep -q '^# Core program$' out
-grep -q '^# Program global variables$' out
+/bin/sh "$ROOT/scripts/check-cc-arch.sh" "$TARGET/bin/cc_arch-darwin"

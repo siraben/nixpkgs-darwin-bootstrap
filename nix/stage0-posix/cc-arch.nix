@@ -40,6 +40,7 @@ mkDarwin {
     ## linkedit offset = text_size + data_size = 0x800000 + 0x2000000 = 0x2800000.
     dd if=/dev/zero of=cc_arch-darwin bs=1 count=1 seek="$((0x2800000 - 1))" conv=notrunc
     chmod +x cc_arch-darwin
+    sh ${../../scripts/check-cc-arch.sh} "$PWD/cc_arch-darwin"
 
     runHook postBuild
   '';
