@@ -1,8 +1,6 @@
 ## tools/elf64-to-m1.M1
 ##
-## Hand-written x86_64 Darwin Mach-O implementation of the ELF→M1 converter.
-## Assembled through the stage0-derived M1+hex2 chain (phase26b builds this
-## file with no Python in its closure).  Replaces tools/elf64-to-m1.py.
+## Hand-written x86_64 Darwin ELF-to-M1 converter assembled by M1 and hex2.
 ##
 ## Usage:
 ##   elf64-to-m1 [--prefix <P>] <input.o> [<output.M1>]   # convert
@@ -10,7 +8,7 @@
 ##
 ## Modes:
 ##   convert (default) — reads an ELF64 relocatable object and writes M1
-##     source mirroring the python emitter: ':<prefix><name>' label
+##     source: ':<prefix><name>' label
 ##     definitions at each symbol's value, synthetic '_plus_<hex>'
 ##     intermediates for GLOBAL/WEAK syms at addends {1, 2, 8..size step 8
 ##     capped at 0x300, 0x40C, 0x4D0}, additional addend-driven synths from
@@ -19,11 +17,11 @@
 ##     emission ('%sym' / '&sym + 4 zero bytes' / computed PC32 displacement
 ##     for self-text), :ELF_data/:HEX2_data section markers, .data + .bss
 ##     emission with alignment padding.  Bind-aware --prefix application
-##     (LOCAL only) and the python label_name escape ('.LC0' → 'ELF__LC0',
+##     (LOCAL only) and escaping of label names ('.LC0' → 'ELF__LC0',
 ##     prepend 'L_' when first byte is a digit) are both implemented.
 ##   --symbols — walks the symbol table, prints 'D\t<name>' for defined
 ##     and 'U\t<name>' for undefined globals (one per line, unsorted).
-##     Callers pipe through 'sort -u' for python-equivalent ordering.
+##     Callers pipe through 'sort -u' for stable ordering.
 ##
 ## Sections handled: .text, .rela.text, .symtab, .strtab, .data, .bss,
 ##   .rela.data, .shstrtab.  Mandatory: .text + .symtab + .strtab.
@@ -413,11 +411,6 @@
 	mov_rax, %0x2000003                     ; SYS_read
 	syscall
 
-	;; Print summary "ELF sections loaded\n"
-	lea_rdi,[rip+DWORD] %DATA_msg_sections_loaded
-	mov_rsi, %0x14                          ; len = 20 bytes
-	call %FUNCTION_write_stderr
-
 	;; Load shstrtab content.  e_shstrndx is at header offset 0x3e (u16).
 	;; movzx eax, word ptr [r13 + 0x3e]   (41 0F B7 45 3E)
 	!0x41 !0x0f !0xb7 !0x45 !0x3e
@@ -489,13 +482,8 @@
 	;; movzx r15d, word ptr [r13 + 0x3c]   (45 0F B7 7D 3C)
 	!0x45 !0x0f !0xb7 !0x7d !0x3c
 
-	;; Print "shstrtab loaded\n"
-	lea_rdi,[rip+DWORD] %DATA_msg_shstrtab
-	mov_rsi, %0x10                          ; len = 16 bytes
-	call %FUNCTION_write_stderr
-
 	;; ---------------------------------------------------------------
-	;; Walk section headers and print each name (sh_name -> shstrtab).
+	;; Find the sections by name (sh_name -> shstrtab).
 	;; Register state at loop top:
 	;;   rbx = section table base
 	;;   r14 = shstrtab base
@@ -532,34 +520,6 @@
 	;; Save rcx across calls.
 	;; push rcx
 	!0x51
-	;; rsi = strlen(rdi)
-	call %FUNCTION_strlen
-	;; mov rsi, rax
-	!0x48 !0x89 !0xc6
-	;; rdi must still be name_ptr — strlen returns via rax but we need
-	;; to re-pass rdi to write.  strlen preserves rdi conceptually but
-	;; not guaranteed by our convention.  Reload: rcx is on stack, top.
-	;; Actually FUNCTION_strlen reads from rdi and only mutates rax/rcx;
-	;; rdi is preserved.  Continue.
-	call %FUNCTION_write_stderr
-	;; Print newline.
-	lea_rdi,[rip+DWORD] %DATA_newline
-	mov_rsi, %0x1
-	call %FUNCTION_write_stderr
-
-	;; Check the current section name against our targets.  Recompute
-	;; the name pointer first (rdi was clobbered by write).
-	;; mov rax, [rsp]              ; rax = saved rcx (loop idx)
-	!0x48 !0x8b !0x04 !0x24
-	;; shl rax, 6
-	!0x48 !0xc1 !0xe0 !0x06
-	;; add rax, rbx
-	!0x48 !0x01 !0xd8
-	;; mov edx, [rax]               ; sh_name
-	!0x8b !0x10
-	;; mov rdi, r14 + rdx
-	!0x4c !0x89 !0xf7
-	!0x48 !0x01 !0xd7
 
 	;; Compare against ".symtab"
 	;; Save rdi across call (streq advances it).  push rdi.
@@ -579,9 +539,6 @@
 	!0x48 !0x89 !0x55 !0xc0                 ; mov [rbp - 64], rdx
 	!0x48 !0x8b !0x50 !0x20                 ; mov rdx, [rax + 32]
 	!0x48 !0x89 !0x55 !0xb8                 ; mov [rbp - 72], rdx
-	lea_rdi,[rip+DWORD] %DATA_msg_found_symtab
-	mov_rsi, %0x10                          ; "  -> symtab\n   " padded
-	call %FUNCTION_write_stderr
 	jmp %SECTION_next
 
 :SECTION_check_strtab
@@ -599,9 +556,6 @@
 	!0x48 !0x89 !0x55 !0xb0                 ; mov [rbp - 80], rdx
 	!0x48 !0x8b !0x50 !0x20
 	!0x48 !0x89 !0x55 !0xa8                 ; mov [rbp - 88], rdx
-	lea_rdi,[rip+DWORD] %DATA_msg_found_strtab
-	mov_rsi, %0x10
-	call %FUNCTION_write_stderr
 	jmp %SECTION_next
 
 :SECTION_check_text
@@ -622,9 +576,6 @@
 	;; Store section index (saved rcx on stack top).
 	!0x48 !0x8b !0x04 !0x24                 ; mov rax, [rsp]
 	!0x48 !0x89 !0x45 !0x80                 ; mov [rbp - 128], rax
-	lea_rdi,[rip+DWORD] %DATA_msg_found_text
-	mov_rsi, %0xe
-	call %FUNCTION_write_stderr
 	jmp %SECTION_next
 
 :SECTION_check_rela_text
@@ -642,9 +593,6 @@
 	!0x48 !0x89 !0x55 !0xd0                 ; mov [rbp - 48], rdx
 	!0x48 !0x8b !0x50 !0x20
 	!0x48 !0x89 !0x55 !0xc8                 ; mov [rbp - 56], rdx
-	lea_rdi,[rip+DWORD] %DATA_msg_found_rela_text
-	mov_rsi, %0x13
-	call %FUNCTION_write_stderr
 	jmp %SECTION_next
 
 :SECTION_check_data
@@ -722,36 +670,6 @@
 	!0x48 !0xff !0xc1
 	jmp %SECTION_loop
 :SECTION_loop_end
-
-	;; Dump stored section info: print "section_name: <hex_offset>" for
-	;; each of .text / .rela.text / .symtab / .strtab.
-	lea_rdi,[rip+DWORD] %DATA_lbl_text
-	mov_rsi, %0x06                          ; "text: "
-	call %FUNCTION_write_stderr
-	;; mov rdi, [rbp - 32]
-	!0x48 !0x8b !0x7d !0xe0
-	call %FUNCTION_print_hex64
-
-	lea_rdi,[rip+DWORD] %DATA_lbl_rela
-	mov_rsi, %0x06                          ; "rela: "
-	call %FUNCTION_write_stderr
-	;; mov rdi, [rbp - 48]
-	!0x48 !0x8b !0x7d !0xd0
-	call %FUNCTION_print_hex64
-
-	lea_rdi,[rip+DWORD] %DATA_lbl_syms
-	mov_rsi, %0x06                          ; "syms: "
-	call %FUNCTION_write_stderr
-	;; mov rdi, [rbp - 64]
-	!0x48 !0x8b !0x7d !0xc0
-	call %FUNCTION_print_hex64
-
-	lea_rdi,[rip+DWORD] %DATA_lbl_strs
-	mov_rsi, %0x06                          ; "strs: "
-	call %FUNCTION_write_stderr
-	;; mov rdi, [rbp - 80]
-	!0x48 !0x8b !0x7d !0xb0
-	call %FUNCTION_print_hex64
 
 	;; ---------------------------------------------------------------
 	;; Load each section's bytes into a freshly-mmapped buffer.
@@ -837,7 +755,7 @@
 	;; for each non-LOCAL non-empty symbol, then exit 0.  This replaces
 	;; the python `elf64-to-m1.py --symbols` mode used by phase37 to
 	;; produce libgcc-symbols/*.tsv files.  Output is unsorted; the
-	;; caller pipes through `sort -u` for python-equivalent ordering.
+	;; caller pipes through `sort -u` for stable ordering.
 	;; mov rax, [rbp - 240]
 	!0x48 !0x8b !0x85 !0x10 !0xff !0xff !0xff
 	test_rax,rax
@@ -922,217 +840,12 @@
 
 :SKIP_SYMBOLS_MODE
 
-	;; Sanity dump: print first u64 of .text contents.  Guard against
-	;; empty .text sections (e.g. libiberty/safe-ctype.o, whose .text is
-	;; size=0 because all of its symbols sit in .data); load_section
-	;; returns an invalid buffer for size=0, so dereferencing it would
-	;; segfault.  Check size first ([rbp-40] = .text size).
-	;; mov rax, [rbp - 40]
-	!0x48 !0x8b !0x45 !0xd8
-	test_rax,rax
-	je %SKIP_TEXT_DUMP
-	lea_rdi,[rip+DWORD] %DATA_lbl_text_first
-	mov_rsi, %0x0c                          ; "text[0..7]: "
-	call %FUNCTION_write_stderr
-	;; mov rdi, [rbp - 96]   ; text buf
-	!0x48 !0x8b !0x7d !0xa0
-	;; mov rdi, [rdi]        ; first 8 bytes
-	!0x48 !0x8b !0x3f
-	call %FUNCTION_print_hex64
-:SKIP_TEXT_DUMP
-
-	;; ---------------------------------------------------------------
-	;; Walk symbol table: each Elf64_Sym is 24 bytes:
-	;;   st_name   u32  offset 0
-	;;   st_info   u8   offset 4
-	;;   st_other  u8   offset 5
-	;;   st_shndx  u16  offset 6
-	;;   st_value  u64  offset 8
-	;;   st_size   u64  offset 16
-	;; Print "<name> <st_value>" for every entry.
-	;; ---------------------------------------------------------------
-	lea_rdi,[rip+DWORD] %DATA_msg_symtab_hdr
-	mov_rsi, %0x10
-	call %FUNCTION_write_stderr
-
-	xor_ecx,ecx                             ; loop index
-:SYM_loop
-	;; rax = rcx * 24  (entry offset within symtab)
-	;; imul rax, rcx, 24   (48 6B C1 18)
-	!0x48 !0x6b !0xc1 !0x18
-	;; cmp rax, [rbp - 72]   (symtab_size)
-	!0x48 !0x3b !0x45 !0xb8
-	jge %SYM_loop_end
-
-	;; rdx = symtab_buf + offset  (entry pointer)
-	;; mov rdx, [rbp - 112]
-	!0x48 !0x8b !0x55 !0x90
-	;; add rdx, rax
-	!0x48 !0x01 !0xc2
-
-	;; rdi = strtab_buf + st_name
-	;; mov eax, [rdx]        (32-bit st_name)
-	!0x8b !0x02
-	;; mov rdi, [rbp - 120]  (strtab_buf)
-	!0x48 !0x8b !0x7d !0x88
-	;; add rdi, rax
-	!0x48 !0x01 !0xc7
-
-	;; Save rcx, rdx across calls
-	push_rcx
-	push_rdx
-
-	;; Print name
-	;; Save rdi for write call
-	push_rdi
-	call %FUNCTION_strlen
-	;; mov rsi, rax
-	!0x48 !0x89 !0xc6
-	;; pop rdi (restore name ptr — strlen preserves rdi but it was pushed,
-	;; we use the pop to drop the saved copy and restore working rdi).
-	pop_rdi
-	call %FUNCTION_write_stderr
-
-	;; Print separator " "
-	lea_rdi,[rip+DWORD] %DATA_space
-	mov_rsi, %0x01
-	call %FUNCTION_write_stderr
-
-	;; Print st_value (rdx+8)
-	;; mov rdx, [rsp]    (pull entry ptr from stack — we pushed it earlier)
-	!0x48 !0x8b !0x14 !0x24
-	;; mov rdi, [rdx + 8]
-	!0x48 !0x8b !0x7a !0x08
-	call %FUNCTION_print_hex64
-
-	;; Restore rdx, rcx (we pushed them in order rcx,rdx — now stack top is rdx)
-	pop_rdx
-	pop_rcx
-
-	;; rcx++
-	;; inc rcx
-	!0x48 !0xff !0xc1
-	jmp %SYM_loop
-:SYM_loop_end
-
-	;; ---------------------------------------------------------------
-	;; Walk .rela.text: each Elf64_Rela is 24 bytes:
-	;;   r_offset u64  offset 0
-	;;   r_info   u64  offset 8   (sym_index<<32 | r_type)
-	;;   r_addend i64  offset 16
-	;; Print "<sym_name> <r_offset> <r_type>" per relocation.
-	;; ---------------------------------------------------------------
-	lea_rdi,[rip+DWORD] %DATA_msg_rela_hdr
-	mov_rsi, %0x10
-	call %FUNCTION_write_stderr
-
-	xor_ecx,ecx
-:REL_loop
-	;; rax = rcx * 24
-	!0x48 !0x6b !0xc1 !0x18
-	;; cmp rax, [rbp - 56]   (rela_size)
-	!0x48 !0x3b !0x45 !0xc8
-	jge %REL_loop_end
-
-	;; rdx = rela_buf + offset
-	;; mov rdx, [rbp - 104]
-	!0x48 !0x8b !0x55 !0x98
-	;; add rdx, rax
-	!0x48 !0x01 !0xc2
-
-	;; rax = r_info (rdx + 8)
-	;; mov rax, [rdx + 8]
-	!0x48 !0x8b !0x42 !0x08
-	;; r_type = low 32 bits → ecx-like.  Save full r_info on stack first.
-	push_rax                                ; [rsp] = r_info
-	;; r_type = (rax & 0xffffffff)
-	;; mov r9d, eax        (low 32 of rax)
-	!0x41 !0x89 !0xc1
-	;; r9 = r_type (zero-extended)
-
-	;; sym_index = r_info >> 32
-	;; shr rax, 32   (48C1E820)
-	!0x48 !0xc1 !0xe8 !0x20
-	;; rax = sym_index
-
-	;; sym_entry = symtab_buf + sym_index * 24
-	;; imul rax, rax, 24
-	!0x48 !0x6b !0xc0 !0x18
-	;; mov r10, [rbp - 112]   (symtab_buf)
-	!0x4c !0x8b !0x55 !0x90
-	;; add r10, rax            (r10 = &symtab[sym_index])
-	!0x49 !0x01 !0xc2
-
-	;; name_ptr = strtab_buf + [r10] (st_name u32)
-	;; mov eax, [r10]   (41 8B 02)
-	!0x41 !0x8b !0x02
-	;; mov rdi, [rbp - 120]   (strtab_buf)
-	!0x48 !0x8b !0x7d !0x88
-	;; add rdi, rax
-	!0x48 !0x01 !0xc7
-
-	;; Save rcx, rdx, r9 across calls
-	push_rcx
-	push_rdx
-	;; push r9   (4151)
-	!0x41 !0x51
-
-	;; print name
-	push_rdi
-	call %FUNCTION_strlen
-	;; mov rsi, rax
-	!0x48 !0x89 !0xc6
-	pop_rdi
-	call %FUNCTION_write_stderr
-
-	;; print " "
-	lea_rdi,[rip+DWORD] %DATA_space
-	mov_rsi, %0x01
-	call %FUNCTION_write_stderr
-
-	;; print r_offset (rdx + 0)
-	;; mov rdx, [rsp + 8]    (saved rdx is 1 quad above r9 on stack)
-	!0x48 !0x8b !0x54 !0x24 !0x08
-	;; mov rdi, [rdx]
-	!0x48 !0x8b !0x3a
-	call %FUNCTION_print_hex64
-
-	;; print " "
-	lea_rdi,[rip+DWORD] %DATA_space
-	mov_rsi, %0x01
-	call %FUNCTION_write_stderr
-
-	;; print r_type (was in r9, saved on top of stack)
-	;; mov rdi, [rsp]
-	!0x48 !0x8b !0x3c !0x24
-	call %FUNCTION_print_hex64
-
-	;; Restore: pop r9, rdx, rcx
-	;; pop r9   (4159)
-	!0x41 !0x59
-	pop_rdx
-	pop_rcx
-
-	;; Discard saved r_info
-	;; add rsp, 8
-	!0x48 !0x83 !0xc4 !0x08
-
-	;; rcx++
-	!0x48 !0xff !0xc1
-	jmp %REL_loop
-:REL_loop_end
-
-	;; ---------------------------------------------------------------
-	;; First-cut M1 emitter: walk .text byte-by-byte, emit "!0xHH ".
-	;; This produces the unrelocated body — relocations and labels are
-	;; layered on in subsequent commits.
-	;; ---------------------------------------------------------------
 	;; ---------------------------------------------------------------
 	;; GOT-load mutation pre-pass.  For relocations of type
 	;; R_X86_64_GOTPCREL(0x9) / GOTPCRELX(0x29) / REX_GOTPCRELX(0x2a),
 	;; flip the preceding 'mov' opcode byte (0x8b) to 'lea' (0x8d):
 	;; we are substituting the symbol's direct address for the GOT
-	;; load.  Mirrors python tools/elf64-to-m1.py mutate_got_load.
+	;; load.
 	;; ---------------------------------------------------------------
 	xor_ecx,ecx
 :GOTMUT_loop
@@ -2534,64 +2247,6 @@
 	ret
 
 ## ===========================================================================
-## FUNCTION_print_hex64(rdi=val) — prints val as 16 hex digits + "\n"
-##                                  to stderr.  Clobbers rax/rcx/rdx/rdi/rsi.
-## ===========================================================================
-:FUNCTION_print_hex64
-	;; Allocate 17 bytes on stack: 16 hex digits + newline.
-	;; sub rsp, 32  (4883EC20)  — 32 for alignment
-	!0x48 !0x83 !0xec !0x20
-	;; rsi = rsp (buffer start)
-	;; mov rsi, rsp  (4889E6)
-	!0x48 !0x89 !0xe6
-	;; rcx = 16 (digit count)
-	mov_rcx, %0x10
-:PHEX_loop
-	;; rdx = (rdi >> ((rcx-1)*4)) & 0xf
-	;; Easier: rotate left by 4 and take low nibble each iter (16 iters).
-	;; rol rdi, 4   (48C1C704)
-	!0x48 !0xc1 !0xc7 !0x04
-	;; mov al, dil  (4088F8)
-	!0x40 !0x88 !0xf8
-	;; and al, 0x0f
-	!0x24 !0x0f
-	;; cmp al, 0x0a
-	!0x3c !0x0a
-	jl %PHEX_digit
-	;; al >= 10: add 0x57 ('a' - 10 = 0x61 - 0x0a)
-	;; add al, 0x57
-	!0x04 !0x57
-	jmp %PHEX_emit
-:PHEX_digit
-	;; add al, 0x30 ('0')
-	!0x04 !0x30
-:PHEX_emit
-	;; mov [rsi], al  (8806)
-	!0x88 !0x06
-	;; inc rsi
-	!0x48 !0xff !0xc6
-	;; loop: dec rcx; jnz PHEX_loop
-	;; dec rcx  (48FFC9)
-	!0x48 !0xff !0xc9
-	;; test rcx,rcx
-	!0x48 !0x85 !0xc9
-	jne %PHEX_loop
-	;; mov byte [rsi], 0x0a
-	!0xc6 !0x06 !0x0a
-
-	;; write(2, rsp, 17)
-	mov_rdi, %0x2
-	;; mov rsi, rsp
-	!0x48 !0x89 !0xe6
-	mov_rdx, %0x11
-	mov_rax, %0x2000004
-	syscall
-
-	;; add rsp, 32
-	!0x48 !0x83 !0xc4 !0x20
-	ret
-
-## ===========================================================================
 ## FUNCTION_streq(rdi=a, rsi=b) — returns 1 in rax if NUL-terminated
 ##                                 strings are equal, 0 otherwise.  Both
 ##                                 rdi and rsi are walked; clobbers rax,
@@ -3538,18 +3193,6 @@
 :DATA_msg_usage
 	"usage: elf64-to-m1 [--prefix=PFX] [--symbols] input.o [output.M1]"
 
-:DATA_msg_valid_elf
-	"valid ELF header\n"
-
-:DATA_msg_valid_elf64
-	"valid ELF64 x86_64 rel\n"
-
-:DATA_msg_sections_loaded
-	"ELF sections loaded\n"
-
-:DATA_msg_shstrtab
-	"shstrtab loaded\n"
-
 :DATA_newline
 	!0x0a
 
@@ -3575,32 +3218,6 @@
 	".rela.data"
 	!0x00
 
-:DATA_msg_found_symtab
-	"  -> symtab    \n"
-:DATA_msg_found_strtab
-	"  -> strtab    \n"
-:DATA_msg_found_text
-	"  -> text    \n"
-:DATA_msg_found_rela_text
-	"  -> rela.text   \n"
-
-:DATA_lbl_text
-	"text: "
-:DATA_lbl_rela
-	"rela: "
-:DATA_lbl_syms
-	"syms: "
-:DATA_lbl_strs
-	"strs: "
-:DATA_lbl_text_first
-	"text[0..7]: "
-
-:DATA_msg_symtab_hdr
-	"== symbols ==\n  "
-:DATA_msg_rela_hdr
-	"== relocs  ==\n  "
-:DATA_space
-	" "
 :DATA_label_ref_prefix
 	!0x0a !0x25                             ; "\n%"
 :DATA_abs_ref_prefix
