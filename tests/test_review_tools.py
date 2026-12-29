@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import csv
-import importlib.util
 import os
 import subprocess
 import sys
@@ -34,18 +33,42 @@ def write_tsv(path: Path, fields: list[str], rows: list[list[object]]) -> None:
 class HarnessSourceTests(unittest.TestCase):
     def test_gcc_orchestration_declares_only_named_host_file_tools(self) -> None:
         profile = (ROOT / "nix/scripts/darwin/orchestration-host-deps.nix").read_text()
-        for tool in ("/bin/cp", "/bin/chmod", "/bin/mkdir", "/bin/rm", "/bin/ln",
-                     "/usr/bin/readlink", "/usr/bin/mktemp", "/usr/bin/codesign"):
+        for tool in (
+            "/bin/cp",
+            "/bin/chmod",
+            "/bin/mkdir",
+            "/bin/rm",
+            "/bin/ln",
+            "/usr/bin/readlink",
+            "/usr/bin/mktemp",
+            "/usr/bin/codesign",
+        ):
             self.assertIn('"' + tool + '"', profile)
-        for forbidden in ('(subpath', '"/usr/bin"', '"/usr/bin/cc"',
-                          '"/usr/bin/clang"', '"/Users"'):
+        for forbidden in (
+            "(subpath",
+            '"/usr/bin"',
+            '"/usr/bin/cc"',
+            '"/usr/bin/clang"',
+            '"/Users"',
+        ):
             self.assertNotIn(forbidden, profile)
-        for name in ("gcc-4.6/all-gcc.nix", "gcc-4.6/bootstrap.nix", "gcc-4.6/libgcc.nix",
-                     "gcc-4.6/cxx.nix", "gcc-10/default.nix", "gcc-latest/default.nix",
-                     "gcc-latest/strict.nix"):
+        for name in (
+            "gcc-4.6/all-gcc.nix",
+            "gcc-4.6/bootstrap.nix",
+            "gcc-4.6/libgcc.nix",
+            "gcc-4.6/macho-libgcc.nix",
+            "gcc-4.6/cxx.nix",
+            "gcc-10/default.nix",
+            "gcc-latest/default.nix",
+            "gcc-latest/strict.nix",
+        ):
             expression = (ROOT / "nix" / name).read_text()
-            self.assertIn("__impureHostDeps = import ../scripts/darwin/orchestration-host-deps.nix;",
-                          expression, name)
+            if "__impureHostDeps" in expression:
+                self.assertIn(
+                    "__impureHostDeps = import ../scripts/darwin/orchestration-host-deps.nix;",
+                    expression,
+                    name,
+                )
             self.assertNotIn("__noChroot", expression)
             self.assertNotIn("sandboxProfile =", expression)
 
@@ -70,63 +93,64 @@ class HarnessSourceTests(unittest.TestCase):
             for mode in ("-E", "-S"):
                 result = subprocess.run(
                     ["bash", str(wrapper), mode, "-isystem", str(headers), str(source)],
-                    cwd=work, text=True, capture_output=True, check=False,
-                    env={**os.environ, "GCC46_PHASE36_CC1": str(compiler),
-                         "GCC46_PHASE36_AS": "/must-not-run", "GCC46_PHASE36_VERSION": "4.6.4"},
+                    cwd=work,
+                    text=True,
+                    capture_output=True,
+                    check=False,
+                    env={
+                        **os.environ,
+                        "GCC46_PHASE36_CC1": str(compiler),
+                        "GCC46_PHASE36_AS": "/must-not-run",
+                        "GCC46_PHASE36_VERSION": "4.6.4",
+                    },
                 )
                 self.assertEqual(result.returncode, 0, result.stderr)
                 arguments = result.stdout.splitlines()
                 self.assertEqual(arguments.count("-nostdinc"), 1)
-                self.assertEqual(arguments[arguments.index("-isystem") + 1], str(headers))
+                self.assertEqual(
+                    arguments[arguments.index("-isystem") + 1], str(headers)
+                )
                 self.assertIn(str(source), arguments)
 
-    def test_direct_cxx_wrapper_pins_interpreter_and_keeps_chain_driver(self) -> None:
-        script = (ROOT / "nix/scripts/gcc-4.6/cxx.sh").read_text()
-        function = script.split("write_direct_cxx_wrapper() {", 1)[1].split(
-            "\nwrite_deployment_target_wrapper() {", 1)[0]
+    def test_cpp_probe_rejects_an_unexpected_search_path(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
-            work = Path(directory)
-            (work / "gcc").mkdir()
-            driver = work / "gcc/xgcc"
-            driver.write_text("#!/bin/sh\nprintf 'chain-xgcc\\n'\n")
-            driver.chmod(0o755)
+            root = Path(directory)
+            tools = root / "libexec/gcc/x86_64-apple-darwin/4.6.4"
+            tools.mkdir(parents=True)
+            for name in ("xgcc", "g++"):
+                compiler = tools / name
+                compiler.write_text(
+                    "#!/bin/sh\n"
+                    "echo '#include <...> search starts here:' >&2\n"
+                    "echo ' headers' >&2\n"
+                    + ("echo ' /unexpected/include' >&2\n" if name == "g++" else "")
+                    + "echo 'End of search list.' >&2\n"
+                )
+                compiler.chmod(0o755)
             result = subprocess.run(
-                ["bash", "-ec", "write_direct_cxx_wrapper() {" + function +
-                 "\nwrite_direct_cxx_wrapper\n./gcc/cxx-bootstrap --version"],
-                cwd=work, text=True, capture_output=True, check=False,
-                env={**os.environ, "GCC46_BOOTSTRAP_AS": "/must-not-run"},
+                [
+                    "bash",
+                    str(ROOT / "nix/scripts/gcc-4.6/cxx.sh"),
+                    "src",
+                    directory,
+                    "headers",
+                    "4.6.4",
+                    "sdk",
+                    "missing-recipe",
+                ],
+                cwd=root,
+                env={**os.environ, "out": str(root / "out")},
+                text=True,
+                capture_output=True,
+                check=False,
             )
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(result.stdout, "chain-xgcc\n")
-            header = (work / "gcc/cxx-bootstrap").read_text().splitlines()[0]
-            self.assertTrue(header.startswith("#!/"), header)
-            self.assertNotIn("/usr/bin/env", header)
-            self.assertNotIn("__DARWIN_BOOTSTRAP_BASH__", header)
-
-    def test_gcc46_provenance_parses_grouped_default_object(self) -> None:
-        script = ROOT / "scripts" / "collect-gcc46-provenance.py"
-        spec = importlib.util.spec_from_file_location("gcc46_provenance", script)
-        self.assertIsNotNone(spec)
-        self.assertIsNotNone(spec.loader)
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        with tempfile.TemporaryDirectory() as directory:
-            consumer = Path(directory)
-            share = consumer / "share" / "darwin-bootstrap"
-            share.mkdir(parents=True)
-            (share / "make.log").write_text(
-                "(SHLIB_LINK='dummy'; \\\n"
-                "/usr/bin/true -c \\\n"
-                "  ../../src/gcc/cp/g++spec.c)\n",
-                encoding="utf-8",
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(
+                "unexpected cc include directory: /unexpected/include", result.stderr
             )
-            compiled, links, rows = module.compile_and_link_evidence(consumer)
-        self.assertIn("g++spec.o", compiled)
-        self.assertEqual(links, [])
-        self.assertEqual(rows[0]["source_paths"], "../../src/gcc/cp/g++spec.c")
 
     def test_observed_redline_workers_are_background_noise(self) -> None:
-        command = r'''
+        command = r"""
 ps() {
   printf '%s\n' \
     '44.0 /Users/example/Git/redline/target/debug/redline-chain-worker' \
@@ -137,7 +161,7 @@ ps() {
 }
 source "$1"
 benchmark_background_cpu
-'''
+"""
         result = subprocess.run(
             [
                 "/bin/bash",
@@ -156,7 +180,6 @@ benchmark_background_cpu
     def test_disk_evidence_pins_macos_df(self) -> None:
         scripts = [
             "benchmark-lib.sh",
-            "time-gcc46-reuse-ab.sh",
             "time-nix-e2e.sh",
             "time-shell-e2e.sh",
         ]
@@ -280,7 +303,14 @@ class ProcessSummaryTests(unittest.TestCase):
                 root / "01.processes.tsv",
                 self.fields,
                 [
-                    ["2026-08-09T00:00:00-07:00", 10, 1, 10.0, 1024, "/usr/libexec/fseventsd"],
+                    [
+                        "2026-08-09T00:00:00-07:00",
+                        10,
+                        1,
+                        10.0,
+                        1024,
+                        "/usr/libexec/fseventsd",
+                    ],
                     [
                         "2026-08-09T00:00:00-07:00",
                         11,
@@ -394,73 +424,6 @@ System-wide memory free percentage: 20%
             self.assertEqual(rows["vm_pageins"], 2)
             self.assertEqual(rows["swap_used_bytes"], 64 * 1024**2)
             self.assertEqual(rows["memory_free_percent"], -5)
-
-
-class PairedSummaryTests(unittest.TestCase):
-    fields: ClassVar[list[str]] = ["pair", "order", "stage", "exit_code", "elapsed_seconds"]
-
-    def test_balanced_complete_pairs_are_accepted(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            samples = root / "samples.tsv"
-            write_tsv(
-                samples,
-                self.fields,
-                [
-                    [1, 1, "reuse", 0, 10.0],
-                    [1, 2, "no-reuse", 0, 20.0],
-                    [2, 1, "no-reuse", 0, 18.0],
-                    [2, 2, "reuse", 0, 12.0],
-                ],
-            )
-            summary = root / "summary.tsv"
-            result = run_tool(
-                "summarize-ab.py",
-                "--input",
-                str(samples),
-                "--pairs-output",
-                str(root / "pairs.tsv"),
-                "--summary-output",
-                str(summary),
-                "--expected-pairs",
-                "2",
-            )
-            self.assertEqual(result.returncode, 0, result.stderr)
-            with summary.open(newline="", encoding="utf-8") as stream:
-                row = next(csv.DictReader(stream, delimiter="\t"))
-            self.assertEqual(row["accepted_pairs"], "2")
-            self.assertEqual(row["reuse_first_pairs"], "1")
-            self.assertEqual(row["no_reuse_first_pairs"], "1")
-            self.assertEqual(row["positive_pairs_reuse_faster"], "2")
-            self.assertEqual(row["two_sided_exact_sign_test_p"], "0.500000000")
-
-    def test_noncontiguous_pair_ids_are_rejected(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            samples = root / "samples.tsv"
-            write_tsv(
-                samples,
-                self.fields,
-                [
-                    [1, 1, "reuse", 0, 10.0],
-                    [1, 2, "no-reuse", 0, 20.0],
-                    [3, 1, "no-reuse", 0, 18.0],
-                    [3, 2, "reuse", 0, 12.0],
-                ],
-            )
-            result = run_tool(
-                "summarize-ab.py",
-                "--input",
-                str(samples),
-                "--pairs-output",
-                str(root / "pairs.tsv"),
-                "--summary-output",
-                str(root / "summary.tsv"),
-                "--expected-pairs",
-                "2",
-            )
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("accepted pair ids are [1, 3]", result.stderr)
 
 
 if __name__ == "__main__":

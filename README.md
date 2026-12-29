@@ -302,7 +302,6 @@ python3 ./scripts/collect-gcc46-provenance.py \
 RUNS=5 PROFILE=stages ./scripts/time-nix-suite.sh
 RUNS=5 PROFILE=e2e ./scripts/time-nix-suite.sh
 RUNS=5 ./scripts/time-shell-e2e.sh
-RUNS=5 ./scripts/time-gcc46-reuse-ab.sh
 python3 ./scripts/summarize-process-snapshots.py \
   --input-glob '/path/to/campaign/**/*.processes.tsv' \
   --output process-summary.tsv --detail-output process-detail.tsv \
@@ -312,14 +311,9 @@ python3 ./scripts/summarize-system-state.py \
   --summary-output system-state-summary.tsv
 ```
 
-Run the GCC provenance collector only after both store outputs are finalized;
-never point it at a mutating build tree.  It records artifact hashes, retained
-evidence, compiler components, full compile commands, compile-log coverage,
-and the `cc1plus` link command.  The C++ checkpoint retains its regular GCC
-source/build artifacts in a normalized compressed archive; the collector hashes
-those members directly, without extracting them or relying on a vanished Nix
-sandbox.  Its own methodology explicitly does not treat that evidence as
-authorization for mismatched backend-object reuse.
+GCC 4.6 builds both front ends with TinyCC in one pass. The collector
+inventories the retained build tree and asks both installed drivers for
+their compiler paths. It fails if either selects a different front end.
 
 The timing harnesses require three quiet preflight observations and reject an
 attempt if monitored background services or a competing `nix build` appear
