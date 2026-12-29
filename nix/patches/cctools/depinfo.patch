@@ -1,0 +1,19 @@
+--- a/include/stuff/depinfo.h
++++ b/include/stuff/depinfo.h
+@@ -32,14 +32,14 @@
+ 
+ #include <stdint.h>
+ 
+-enum : uint8_t {
++enum {
+     DEPINFO_TOOL          = 0x00,
+     DEPINFO_INPUT_FOUND   = 0x10,
+     DEPINFO_INPUT_MISSING = 0x11,
+     DEPINFO_OUTPUT        = 0x40,
+ };
+ 
+-enum : uint32_t {
++enum {
+     DI_READ_NONE          = 0,
+     DI_READ_LOG           = (1 << 0),
+     DI_READ_NORETVAL      = (1 << 1),

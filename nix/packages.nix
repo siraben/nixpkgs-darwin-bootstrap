@@ -74,6 +74,7 @@ let
       source = packages.gcc10-source;
       compiler = packages.gcc46-cxx;
     };
+    cctools-ar = call ./cctools/ar.nix;
     gnupatch = call ./gnupatch;
 
     # Build the latest compiler once with in-tree arithmetic libraries.
@@ -96,7 +97,6 @@ let
       compiler = packages.gcc-latest;
       inherit libraries;
     };
-    cctools-ar = call ./cctools/ar.nix;
   };
 
   hello = import ./gnu-hello.nix (context // packages // { inherit gcc gcc_latest; });

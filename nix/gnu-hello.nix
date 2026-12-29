@@ -40,8 +40,6 @@ let
     let
       make = if reference then compiler else bootstrap-gnumake;
       archive = if reference then "${darwinBuildTools.tools}/cctools" else "${cctools-ar}/bin";
-      # The chain's ar leaves the index to the following ranlib command.
-      arFlags = if reference then "rc" else "rcS";
       options = if reference then { hardeningDisable = [ "fortify" ]; } else { };
     in
     runCommand "darwin-minimal-bootstrap-gnu-hello-${gnuHelloVersion}-${name}" options ''
@@ -77,7 +75,7 @@ let
         tail -n 50 configure.stdout configure.stderr config.log >&2
         exit 1
       fi
-      if ! ${make}/bin/make -j"''${NIX_BUILD_CORES:-1}" ARFLAGS=${arFlags} \
+      if ! ${make}/bin/make -j"''${NIX_BUILD_CORES:-1}" ARFLAGS=rc \
         >make.stdout 2>make.stderr; then
         tail -n 50 make.stdout make.stderr >&2
         exit 1
