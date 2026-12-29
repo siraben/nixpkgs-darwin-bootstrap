@@ -1,48 +1,27 @@
 { fetchurl, gcc_latest }:
 
+let
+  releases = import ./archives.nix;
+  archive = name: fetchurl releases.${name};
+in
 rec {
   mesVersion = "0.27.1";
-
-  mesTarball = fetchurl {
-    url = "mirror://gnu/mes/mes-${mesVersion}.tar.gz";
-    hash = "sha256-GDpA6kfqSfih470bnRLmdjdNZNY7x557wa59Zz398l0=";
-  };
+  mesTarball = archive "mes-${mesVersion}.tar.gz";
 
   gcc46Version = "4.6.4";
+  gcc46Tarball = archive "gcc-${gcc46Version}.tar.bz2";
 
-  gcc46Tarball = fetchurl {
-    url = "mirror://gnu/gcc/gcc-${gcc46Version}/gcc-${gcc46Version}.tar.bz2";
-    hash = "sha256-Na8Wr6C2evm46xXK+3bSvF9WhUBVJSL13CyI3UXZd+g=";
-  };
+  gcc46GmpTarball = archive "gmp-4.3.2.tar.bz2";
 
-  gcc46GmpTarball = fetchurl {
-    url = "mirror://gnu/gmp/gmp-4.3.2.tar.bz2";
-    hash = "sha256-k2FiwDEohsIVgQAreZMoKaoEjPr5k3xiZa6qFPHNF3U=";
-  };
+  gcc46MpfrTarball = archive "mpfr-2.4.2.tar.bz2";
 
-  gcc46MpfrTarball = fetchurl {
-    url = "https://www.mpfr.org/mpfr-2.4.2/mpfr-2.4.2.tar.bz2";
-    hash = "sha256-x+daCKjUnSCC5MruFZGgXRG51WJ1FOZ48C1moSS88ro=";
-  };
-
-  gcc46MpcTarball = fetchurl {
-    url = "https://gcc.gnu.org/pub/gcc/infrastructure/mpc-0.8.1.tar.gz";
-    hash = "sha256-5mRgN1clH9ijUoSCdkl6THm3+LIf2K7dXMBZijj+4+Q=";
-  };
+  gcc46MpcTarball = archive "mpc-0.8.1.tar.gz";
 
   gcc10Version = "10.4.0";
-
-  gcc10Tarball = fetchurl {
-    url = "mirror://gnu/gcc/gcc-${gcc10Version}/gcc-${gcc10Version}.tar.xz";
-    hash = "sha256-ySl9W818tD89/C/tU4npSMkxL9li72pM5FXP+WPr5PE=";
-  };
+  gcc10Tarball = archive "gcc-${gcc10Version}.tar.xz";
 
   gcc10GmpVersion = "6.2.1";
-
-  gcc10GmpTarball = fetchurl {
-    url = "mirror://gnu/gmp/gmp-${gcc10GmpVersion}.tar.xz";
-    hash = "sha256-/UgpkSzd0S+EGBw0Ucx1K+IkZD6H+sSXtp7d2txJtPI=";
-  };
+  gcc10GmpTarball = archive "gmp-${gcc10GmpVersion}.tar.xz";
 
   gccLatestVersion = gcc_latest.version;
 
@@ -66,32 +45,16 @@ rec {
   };
 
   gccModernMpfrVersion = "4.2.2";
-
-  gccModernMpfrTarball = fetchurl {
-    url = "mirror://gnu/mpfr/mpfr-${gccModernMpfrVersion}.tar.xz";
-    hash = "sha256-tnugOD736KhWNzTi6InvXsPDuJigHQD6CmhprYHGzgE=";
-  };
+  gccModernMpfrTarball = archive "mpfr-${gccModernMpfrVersion}.tar.xz";
 
   gccModernMpcVersion = "1.3.1";
-
-  gccModernMpcTarball = fetchurl {
-    url = "mirror://gnu/mpc/mpc-${gccModernMpcVersion}.tar.gz";
-    hash = "sha256-q2QkkvXPiCt0qgy3MM1BCoHtzb7IlRg86TDnBsHHWbg=";
-  };
+  gccModernMpcTarball = archive "mpc-${gccModernMpcVersion}.tar.gz";
 
   gccModernIslVersion = "0.24";
-
-  gccModernIslTarball = fetchurl {
-    url = "https://gcc.gnu.org/pub/gcc/infrastructure/isl-${gccModernIslVersion}.tar.bz2";
-    hash = "sha256-/PeN2WVsEOuM+fvV9ZoLawE4YgX+GTSzsoegoYmBRcA=";
-  };
+  gccModernIslTarball = archive "isl-${gccModernIslVersion}.tar.bz2";
 
   gnumakeVersion = "4.4.1";
-
-  gnumakeTarball = fetchurl {
-    url = "mirror://gnu/make/make-${gnumakeVersion}.tar.gz";
-    hash = "sha256-3Rb7HWe/q3mnL16DkHNcSePo5wtJRaFasfgd23hlj7M=";
-  };
+  gnumakeTarball = archive "make-${gnumakeVersion}.tar.gz";
 
   gnupatchVersion = "2.5.9";
 
@@ -150,9 +113,5 @@ rec {
   ];
 
   nyaccVersion = "1.09.1";
-
-  nyaccTarball = fetchurl {
-    url = "mirror://savannah/nyacc/nyacc-${nyaccVersion}.tar.gz";
-    hash = "sha256-DsmuU34NlReBpQ3jx5KayXqFwdS16F5dUVQuN1ECJxc=";
-  };
+  nyaccTarball = archive "nyacc-${nyaccVersion}.tar.gz";
 }
