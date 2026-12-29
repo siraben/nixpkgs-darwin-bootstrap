@@ -1,23 +1,16 @@
 #!/bin/sh
-## Process-tree RSS sampler for build.sh metrics (measurement only; not part
-## of the bootstrap trust path — it only reads `ps`).
-##
-## Usage: boot-rss-sampler.sh ROOT_PID METRICS_DIR [INTERVAL_SECONDS]
-##
-## Every INTERVAL seconds, sums RSS over ROOT_PID and all its descendants and
-## tracks the per-step maximum.  The current step name is read from
-## METRICS_DIR/current (written by build.sh).  Writes one line per sample to
-## METRICS_DIR/rss-samples.tsv:  epoch  step  tree_rss_kib  nprocs
-## and exits when ROOT_PID is gone.
+# Sum RSS across the running build once per interval. Darwin time -l
+# reports the largest single process, so it misses overlapping workers.
 set -u
 root=$1
 dir=$2
 interval=${3:-1}
 out="$dir/rss-samples.tsv"
 [ -f "$out" ] || printf 'epoch\tstep\ttree_rss_kib\tnprocs\n' > "$out"
-while kill -0 "$root" 2>/dev/null; do
-  step=$(cat "$dir/current" 2>/dev/null || echo '?')
-  /bin/ps -A -o pid=,ppid=,rss= | /usr/bin/awk -v root="$root" -v step="$step" -v now="$(date +%s)" '
+trap 'if [ -n "${delay:-}" ]; then kill "$delay" 2>/dev/null; fi; exit 0' HUP INT TERM
+while kill -0 "$root" 2> /dev/null; do
+    IFS= read -r step < "$dir/current" || step='?'
+    /bin/ps -A -o pid=,ppid=,rss= | /usr/bin/awk -v root="$root" -v step="$step" -v now="$(date +%s)" '
     { ppid[$1] = $2; rss[$1] = $3; pids[NR] = $1 }
     END {
       tot = 0; n = 0
@@ -28,5 +21,8 @@ while kill -0 "$root" 2>/dev/null; do
       }
       printf "%s\t%s\t%d\t%d\n", now, step, tot, n
     }' >> "$out"
-  sleep "$interval"
+    sleep "$interval" &
+    delay=$!
+    wait "$delay"
+    delay=
 done

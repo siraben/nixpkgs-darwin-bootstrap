@@ -71,7 +71,9 @@ class MetricsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             metrics = pathlib.Path(directory)
             (metrics / "current").write_text("test-step\n")
-            root = subprocess.Popen(["/bin/sh", "-c", "sleep 30 & wait"])
+            root = subprocess.Popen(
+                ["/bin/sh", "-c", "sleep 30 & wait"], stderr=subprocess.DEVNULL
+            )
             sampler = subprocess.Popen(
                 [
                     "/bin/sh",
@@ -188,6 +190,8 @@ class DriverTests(unittest.TestCase):
             {"BOOT_START_FROM": "02", "BOOT_STOP_AFTER": "01"},
             {"BOOT_START_FROM": "missing"},
             {"BOOT_METRICS": "unknown"},
+            {"BOOT_JOBS": "0"},
+            {"BOOT_GCC46_JOBS": "two"},
         ):
             with self.subTest(settings=settings):
                 self.assertEqual(self.run_driver(BOOT_STOP_AFTER="01").returncode, 0)
