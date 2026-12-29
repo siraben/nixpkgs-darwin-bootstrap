@@ -71,9 +71,6 @@ class HarnessSourceTests(unittest.TestCase):
             # in the remainder must use a pinned Bash or the admitted /bin/sh.
             body = (ROOT / "nix/scripts" / script).read_text().split("\n", 1)[1]
             self.assertNotIn("#!/usr/bin/env", body, script)
-        modern = (ROOT / "nix/scripts/gcc-modern/bootstrap-gcc.sh").read_text()
-        self.assertEqual(modern.count("\n#!$BASH\n"), 3)
-        self.assertIn("<<'FIXINC_SH'\n#!/bin/sh\nexit 0", modern)
 
     def test_libgcc_wrapper_keeps_prepared_headers_without_ambient_search(self) -> None:
         wrapper = ROOT / "nix/scripts/gcc-4.6/xgcc-wrapper.sh"
@@ -121,29 +118,6 @@ class HarnessSourceTests(unittest.TestCase):
             self.assertTrue(header.startswith("#!/"), header)
             self.assertNotIn("/usr/bin/env", header)
             self.assertNotIn("__DARWIN_BOOTSTRAP_BASH__", header)
-
-    def test_modern_input_wrapper_pins_interpreter_and_keeps_chain_compiler(self) -> None:
-        script = (ROOT / "nix/scripts/gcc-modern/bootstrap-gcc.sh").read_text()
-        function = script.split("write_input_compiler_wrapper() {", 1)[1].split(
-            "\nwrite_input_compiler_wrapper gcc", 1)[0]
-        with tempfile.TemporaryDirectory() as directory:
-            work = Path(directory)
-            driver = work / "chain-compiler"
-            driver.write_text("#!/bin/sh\nprintf 'chain-compiler\\n'\n")
-            driver.chmod(0o755)
-            result = subprocess.run(
-                ["bash", "-ec", "write_input_compiler_wrapper() {" + function +
-                 '\ninput_wrapper_dir="$PWD"\nwrite_input_compiler_wrapper gcc ' +
-                 '"$PWD/chain-compiler" /must-not-run\n./gcc --version'],
-                cwd=work, text=True, capture_output=True,
-                env={**os.environ, "GCC_MODERN_INPUT_HOST_SHORTCUTS": "0",
-                     "GCC_MODERN_INPUT_HOST_LINK_SHORTCUTS": "0"},
-            )
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(result.stdout, "chain-compiler\n")
-            header = (work / "gcc").read_text().splitlines()[0]
-            self.assertTrue(header.startswith("#!/"), header)
-            self.assertNotIn("/usr/bin/env", header)
 
     def test_signed_tool_directory_accepts_persistent_override_and_keeps_default(self) -> None:
         helper = (ROOT / "nix/scripts/darwin/prepare-signed-build-tools.sh").read_text()

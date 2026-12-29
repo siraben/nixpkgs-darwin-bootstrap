@@ -34,8 +34,6 @@ runCommand "mpfr-${version}" {
   export AR=${cctools}/bin/ar
   export RANLIB=${cctools}/bin/ranlib
   export NM=${cctools}/bin/nm
-  export GCC_MODERN_WRAPPER_HOST_SHORTCUTS=0
-  export GCC_MODERN_CONFTEST_TIMEOUT=120
   ## Same GCC 15 / K&R-era configure-test relaxations as GMP.
   export CFLAGS="-O2 -g0 -std=gnu99 -Wno-implicit-function-declaration -Wno-implicit-int -Wno-int-conversion -Wno-incompatible-pointer-types -Wno-return-type"
   export CXXFLAGS="-O2 -g0"

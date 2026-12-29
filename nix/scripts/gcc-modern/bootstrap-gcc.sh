@@ -4,7 +4,7 @@ set -euo pipefail
 source_dir=$1
 compiler=$2
 make_in=$3
-tcc_in=$4
+driver_body=$4
 cctools=$5
 out=$6
 version=$7
@@ -31,12 +31,11 @@ done
 ## Deterministic GCC source/configure edits (C++ guards, Darwin spec
 ## fixes, disabled selftests, glibc-version stubs, float128-off): a
 ## committed per-version patch applied by the chain-built gnupatch.  No
-## host perl edits source at build time.  See
-## scripts/gcc-modern/regen-gcc-modern-patches.sh for how the patches
-## are derived.
+## host compiler is needed to generate or apply this patch.
 gcc_source_patch="$GCC_MODERN_SOURCE_PATCHES/gcc-$version-source-edits.patch"
-if [ -f "$gcc_source_patch" ]; then
+if [ "${GCC_MODERN_RESUME:-0}" != 1 ] || [ ! -e src/.bootstrap-patched ]; then
   ( cd src && "${GNUPATCH:?}" -p1 < "$gcc_source_patch" )
+  touch src/.bootstrap-patched
 fi
 
 ## GCC ships pre-generated flex/bison outputs (e.g. gcc/gengtype-lex.c from
@@ -79,23 +78,11 @@ mkdir -p "$sysroot/include"
 ## (bootstrap/headers/gcc-modern-sysroot): the tcc headers plus
 ## the C++ extern-C guards and missing declarations the modern GCC build
 ## needs.  No host perl edits headers at build time; see
-## scripts/gcc-modern/regen-gcc-modern-sysroot.sh for how it is derived.
+## nix/scripts/gcc-modern/regen-gcc-modern-sysroot.sh for how it is derived.
 cp -R "$GCC_MODERN_PREPARED_SYSROOT/." "$sysroot/include/"
 chmod -R u+w "$sysroot"
 
-sdk_path() {
-  if [ -n "${GCC_MODERN_SDK_PATH:-}" ]; then
-    printf '%s\n' "$GCC_MODERN_SDK_PATH"
-  elif command -v xcrun >/dev/null 2>&1; then
-    xcrun --sdk macosx --show-sdk-path
-  elif [ -d /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk ]; then
-    printf '/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk\n'
-  else
-    printf '/\n'
-  fi
-}
-
-sdk="$(sdk_path)"
+sdk=${GCC_MODERN_SDK_PATH:?provide the target SDK}
 cc="$compiler/bin/gcc"
 cxx="$compiler/bin/g++"
 gcc_lib_dir="$compiler/lib/gcc/$target/$("$cc" -dumpversion 2>/dev/null || true)"
@@ -107,214 +94,47 @@ if [ -z "$gcc_lib_dir" ] || [ ! -d "$gcc_lib_dir" ]; then
   exit 1
 fi
 bootstrap_link_flags="-nostartfiles -nodefaultlibs -L$gcc_lib_dir -L$compiler/lib -lgcc -lstdc++ -lsupc++ -Wl,-syslibroot,$sdk -lSystem"
-build_cc=${GCC_MODERN_HOST_CC:-/usr/bin/cc}
-build_cxx=${GCC_MODERN_HOST_CXX:-/usr/bin/c++}
-# wrapper_host_* are single-binary paths baked into the generated gcc/g++
-# wrappers via heredoc substitution. They always resolve to an actual binary
-# (never the multi-arg compound build_cc form), so they're safe to use in
-# wrapper `exec` lines without word-splitting issues.
-wrapper_host_cc="${GCC_MODERN_HOST_CC:-/usr/bin/cc}"
-wrapper_host_cxx="${GCC_MODERN_HOST_CXX:-/usr/bin/c++}"
-wrapper_host_ld="${GCC_MODERN_LD:-/usr/bin/ld}"
-wrapper_host_bin_dir=$(dirname "$wrapper_host_ld")
-if [ "${GCC_MODERN_HOST_BUILD_CC:-1}" != 1 ]; then
-  build_cc="$cc $bootstrap_link_flags"
-  build_cxx="$cxx $bootstrap_link_flags"
-  if [ "$label" = gcc10 ]; then
-    ## gcc-4.6 (the gcc10 input compiler) resolves libc headers through the
-    ## staged sysroot; its raw driver lacks sys/times.h and friends, so the
-    ## build-machine helpers need the same -isystem the host side gets.
-    build_cc="$cc -isystem $sysroot/include $bootstrap_link_flags"
-    build_cxx="$cxx -isystem $sysroot/include $bootstrap_link_flags"
-  fi
+# Build tools and target sources use the previous compiler, including
+# generated sources and configure checks. GCC 4.6 needs the staged headers.
+build_flags=$bootstrap_link_flags
+if [ "$label" = gcc10 ]; then
+  build_flags="-isystem $sysroot/include $build_flags"
 fi
-build_cpp="$build_cc -E"
-input_wrapper_dir="$PWD/input-compiler-wrappers"
-mkdir -p "$input_wrapper_dir"
-write_input_compiler_wrapper() {
-  local wrapper="$1"
-  local real_compiler="$2"
-  local host_compiler="$3"
-  cat > "$input_wrapper_dir/$wrapper" <<EOF
-#!$BASH
-set -euo pipefail
-real_compiler='$real_compiler'
-host_compiler='$host_compiler'
-wrapper_name='$wrapper'
-use_host=0
-compile_only=0
-source_file=
-output_file=a.out
-previous=
-for arg in "\$@"; do
-  if [ "\$previous" = x ]; then
-    source_file="\$arg"
-    previous=
-    continue
-  fi
-  if [ "\$previous" = o ]; then
-    output_file="\$arg"
-    previous=
-    continue
-  fi
-  case "\$arg" in
-    -c) compile_only=1 ;;
-    -x) previous=x ;;
-    -o) previous=o ;;
-    *.c|*.cc|*.C|*.cxx|*.cpp) source_file="\$arg" ;;
-  esac
-done
-case "\${GCC_MODERN_INPUT_HOST_SHORTCUTS:-1}:\$compile_only:\${source_file##*/}" in
-  1:1:insn-*.c|1:1:insn-*.cc|1:1:gengtype-*.c)
-    use_host=1
-    ;;
-esac
-if [ "\$use_host" != 1 ]; then
-  if [ "\${GCC_MODERN_INPUT_HOST_LINK_SHORTCUTS:-0}" = 1 ] && [ "\$compile_only" = 0 ] && [ "\$wrapper_name" = g++ ]; then
-    case "\$PWD:\${output_file##*/}" in
-      */build/gcc:*)
-        filtered=()
-        skip_next=0
-        skip_link_dir=0
-        for arg in "\$@"; do
-          if [ "\$skip_next" = 1 ]; then
-            skip_next=0
-            continue
-          fi
-          if [ "\$skip_link_dir" = 1 ]; then
-            skip_link_dir=0
-            case "\$arg" in
-              /nix/store/*darwin-minimal-bootstrap-phase*-gcc*|*/bootstrap-sysroot/lib) ;;
-              *) filtered+=("-L" "\$arg") ;;
-            esac
-            continue
-          fi
-          case "\$arg" in
-            -B*|-static-libstdc++|-static-libgcc|-nostartfiles|-nodefaultlibs|-nostdlib|-no-pie|-fno-PIE)
-              ;;
-            -L)
-              skip_link_dir=1
-              ;;
-            -L/nix/store/*darwin-minimal-bootstrap-phase*-gcc*|-L*/bootstrap-sysroot/lib)
-              ;;
-            -lgcc|-lstdc++|-lsupc++)
-              ;;
-            -Werror*)
-              ;;
-            -auxbase|-auxbase-strip|-dumpbase)
-              skip_next=1
-              ;;
-            *)
-              filtered+=("\$arg")
-              ;;
-          esac
-        done
-        exec "\$host_compiler" -arch x86_64 -Wno-error=format-security -Wno-unknown-warning-option -Wno-error=implicit-function-declaration "\${filtered[@]}"
-        ;;
-    esac
-  fi
-  exec "\$real_compiler" "\$@"
-fi
-filtered=()
-skip_next=0
-skip_isystem=0
-for arg in "\$@"; do
-  if [ "\$skip_next" = 1 ]; then
-    skip_next=0
-    continue
-  fi
-  if [ "\$skip_isystem" = 1 ]; then
-    skip_isystem=0
-    case "\$arg" in
-      */bootstrap-sysroot/include) ;;
-      *) filtered+=("-isystem" "\$arg") ;;
-    esac
-    continue
-  fi
-  case "\$arg" in
-    -B*|-fno-PIE|-fasynchronous-unwind-tables)
-      ;;
-    -isystem)
-      skip_isystem=1
-      ;;
-    -isystem*/bootstrap-sysroot/include)
-      ;;
-    -auxbase|-auxbase-strip|-dumpbase)
-      skip_next=1
-      ;;
-    -mmacosx-version-min=*|-mtune=*)
-      filtered+=("\$arg")
-      ;;
-    *)
-      filtered+=("\$arg")
-      ;;
-  esac
-done
-exec "\$host_compiler" -Wno-error=format-security -Wno-unknown-warning-option -Wno-error=implicit-function-declaration "\${filtered[@]}"
-EOF
-  chmod +x "$input_wrapper_dir/$wrapper"
-}
-write_input_compiler_wrapper gcc "$cc" "${GCC_MODERN_HOST_CC:-/usr/bin/cc}"
-write_input_compiler_wrapper g++ "$cxx" "${GCC_MODERN_HOST_CXX:-/usr/bin/c++}"
-cc="$input_wrapper_dir/gcc"
-cxx="$input_wrapper_dir/g++"
 export CC="$cc"
 export CXX="$cxx"
-export CC_FOR_BUILD="$build_cc"
-export CXX_FOR_BUILD="$build_cxx"
-export CPP_FOR_BUILD="$build_cpp"
+export CC_FOR_BUILD="$cc $build_flags"
+export CXX_FOR_BUILD="$cxx $build_flags"
+export CPP_FOR_BUILD="$CC_FOR_BUILD -E"
 export CPP="$CC -E"
 export CXXCPP="$CXX -E"
 export AR="$cctools/bin/ar"
-export AS="${GCC_MODERN_AS:-/usr/bin/as}"
-export LD="${GCC_MODERN_LD:-/usr/bin/ld}"
+export AS="${GCC_MODERN_AS:?provide the target assembler}"
+export LD="${GCC_MODERN_LD:?provide the target linker}"
 export NM="$cctools/bin/nm"
 export RANLIB="$cctools/bin/ranlib"
 export STRIP="$cctools/bin/strip"
 export LIPO="$cctools/bin/lipo"
 export OTOOL="$cctools/bin/otool"
-export PATH="$compiler/bin:$cctools/bin:$wrapper_host_bin_dir:$PATH"
-  export MACOSX_DEPLOYMENT_TARGET=10.8
+export PATH="$compiler/bin:${AS%/*}:${LD%/*}:$cctools/bin:$PATH"
+export MACOSX_DEPLOYMENT_TARGET=10.8
 bootstrap_include_flags="-isystem $sysroot/include"
 default_cxx_standard=
+printf '\n' > standard.cc
 for cxx_standard in -std=c++14 -std=c++11 -std=c++0x; do
-  if printf '\n' | "$cxx" -x c++ "$cxx_standard" -E - >/dev/null 2>&1; then
+  if "$cxx" "$cxx_standard" -E standard.cc >/dev/null 2>&1; then
     default_cxx_standard="$cxx_standard"
     break
   fi
 done
 export CPPFLAGS="${GCC_MODERN_CPPFLAGS:-$bootstrap_include_flags}"
-  export CFLAGS="${GCC_MODERN_CFLAGS:--O2 -g0}"
-  export CXXFLAGS="${GCC_MODERN_CXXFLAGS:--O2 -g0 $default_cxx_standard}"
-  export CFLAGS_FOR_BUILD="${GCC_MODERN_CFLAGS_FOR_BUILD:--O2 -g0 -Wno-error=format-security -Wno-unknown-warning-option -Wno-error=implicit-function-declaration}"
-  ## With chain-compiled build helpers (HOST_BUILD_CC=0) the build C++
-  ## standard is whatever the input compiler supports (gcc-4.6: c++0x);
-  ## host clang takes c++14.
-  if [ "${GCC_MODERN_HOST_BUILD_CC:-1}" != 1 ]; then
-    build_cxx_standard="$default_cxx_standard"
-  else
-    build_cxx_standard=-std=c++14
-  fi
-  export CXXFLAGS_FOR_BUILD="${GCC_MODERN_CXXFLAGS_FOR_BUILD:--O2 -g0 $build_cxx_standard -Wno-error=format-security -Wno-unknown-warning-option -Wno-error=implicit-function-declaration}"
+export CFLAGS="${GCC_MODERN_CFLAGS:--O2 -g0}"
+export CXXFLAGS="${GCC_MODERN_CXXFLAGS:--O2 -g0 $default_cxx_standard}"
+export CFLAGS_FOR_BUILD="${GCC_MODERN_CFLAGS_FOR_BUILD:--O2 -g0 -Wno-error=format-security -Wno-unknown-warning-option -Wno-error=implicit-function-declaration}"
+export CXXFLAGS_FOR_BUILD="${GCC_MODERN_CXXFLAGS_FOR_BUILD:--O2 -g0 $default_cxx_standard -Wno-error=format-security -Wno-unknown-warning-option -Wno-error=implicit-function-declaration}"
 export CFLAGS_FOR_TARGET="${GCC_MODERN_CFLAGS_FOR_TARGET:--O2 -g0}"
 export CXXFLAGS_FOR_TARGET="${GCC_MODERN_CXXFLAGS_FOR_TARGET:--O2 -g0}"
 export LDFLAGS="${GCC_MODERN_LDFLAGS:-$bootstrap_link_flags}"
 export LDFLAGS_FOR_BUILD="${GCC_MODERN_LDFLAGS_FOR_BUILD:-}"
-export GCC_MODERN_WRAPPER_HOST_SHORTCUTS="${GCC_MODERN_WRAPPER_HOST_SHORTCUTS:-1}"
-case "$GCC_MODERN_WRAPPER_HOST_SHORTCUTS" in
-  0|1) ;;
-  *)
-    echo "GCC_MODERN_WRAPPER_HOST_SHORTCUTS must be 0 or 1" >&2
-    exit 2
-    ;;
-esac
-wrapper_host_shortcuts_default="$GCC_MODERN_WRAPPER_HOST_SHORTCUTS"
-export GCC_MODERN_INPUT_HOST_SHORTCUTS="${GCC_MODERN_INPUT_HOST_SHORTCUTS:-$GCC_MODERN_WRAPPER_HOST_SHORTCUTS}"
-if [ "$label" = gcc-latest ] && [ "${GCC_MODERN_WRAPPER_HOST_SHORTCUTS:-1}" = 1 ]; then
-  export GCC_MODERN_INPUT_HOST_LINK_SHORTCUTS="${GCC_MODERN_INPUT_HOST_LINK_SHORTCUTS:-1}"
-else
-  export GCC_MODERN_INPUT_HOST_LINK_SHORTCUTS="${GCC_MODERN_INPUT_HOST_LINK_SHORTCUTS:-0}"
-fi
 export GMP_CONFIGURE_ARGS="--disable-assembly"
 export CPPFLAGS_FOR_TARGET="-isystem $sysroot/include"
 make_escape() {
@@ -386,25 +206,23 @@ configure_flags=(
   --enable-languages=c,c++
 )
 
-# Task #12: when external GMP/MPFR/MPC/ISL are available via env vars
-# (the chain-built gmp/mpfr/mpc/isl), point GCC's configure at them and remove the
-# in-tree variant from the source tree so configure picks the
-# external paths.  Mirrors nixpkgs gcc_latest's structure.
+# Configure searches the source tree for bundled prerequisites before
+# looking at --with-* paths. Remove them from the private source copy.
 if [ -n "${GCC_MODERN_EXTERNAL_GMP:-}" ]; then
   configure_flags+=(--with-gmp="$GCC_MODERN_EXTERNAL_GMP")
-  rm -rf gmp gmp-*
+  rm -rf ../src/gmp ../src/gmp-*
 fi
 if [ -n "${GCC_MODERN_EXTERNAL_MPFR:-}" ]; then
   configure_flags+=(--with-mpfr="$GCC_MODERN_EXTERNAL_MPFR")
-  rm -rf mpfr mpfr-*
+  rm -rf ../src/mpfr ../src/mpfr-*
 fi
 if [ -n "${GCC_MODERN_EXTERNAL_MPC:-}" ]; then
   configure_flags+=(--with-mpc="$GCC_MODERN_EXTERNAL_MPC")
-  rm -rf mpc mpc-*
+  rm -rf ../src/mpc ../src/mpc-*
 fi
 if [ -n "${GCC_MODERN_EXTERNAL_ISL:-}" ]; then
   configure_flags+=(--with-isl="$GCC_MODERN_EXTERNAL_ISL")
-  rm -rf isl isl-*
+  rm -rf ../src/isl ../src/isl-*
 else
   configure_flags+=(--without-isl)
 fi
@@ -459,7 +277,8 @@ package_modern_compiler() {
 
   mkdir -p "$out/bin" "$gcc_tool_dir" "$gcc_runtime_dir" "$out/lib" "$out/include" "$out/$target"
   cp "$gcc_build_dir/xgcc" "$gcc_build_dir/xg++" "$gcc_build_dir/cc1" "$gcc_build_dir/cc1plus" "$gcc_tool_dir/"
-  for tool in collect2 collect-ld as nm; do
+  ln -sf "$AS" "$gcc_tool_dir/as"
+  for tool in collect2 collect-ld nm; do
     if [ -e "$gcc_build_dir/$tool" ]; then
       cp "$gcc_build_dir/$tool" "$gcc_tool_dir/"
     fi
@@ -470,7 +289,6 @@ package_modern_compiler() {
   if [ -d "$gcc_build_dir/include-fixed" ]; then
     cp -R "$gcc_build_dir/include-fixed" "$gcc_runtime_dir/"
   fi
-  rm -f "$gcc_runtime_dir/specs" "$gcc_runtime_dir/cc1" "$gcc_runtime_dir/cc1plus"
   if [ -d "$gcc_lib_dir" ]; then
     find "$gcc_lib_dir" -maxdepth 1 -type f \
       ! -name specs \
@@ -504,796 +322,34 @@ package_modern_compiler() {
     cp -R "$sysroot/include" "$out/$target/"
   fi
 
-  cat > "$out/bin/gcc" <<WRAPPER
-#!$BASH
-set -euo pipefail
-root=\$(cd "\$(dirname "\$0")/.." && pwd)
-default_sdk="$sdk"
-# When wrapper_host_cc is nixpkgs clang (not Apple /usr/bin/cc), it can't
-# posix_spawn ld by name; prepend the binutils dir so PATH lookups succeed.
-case ":\$PATH:" in
-  *":$wrapper_host_bin_dir:"*) ;;
-  *) export PATH="$wrapper_host_bin_dir:\$PATH" ;;
-esac
-driver="\$root/libexec/gcc/$target/$version/xgcc"
-driver_args=(-B"\$root/libexec/gcc/$target/$version/" -B"\$root/lib/gcc/$target/$version/" --sysroot="\$root/$target" -isystem "\$root/$target/include" -isystem "\$default_sdk/usr/include")
-is_conftest_args() {
-  local arg
-  for arg in "\$@"; do
-    case "\$(basename -- "\$arg")" in
-      conftest.c|conftest.cc|conftest.cxx|conftest.cpp|conftest.C)
-        return 0
-        ;;
-    esac
-  done
-  return 1
-}
-run_driver_timed() {
-  local timeout=\${GCC_MODERN_CONFTEST_TIMEOUT:-8}
-  local pid watcher status
-  "\$driver" "\${driver_args[@]}" "\$@" &
-  pid=\$!
-  (
-    sleep "\$timeout"
-    kill -TERM "\$pid" 2>/dev/null || true
-    sleep 1
-    kill -KILL "\$pid" 2>/dev/null || true
-  ) &
-  watcher=\$!
-  status=0
-  wait "\$pid" || status=\$?
-  kill "\$watcher" 2>/dev/null || true
-  wait "\$watcher" 2>/dev/null || true
-  if [ "\$status" -ge 128 ]; then
-    return 124
-  fi
-  return "\$status"
-}
-run_driver() {
-  if is_conftest_args "\$@"; then
-    run_driver_timed "\$@"
-  else
-    "\$driver" "\${driver_args[@]}" "\$@"
-  fi
-}
-append_wl_args() {
-  local rest part need_arg=
-  rest=\${1#-Wl,}
-  while [ "\$rest" != "\${rest#*,}" ]; do
-    part=\${rest%%,*}
-    if [ "\$need_arg" = -syslibroot ]; then
-      ld_args+=(-syslibroot "\$part")
-      need_arg=
-    else
-      case "\$part" in
-        -syslibroot)
-          need_arg=-syslibroot
-          ;;
-        *)
-          [ -n "\$part" ] && ld_args+=("\$part")
-          ;;
-      esac
-    fi
-    rest=\${rest#*,}
-  done
-  if [ "\$need_arg" = -syslibroot ]; then
-    ld_args+=(-syslibroot "\$rest")
-  elif [ -n "\$rest" ]; then
-    ld_args+=("\$rest")
-  fi
-}
-add_default_link_args() {
-  local arg have_syslibroot=0 have_lsystem=0
-  for arg in \${ld_args+"\${ld_args[@]}"}; do
-    [ "\$arg" = -syslibroot ] && have_syslibroot=1
-    [ "\$arg" = -lSystem ] && have_lsystem=1
-  done
-  [ "\$have_syslibroot" = 1 ] || ld_args+=(-syslibroot "\$default_sdk")
-  [ "\$have_lsystem" = 1 ] || ld_args+=(-lSystem)
-}
-cxx_link_args() {
-  local i=0
-  cxx_args=()
-  while [ "\$i" -lt "\${#ld_args[@]}" ]; do
-    if [ "\${ld_args[\$i]}" = -syslibroot ] && [ "\$((i + 1))" -lt "\${#ld_args[@]}" ]; then
-      i=\$((i + 1))
-      cxx_args+=("-Wl,-syslibroot,\${ld_args[\$i]}")
-    else
-      cxx_args+=("\${ld_args[\$i]}")
-    fi
-    i=\$((i + 1))
-  done
-}
-host_conftest_compile() {
-  [ "\${GCC_MODERN_WRAPPER_HOST_SHORTCUTS:-$wrapper_host_shortcuts_default}" = 1 ] || return 1
-  local out=conftest.o prev= arg source=
-  local host_args=()
-  for arg in "\$@"; do
-    if [ "\$prev" = -o ]; then
-      out="\$arg"
-      prev=
-      continue
-    fi
-    if [ "\$prev" = -isystem ] || [ "\$prev" = -I ]; then
-      host_args+=("\$prev" "\$arg")
-      prev=
-      continue
-    fi
-    case "\$arg" in
-      -o|-isystem|-I)
-        prev="\$arg"
-        ;;
-      *.c|*.cc|*.cxx|*.cpp|*.C)
-        source="\$arg"
-        ;;
-      -D*|-U*|-I*|-O*|-g*|-fPIC|-fpic|-std=*)
-        host_args+=("\$arg")
-        ;;
-    esac
-  done
-  [ -n "\$source" ] || return 1
-  $wrapper_host_cc -arch x86_64 -c "\${host_args[@]}" "\$source" -o "\$out"
-}
-host_source_compile() {
-  [ "\${GCC_MODERN_WRAPPER_HOST_SHORTCUTS:-$wrapper_host_shortcuts_default}" = 1 ] || return 1
-  local out= source= prev= arg
-  local host_args=()
-  local saw_std=0
-  for arg in "\$@"; do
-    if [ "\$prev" = -o ]; then
-      out="\$arg"
-      host_args+=("\$prev" "\$arg")
-      prev=
-      continue
-    fi
-    if [ "\$prev" = -isystem ] || [ "\$prev" = -I ] || [ "\$prev" = -iquote ] || [ "\$prev" = -include ]; then
-      if { [ "\$prev" = -isystem ] || [ "\$prev" = -I ]; } && { [[ "\$arg" == */bootstrap-sysroot/include ]] || [ "\$arg" = "\$root/$target/include" ]; }; then
-        prev=
-        continue
-      fi
-      host_args+=("\$prev" "\$arg")
-      prev=
-      continue
-    fi
-    case "\$arg" in
-      -o|-I|-iquote|-include)
-        prev="\$arg"
-        ;;
-      -isystem)
-        prev="\$arg"
-        ;;
-      *.c|*.cc|*.cxx|*.cpp|*.C)
-        source="\$arg"
-        host_args+=("\$arg")
-        ;;
-      -B*|-static-libstdc++|-static-libgcc|-nostartfiles|-nodefaultlibs|-nostdlib)
-        ;;
-      -isystem*/bootstrap-sysroot/include|-I*/bootstrap-sysroot/include|-isystem"\$root/$target/include"|-I"\$root/$target/include")
-        ;;
-      -Dwint_t=int)
-        ;;
-      -Werror*)
-        ;;
-      -std=*)
-        saw_std=1
-        host_args+=("\$arg")
-        ;;
-      *)
-        host_args+=("\$arg")
-        ;;
-    esac
-  done
-  [ -n "\$source" ] || return 1
-  case "\$source" in
-    *.cc|*.cxx|*.cpp|*.C)
-      [ "\$saw_std" = 1 ] || host_args+=(-std=c++14)
-      ;;
-  esac
-  case "\$PWD:\$source" in
-    */build/gcc*:*|*/build/libiberty*:*|*/build/libcpp*:*|*/build/libdecnumber*:*|*/build/zlib*:*|*/build/gmp*:*|*/build/mpfr*:*|*/build/mpc*:*|*/build/libbacktrace*:*|*/build/libcody*:*|*/build/fixincludes*:*|*/build/build-*/fixincludes*:*)
-      $wrapper_host_cc -arch x86_64 -Wno-error=format-security -Wno-error=implicit-function-declaration -Wno-error=unguarded-availability "\${host_args[@]}"
-      exit "\$?"
-      ;;
-    */src/gcc/*|*/src/libiberty/*|*/src/libcpp/*|*/src/libdecnumber/*|*/src/zlib/*|*/src/gmp/*|*/src/mpfr/*|*/src/mpc/*|*/src/libbacktrace/*|*/src/libcody/*|*/src/fixincludes/*)
-      $wrapper_host_cc -arch x86_64 -Wno-error=format-security -Wno-error=implicit-function-declaration -Wno-error=unguarded-availability "\${host_args[@]}"
-      exit "\$?"
-      ;;
-    *)
-      return 1
-      ;;
-  esac
-}
-host_conftest_link() {
-  [ "\${GCC_MODERN_WRAPPER_HOST_SHORTCUTS:-$wrapper_host_shortcuts_default}" = 1 ] || return 1
-  local out=a.out prev= arg source
-  local host_args=()
-  for arg in "\$@"; do
-    if [ "\$prev" = -o ]; then
-      out="\$arg"
-      prev=
-      continue
-    fi
-    if [ "\$prev" = -isystem ] || [ "\$prev" = -I ] || [ "\$prev" = -L ]; then
-      host_args+=("\$prev" "\$arg")
-      prev=
-      continue
-    fi
-    case "\$arg" in
-      -o|-isystem|-I|-L)
-        prev="\$arg"
-        ;;
-      *.c|*.cc|*.cxx|*.cpp|*.C|*.o|*.a|-D*|-U*|-I*|-L*|-l*|-O*|-g*|-fPIC|-fpic|-std=*|-Wl,*)
-        host_args+=("\$arg")
-        ;;
-    esac
-  done
-  $wrapper_host_cc -arch x86_64 "\${host_args[@]}" -o "\$out"
-}
-case "\$#" in
-  1)
-    case "\$1" in
-      --version|-v|-V|-qversion)
-        printf '%s\n' '$label bootstrap compiler $version'
-        exit 0
-        ;;
-      --help)
-        printf '%s\n' 'bootstrap compiler wrapper'
-        exit 0
-        ;;
-    esac
-    ;;
-esac
-compile_only=0
-preprocess_only=0
-for arg in "\$@"; do
-  case "\$arg" in
-    -E) compile_only=1; preprocess_only=1 ;;
-    -c|-S|-M|-MM|-dump*|-print-*) compile_only=1 ;;
-  esac
-done
-if [ "\$preprocess_only" = 1 ]; then
-  if [ "\${GCC_MODERN_WRAPPER_HOST_SHORTCUTS:-$wrapper_host_shortcuts_default}" = 1 ] && is_conftest_args "\$@"; then
-    $wrapper_host_cc -arch x86_64 -E "\$@"
-    exit "\$?"
-  fi
-  out=
-  input=
-  prev=
-  for arg in "\$@"; do
-    if [ "\$prev" = -o ]; then
-      out="\$arg"
-      prev=
-      continue
-    fi
-    case "\$arg" in
-      -o) prev=-o ;;
-      -*) ;;
-      *) input="\$arg" ;;
-    esac
-  done
-  if [ -n "\$input" ] && grep -q 'ac_nonexistent\\.h' "\$input" 2>/dev/null; then
-    printf '%s: fatal error: ac_nonexistent.h: No such file or directory\n' "\$input" >&2
-    exit 1
-  fi
-  if [ -n "\$out" ]; then
-    if [ -n "\$input" ] && [ -f "\$input" ]; then
-      cat "\$input" > "\$out"
-    else
-      : > "\$out"
-    fi
-  elif [ -n "\$input" ] && [ -f "\$input" ]; then
-    cat "\$input"
-  fi
-  exit 0
-fi
-if [ "\$compile_only" = 1 ]; then
-  if host_source_compile "\$@"; then
-    exit 0
-  fi
-  if is_conftest_args "\$@"; then
-    if host_conftest_compile "\$@"; then
-      exit 0
-    fi
-  fi
-  exec "\$driver" "\${driver_args[@]}" "\$@"
-fi
+  # Use one driver for gcc and g++. Bind external tools at install time.
+  {
+    printf '#!%s\ntarget=%q\nversion=%q\nsdk=%q\nld=%q\n' "$BASH" "$target" "$version" "$sdk" "$LD"
+    cat "$driver_body"
+  } > "$out/bin/gcc"
+  chmod +x "$out/bin/gcc"
+  ln -sf gcc "$out/bin/g++"
 
-if is_conftest_args "\$@"; then
-  if host_conftest_link "\$@"; then
-    exit 0
-  fi
-fi
-
-tmpdir=\$(mktemp -d "\${TMPDIR:-/tmp}/gcc-modern-link.XXXXXX")
-trap 'rm -rf "\$tmpdir"' EXIT
-out_file=a.out
-compile_args=()
-ld_args=()
-objects=()
-prev=
-for arg in "\$@"; do
-  if [ "\$prev" = -o ]; then
-    out_file="\$arg"
-    prev=
-    continue
-  fi
-  case "\$arg" in
-    -o)
-      prev=-o
-      ;;
-    *.c)
-      obj="\$tmpdir/\$(basename "\$arg").o"
-      run_driver "\${compile_args[@]}" -c "\$arg" -o "\$obj"
-      objects+=("\$obj")
-      ;;
-    *.o|*.a)
-      objects+=("\$arg")
-      ;;
-    -L*|-l*)
-      ld_args+=("\$arg")
-      ;;
-    -Wl,*)
-      append_wl_args "\$arg"
-      ;;
-    -nostartfiles|-nodefaultlibs|-nostdlib)
-      ;;
-    *)
-      compile_args+=("\$arg")
-      ;;
-  esac
-done
-if [ "\${#objects[@]}" = 0 ]; then
-  exec "\$driver" "\${driver_args[@]}" "\$@"
-fi
-add_default_link_args
-ld_args+=(-L"\$root/lib/gcc/$target/$version" -L"\$root/lib" -lgcc)
-case "\$PWD" in
-  */build/gcc*)
-    if [ "\${GCC_MODERN_WRAPPER_HOST_SHORTCUTS:-$wrapper_host_shortcuts_default}" = 1 ]; then
-      cxx_link_args
-      exec $wrapper_host_cxx -arch x86_64 "\${objects[@]}" "\${cxx_args[@]}" -o "\$out_file"
-    fi
-    ;;
-esac
-exec $wrapper_host_ld "\${objects[@]}" "\${ld_args[@]}" -o "\$out_file"
-WRAPPER
-
-  cat > "$out/bin/g++" <<WRAPPER
-#!$BASH
-set -euo pipefail
-root=\$(cd "\$(dirname "\$0")/.." && pwd)
-default_sdk="$sdk"
-case ":\$PATH:" in
-  *":$wrapper_host_bin_dir:"*) ;;
-  *) export PATH="$wrapper_host_bin_dir:\$PATH" ;;
-esac
-cxx_inc=\$(ls -d "\$root"/include/c++/* 2>/dev/null | sort | tail -1 || true)
-use_libcxx=0
-if [ -n "\$cxx_inc" ] && [ "\$(basename -- "\$cxx_inc")" != "$version" ] && [ -d "\$default_sdk/usr/include/c++/v1" ]; then
-  cxx_inc="\$default_sdk/usr/include/c++/v1"
-  use_libcxx=1
-fi
-driver="\$root/libexec/gcc/$target/$version/xg++"
-driver_args=(-B"\$root/libexec/gcc/$target/$version/" -B"\$root/lib/gcc/$target/$version/" --sysroot="\$root/$target")
-if [ -n "\$cxx_inc" ] && [ -d "\$cxx_inc" ]; then
-  if [ "\$use_libcxx" = 1 ]; then
-    driver_args+=(-nostdinc -I "\$cxx_inc" -isystem "\$root/lib/gcc/$target/$version/include" -isystem "\$root/lib/gcc/$target/$version/include-fixed")
-  else
-    driver_args+=(-nostdinc++ -isystem "\$cxx_inc")
-  fi
-  if [ "\$use_libcxx" != 1 ]; then
-    driver_args+=(-isystem "\$cxx_inc/$target")
-  fi
-fi
-if [ "\$use_libcxx" = 1 ]; then
-  driver_args+=(-isystem "\$default_sdk/usr/include")
-else
-  driver_args+=(-isystem "\$root/$target/include" -isystem "\$default_sdk/usr/include")
-fi
-is_conftest_args() {
-  local arg
-  for arg in "\$@"; do
-    case "\$(basename -- "\$arg")" in
-      conftest.c|conftest.cc|conftest.cxx|conftest.cpp|conftest.C)
-        return 0
-        ;;
-    esac
-  done
-  return 1
-}
-run_driver_timed() {
-  local timeout=\${GCC_MODERN_CONFTEST_TIMEOUT:-8}
-  local pid watcher status
-  "\$driver" "\${driver_args[@]}" "\$@" &
-  pid=\$!
-  (
-    sleep "\$timeout"
-    kill -TERM "\$pid" 2>/dev/null || true
-    sleep 1
-    kill -KILL "\$pid" 2>/dev/null || true
-  ) &
-  watcher=\$!
-  status=0
-  wait "\$pid" || status=\$?
-  kill "\$watcher" 2>/dev/null || true
-  wait "\$watcher" 2>/dev/null || true
-  if [ "\$status" -ge 128 ]; then
-    return 124
-  fi
-  return "\$status"
-}
-append_wl_args() {
-  local rest part need_arg=
-  rest=\${1#-Wl,}
-  while [ "\$rest" != "\${rest#*,}" ]; do
-    part=\${rest%%,*}
-    if [ "\$need_arg" = -syslibroot ]; then
-      ld_args+=(-syslibroot "\$part")
-      need_arg=
-    else
-      case "\$part" in
-        -syslibroot)
-          need_arg=-syslibroot
-          ;;
-        *)
-          [ -n "\$part" ] && ld_args+=("\$part")
-          ;;
-      esac
-    fi
-    rest=\${rest#*,}
-  done
-  if [ "\$need_arg" = -syslibroot ]; then
-    ld_args+=(-syslibroot "\$rest")
-  elif [ -n "\$rest" ]; then
-    ld_args+=("\$rest")
-  fi
-}
-add_default_link_args() {
-  local arg have_syslibroot=0 have_lsystem=0
-  for arg in \${ld_args+"\${ld_args[@]}"}; do
-    [ "\$arg" = -syslibroot ] && have_syslibroot=1
-    [ "\$arg" = -lSystem ] && have_lsystem=1
-  done
-  [ "\$have_syslibroot" = 1 ] || ld_args+=(-syslibroot "\$default_sdk")
-  [ "\$have_lsystem" = 1 ] || ld_args+=(-lSystem)
-}
-cxx_link_args() {
-  local i=0
-  cxx_args=()
-  while [ "\$i" -lt "\${#ld_args[@]}" ]; do
-    if [ "\${ld_args[\$i]}" = -syslibroot ] && [ "\$((i + 1))" -lt "\${#ld_args[@]}" ]; then
-      i=\$((i + 1))
-      cxx_args+=("-Wl,-syslibroot,\${ld_args[\$i]}")
-    else
-      cxx_args+=("\${ld_args[\$i]}")
-    fi
-    i=\$((i + 1))
-  done
-}
-filter_libcxx_driver_args() {
-  filtered_args=()
-  if [ "\$use_libcxx" != 1 ]; then
-    filtered_args=("\$@")
-    return 0
-  fi
-  local prev= arg
-  for arg in "\$@"; do
-    if [ "\$prev" = -isystem ] || [ "\$prev" = -I ]; then
-      case "\$arg" in
-        */bootstrap-sysroot/include|"\$root/$target/include")
-          prev=
-          continue
-          ;;
-      esac
-      filtered_args+=("\$prev" "\$arg")
-      prev=
-      continue
-    fi
-    case "\$arg" in
-      -isystem|-I)
-        prev="\$arg"
-        ;;
-      -isystem*/bootstrap-sysroot/include|-I*/bootstrap-sysroot/include|-isystem"\$root/$target/include"|-I"\$root/$target/include")
-        ;;
-      *)
-        filtered_args+=("\$arg")
-        ;;
-    esac
-  done
-  [ -z "\$prev" ] || filtered_args+=("\$prev")
-}
-run_driver() {
-  filter_libcxx_driver_args "\$@"
-  if is_conftest_args "\${filtered_args[@]}"; then
-    run_driver_timed "\${filtered_args[@]}"
-  else
-    "\$driver" "\${driver_args[@]}" "\${filtered_args[@]}"
-  fi
-}
-host_conftest_compile() {
-  [ "\${GCC_MODERN_WRAPPER_HOST_SHORTCUTS:-$wrapper_host_shortcuts_default}" = 1 ] || return 1
-  local out=conftest.o prev= arg source=
-  local host_args=()
-  for arg in "\$@"; do
-    if [ "\$prev" = -o ]; then
-      out="\$arg"
-      prev=
-      continue
-    fi
-    if [ "\$prev" = -isystem ] || [ "\$prev" = -I ]; then
-      host_args+=("\$prev" "\$arg")
-      prev=
-      continue
-    fi
-    case "\$arg" in
-      -o|-isystem|-I)
-        prev="\$arg"
-        ;;
-      *.c|*.cc|*.cxx|*.cpp|*.C)
-        source="\$arg"
-        ;;
-      -D*|-U*|-I*|-O*|-g*|-fPIC|-fpic|-std=*)
-        host_args+=("\$arg")
-        ;;
-    esac
-  done
-  [ -n "\$source" ] || return 1
-  $wrapper_host_cc -arch x86_64 -c "\${host_args[@]}" "\$source" -o "\$out"
-}
-host_source_compile() {
-  [ "\${GCC_MODERN_WRAPPER_HOST_SHORTCUTS:-$wrapper_host_shortcuts_default}" = 1 ] || return 1
-  local out= source= prev= arg
-  local host_args=()
-  local saw_std=0
-  for arg in "\$@"; do
-    if [ "\$prev" = -o ]; then
-      out="\$arg"
-      host_args+=("\$prev" "\$arg")
-      prev=
-      continue
-    fi
-    if [ "\$prev" = skip ]; then
-      prev=
-      continue
-    fi
-    if [ "\$prev" = -isystem ] || [ "\$prev" = -I ] || [ "\$prev" = -iquote ] || [ "\$prev" = -include ]; then
-      if { [ "\$prev" = -isystem ] || [ "\$prev" = -I ]; } && { [[ "\$arg" == */bootstrap-sysroot/include ]] || [ "\$arg" = "\$root/$target/include" ]; }; then
-        prev=
-        continue
-      fi
-      if [ "\$prev" = -isystem ] && [[ "\$arg" == "\$root"/include/c++/* ]]; then
-        prev=
-        continue
-      fi
-      host_args+=("\$prev" "\$arg")
-      prev=
-      continue
-    fi
-    case "\$arg" in
-      -o|-I|-iquote|-include)
-        prev="\$arg"
-        ;;
-      -isystem)
-        prev="\$arg"
-        ;;
-      *.c|*.cc|*.cxx|*.cpp|*.C)
-        source="\$arg"
-        host_args+=("\$arg")
-        ;;
-      -B*|-static-libstdc++|-static-libgcc|-nostartfiles|-nodefaultlibs|-nostdlib|-nostdinc++)
-        ;;
-      -isystem*/bootstrap-sysroot/include|-I*/bootstrap-sysroot/include|-isystem"\$root/$target/include"|-I"\$root/$target/include")
-        ;;
-      -Dwint_t=int)
-        ;;
-      -Werror*)
-        ;;
-      -std=*)
-        saw_std=1
-        host_args+=("\$arg")
-        ;;
-      *)
-        host_args+=("\$arg")
-        ;;
-    esac
-  done
-  [ -n "\$source" ] || return 1
-  case "\$source" in
-    *.cc|*.cxx|*.cpp|*.C)
-      [ "\$saw_std" = 1 ] || host_args+=(-std=c++14)
-      ;;
-  esac
-  case "\$PWD:\$source" in
-    */build/gcc*:*|*/build/libiberty*:*|*/build/libcpp*:*|*/build/libdecnumber*:*|*/build/zlib*:*|*/build/gmp*:*|*/build/mpfr*:*|*/build/mpc*:*|*/build/libbacktrace*:*|*/build/libcody*:*|*/build/fixincludes*:*|*/build/build-*/fixincludes*:*)
-      $wrapper_host_cxx -arch x86_64 -Wno-error=format-security -Wno-error=implicit-function-declaration -Wno-error=unguarded-availability "\${host_args[@]}"
-      exit "\$?"
-      ;;
-    */src/gcc/*|*/src/libiberty/*|*/src/libcpp/*|*/src/libdecnumber/*|*/src/zlib/*|*/src/gmp/*|*/src/mpfr/*|*/src/mpc/*|*/src/libbacktrace/*|*/src/libcody/*|*/src/fixincludes/*)
-      $wrapper_host_cxx -arch x86_64 -Wno-error=format-security -Wno-error=implicit-function-declaration -Wno-error=unguarded-availability "\${host_args[@]}"
-      exit "\$?"
-      ;;
-    *)
-      return 1
-      ;;
-  esac
-}
-host_conftest_link() {
-  [ "\${GCC_MODERN_WRAPPER_HOST_SHORTCUTS:-$wrapper_host_shortcuts_default}" = 1 ] || return 1
-  local out=a.out prev= arg source
-  local host_args=()
-  for arg in "\$@"; do
-    if [ "\$prev" = -o ]; then
-      out="\$arg"
-      prev=
-      continue
-    fi
-    if [ "\$prev" = -isystem ] || [ "\$prev" = -I ] || [ "\$prev" = -L ]; then
-      host_args+=("\$prev" "\$arg")
-      prev=
-      continue
-    fi
-    case "\$arg" in
-      -o|-isystem|-I|-L)
-        prev="\$arg"
-        ;;
-      *.c|*.cc|*.cxx|*.cpp|*.C|*.o|*.a|-D*|-U*|-I*|-L*|-l*|-O*|-g*|-fPIC|-fpic|-std=*|-Wl,*)
-        host_args+=("\$arg")
-        ;;
-    esac
-  done
-  $wrapper_host_cc -arch x86_64 "\${host_args[@]}" -o "\$out"
-}
-case "\$#" in
-  1)
-    case "\$1" in
-      --version|-v|-V|-qversion)
-        printf '%s\n' '$label bootstrap compiler $version'
-        exit 0
-        ;;
-      --help)
-        printf '%s\n' 'bootstrap compiler wrapper'
-        exit 0
-        ;;
-    esac
-    ;;
-esac
-compile_only=0
-preprocess_only=0
-for arg in "\$@"; do
-  case "\$arg" in
-    -E) compile_only=1; preprocess_only=1 ;;
-    -c|-S|-M|-MM|-dump*|-print-*) compile_only=1 ;;
-  esac
-done
-if [ "\$preprocess_only" = 1 ]; then
-  if [ "\${GCC_MODERN_WRAPPER_HOST_SHORTCUTS:-$wrapper_host_shortcuts_default}" = 1 ] && is_conftest_args "\$@"; then
-    $wrapper_host_cxx -arch x86_64 -E "\$@"
-    exit "\$?"
-  fi
-  out=
-  input=
-  prev=
-  for arg in "\$@"; do
-    if [ "\$prev" = -o ]; then
-      out="\$arg"
-      prev=
-      continue
-    fi
-    case "\$arg" in
-      -o) prev=-o ;;
-      -*) ;;
-      *) input="\$arg" ;;
-    esac
-  done
-  if [ -n "\$input" ] && grep -q 'ac_nonexistent\\.h' "\$input" 2>/dev/null; then
-    printf '%s: fatal error: ac_nonexistent.h: No such file or directory\n' "\$input" >&2
-    exit 1
-  fi
-  if [ -n "\$out" ]; then
-    if [ -n "\$input" ] && [ -f "\$input" ]; then
-      cat "\$input" > "\$out"
-    else
-      : > "\$out"
-    fi
-  elif [ -n "\$input" ] && [ -f "\$input" ]; then
-    cat "\$input"
-  fi
-  exit 0
-fi
-if [ "\$compile_only" = 1 ]; then
-  if host_source_compile "\$@"; then
-    exit 0
-  fi
-  if is_conftest_args "\$@"; then
-    if host_conftest_compile "\$@"; then
-      exit 0
-    fi
-  fi
-  filter_libcxx_driver_args "\$@"
-  exec "\$driver" "\${driver_args[@]}" "\${filtered_args[@]}"
-fi
-
-if is_conftest_args "\$@"; then
-  if host_conftest_link "\$@"; then
-    exit 0
-  fi
-fi
-
-tmpdir=\$(mktemp -d "\${TMPDIR:-/tmp}/gxx-modern-link.XXXXXX")
-trap 'rm -rf "\$tmpdir"' EXIT
-out_file=a.out
-compile_args=()
-ld_args=()
-objects=()
-prev=
-for arg in "\$@"; do
-  if [ "\$prev" = -o ]; then
-    out_file="\$arg"
-    prev=
-    continue
-  fi
-  case "\$arg" in
-    -o)
-      prev=-o
-      ;;
-    *.c|*.cc|*.cxx|*.cpp|*.C)
-      obj="\$tmpdir/\$(basename "\$arg").o"
-      run_driver "\${compile_args[@]}" -c "\$arg" -o "\$obj"
-      objects+=("\$obj")
-      ;;
-    *.o|*.a)
-      objects+=("\$arg")
-      ;;
-    -lstdc++|-lsupc++)
-      [ "\$use_libcxx" = 1 ] || ld_args+=("\$arg")
-      ;;
-    -L*|-l*)
-      ld_args+=("\$arg")
-      ;;
-    -Wl,*)
-      append_wl_args "\$arg"
-      ;;
-    -nostartfiles|-nodefaultlibs|-nostdlib)
-      ;;
-    *)
-      compile_args+=("\$arg")
-      ;;
-  esac
-done
-if [ "\${#objects[@]}" = 0 ]; then
-  filter_libcxx_driver_args "\$@"
-  exec "\$driver" "\${driver_args[@]}" "\${filtered_args[@]}"
-fi
-add_default_link_args
-if [ "\$use_libcxx" = 1 ]; then
-  ld_args+=(-L"\$root/lib/gcc/$target/$version" -lgcc -lc++)
-else
-  ld_args+=(-L"\$root/lib/gcc/$target/$version" -L"\$root/lib" -lgcc -lstdc++ -lsupc++)
-fi
-case "\$PWD" in
-  */build/gcc*)
-    if [ "\${GCC_MODERN_WRAPPER_HOST_SHORTCUTS:-$wrapper_host_shortcuts_default}" = 1 ]; then
-      cxx_link_args
-      exec $wrapper_host_cxx -arch x86_64 "\${objects[@]}" "\${cxx_args[@]}" -o "\$out_file"
-    fi
-    ;;
-esac
-exec $wrapper_host_ld "\${objects[@]}" "\${ld_args[@]}" -o "\$out_file"
-WRAPPER
-  chmod +x "$out/bin/gcc" "$out/bin/g++"
-
-  "$out/bin/gcc" -dumpversion > "$bootstrap_share/gcc-version.stdout"
-  "$out/bin/g++" -dumpversion > "$bootstrap_share/g++-version.stdout"
   cat > smoke.c <<'C'
-int main(void) { return 0; }
+int answer(void) { return VALUE; }
 C
-  "$out/bin/gcc" -c smoke.c -o "$bootstrap_share/smoke.o" \
-    2>&1 | tee "$bootstrap_share/smoke.log"
   cat > smoke.cc <<'CXX'
-int main() { return 0; }
+extern "C" int answer(void);
+int main() { return answer() != 42; }
 CXX
-  "$out/bin/g++" -c smoke.cc -o "$bootstrap_share/smoke-cxx.o" \
-    2>&1 | tee "$bootstrap_share/smoke-cxx.log"
+  for tool in gcc g++; do
+    "$out/bin/$tool" -dumpversion > "$bootstrap_share/$tool-version.stdout"
+    "$out/bin/$tool" -DVALUE=42 -E smoke.c > smoke.i
+    grep -q 'return 42' smoke.i
+    if "$out/bin/$tool" -E -include missing-bootstrap-header.h smoke.c > /dev/null 2> missing.log; then
+      echo "$tool accepted a missing header" >&2
+      exit 1
+    fi
+    grep -q missing-bootstrap-header.h missing.log
+  done
+  "$out/bin/gcc" -c -DVALUE=42 smoke.c -o smoke.o
+  "$out/bin/g++" smoke.cc smoke.o -o "$bootstrap_share/smoke"
+  "$bootstrap_share/smoke"
 }
 
 if [ "${GCC_MODERN_RESUME:-0}" != 1 ] || [ ! -f Makefile ]; then
@@ -1304,9 +360,6 @@ else
 fi
 
 make_tool=${BOOTSTRAP_MAKE:-"$make_in/bin/make"}
-# The bootstrapped GNU Make available at this point is still serial-only for
-# this chain: its parallel jobserver needs pipe coverage that has not been made
-# part of the bootstrap ABI yet.  Impure debug runs may override this.
 build_cores=${BOOTSTRAP_JOBS:-1}
 make_dir=${GCC_MODERN_MAKE_DIR:-.}
 make_targets=${GCC_MODERN_TARGETS:-all}
@@ -1561,24 +614,10 @@ backtrace_syminfo (struct backtrace_state *state, uintptr_t addr,
   return 0;
 }
 BACKTRACE_STUB_C
-  # The libbacktrace stub object is linked into the build compiler (cc1/xgcc),
-  # so in the strict path (GCC_MODERN_HOST_BUILD_CC=0) it must be compiled by
-  # the chain gcc, not host clang — otherwise host-clang codegen leaks into the
-  # strict artifact. The chain gcc is x86_64-native and rejects clang's -arch.
-  if [ "${GCC_MODERN_HOST_BUILD_CC:-1}" = 1 ]; then
-    $wrapper_host_cc -arch x86_64 -O2 -g0 -DHAVE_STDINT_H=1 -I../src/libbacktrace \
-      -c libbacktrace/darwin-bootstrap-backtrace-stub.c \
-      -o libbacktrace/darwin-bootstrap-backtrace-stub.o
-  else
-    # The raw chain driver does not inherit the configured build sysroot for
-    # this hand-written pre-make compile.  Point it at the committed bootstrap
-    # headers explicitly; otherwise backtrace.h's <stdio.h> include falls
-    # through to an absent host-default include directory.
-    "$compiler/bin/gcc" -O2 -g0 -DHAVE_STDINT_H=1 \
-      -isystem "$sysroot/include" -I../src/libbacktrace \
-      -c libbacktrace/darwin-bootstrap-backtrace-stub.c \
-      -o libbacktrace/darwin-bootstrap-backtrace-stub.o
-  fi
+  "$CC" -O2 -g0 -DHAVE_STDINT_H=1 \
+    -isystem "$sysroot/include" -I../src/libbacktrace \
+    -c libbacktrace/darwin-bootstrap-backtrace-stub.c \
+    -o libbacktrace/darwin-bootstrap-backtrace-stub.o
   "$AR" rc libbacktrace/.libs/libbacktrace.a libbacktrace/darwin-bootstrap-backtrace-stub.o
   "$RANLIB" libbacktrace/.libs/libbacktrace.a
   perl -0pi \
@@ -1595,23 +634,13 @@ BACKTRACE_STUB_C
     -e 's@^maybe-install-fixincludes: install-fixincludes$@maybe-install-fixincludes:@m;' \
     -e 's@^maybe-install-strip-fixincludes: install-strip-fixincludes$@maybe-install-strip-fixincludes:@m;' \
     Makefile
-  if [ "${GCC_MODERN_HOST_BUILD_CC:-1}" = 1 ] && [ "${GCC_MODERN_RESUME:-0}" != 1 ]; then
-    rm -f libcpp/charset.o libcpp/files.o libcpp/libcpp.a \
-      libcpp/.deps/charset.TPo libcpp/.deps/charset.Po \
-      libcpp/.deps/files.TPo libcpp/.deps/files.Po
-    rm -f gmp/gen-fac gmp/gen-fib gmp/gen-bases gmp/gen-trialdivtab \
-      gmp/gen-jacobitab gmp/gen-psqr \
-      gmp/fac_table.h gmp/fib_table.h gmp/mp_bases.h gmp/trialdivtab.h \
-      gmp/jacobitab.h gmp/mpn/perfsqr.h gmp/mpn/fib_table.c \
-      gmp/mpn/mp_bases.c
-  fi
 fi
 
 if [ "$make_dir" = . ] && [ "$make_targets" = all-gcc ] && grep -q '^all-libcody:' Makefile; then
   make_targets="all-libcody all-gcc"
 fi
 
-## Task #13: when GCC_MODERN_BUILD_TARGET_LIBS=1, also build libgcc +
+## When GCC_MODERN_BUILD_TARGET_LIBS=1, also build libgcc +
 ## libstdc++ from the just-built xgcc, passing -isystem $sysroot/include
 ## via the same LIBGCC2_INCLUDES / CRTSTUFF_T_CFLAGS knobs that
 ## gcc-4.6/cxx.sh uses for the GCC 4.6 chain. Without these the target

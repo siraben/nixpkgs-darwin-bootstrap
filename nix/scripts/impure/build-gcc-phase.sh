@@ -3,15 +3,15 @@ set -euo pipefail
 
 usage() {
   cat >&2 <<'EOF'
-usage: scripts/impure/build-gcc-phase.sh phase44|phase45|phase46
+usage: nix/scripts/impure/build-gcc-phase.sh phase44|phase45|phase46
 
 Runs the GCC bootstrap phase in a persistent local work directory so failures can
 be reproduced and fixed without replaying a full Nix derivation each time.
 
 Environment overrides:
   IMPURE_ROOT     Local work root, default: $PWD/work/impure
-  BOOTSTRAP_MAKE  Make executable, default: host make for impure speed
-  BOOTSTRAP_JOBS  Parallel jobs, default: min(host CPUs, 8)
+  BOOTSTRAP_MAKE  Make executable, defaults to bootstrap-gnumake
+  BOOTSTRAP_JOBS  Parallel jobs, default: 2
   GCC46_CXX_RESUME  If 1, reuse existing phase44 build/gcc Makefiles
   GCC46_CXX_MAKE_DIR Make subdirectory for phase44 target iteration, e.g. gcc
   GCC46_CXX_TARGETS Make targets for phase44, e.g. "c-lang.o c-family/stub-objc.o"
@@ -47,7 +47,7 @@ attr_path() {
 nixpkgs_path() {
   local attr=$1
   nix eval --raw --impure --expr \
-    "let flake = builtins.getFlake (toString $flake_root); pkgs = import flake.inputs.nixpkgs { system = builtins.currentSystem; }; in pkgs.$attr.outPath"
+    "let flake = builtins.getFlake (toString $flake_root); pkgs = import flake.inputs.nixpkgs { system = \"$system\"; }; in pkgs.$attr.outPath"
 }
 
 phase34=${TCC_OUT:-}
@@ -60,20 +60,38 @@ cctools=${CCTOOLS:-}
 
 mkdir -p "$impure_root"
 
-if [ -z "${BOOTSTRAP_MAKE:-}" ]; then
-  export BOOTSTRAP_MAKE=$(command -v gmake || command -v make)
-fi
-if [ -z "${BOOTSTRAP_JOBS:-}" ]; then
-  host_cpus=$(sysctl -n hw.ncpu 2>/dev/null || nproc 2>/dev/null || echo 4)
-  if [ "$host_cpus" -gt 8 ]; then
-    export BOOTSTRAP_JOBS=8
-  else
-    export BOOTSTRAP_JOBS=$host_cpus
-  fi
-fi
-
+case "$phase" in
+  phase44|phase45|phase46) ;;
+  -h|--help) usage; exit 0 ;;
+  *) usage; exit 2 ;;
+esac
 if [ -z "$phase39" ]; then phase39=$(attr_path bootstrap-gnumake); fi
 if [ -z "$cctools" ]; then cctools=$(nixpkgs_path cctools); fi
+export BOOTSTRAP_MAKE=${BOOTSTRAP_MAKE:-"$phase39/bin/make"}
+export BOOTSTRAP_JOBS=${BOOTSTRAP_JOBS:-2}
+export GNUPATCH=${GNUPATCH:-"$(attr_path gnupatch)/bin/patch"}
+binutils=$(nixpkgs_path darwin.binutils-unwrapped)
+export SDKROOT=${SDKROOT:-"$(nixpkgs_path apple-sdk)/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk"}
+
+if [ "$phase" = phase44 ]; then
+  export GCC46_CXX_MPC_PATCH="$nix_root/patches/gcc-4.6.4-mpc-assume-mpfr.patch"
+  export GCC46_BOOTSTRAP_OBJECT_FORMAT=macho
+  export GCC46_BOOTSTRAP_AS="$binutils/bin/as"
+  export GCC46_BOOTSTRAP_LD="$binutils/bin/ld"
+  export GCC46_BOOTSTRAP_MACHO_CC="$(nixpkgs_path stdenv.cc.cc)/bin/clang"
+  export GCC46_CXX_SDK_PATH="$SDKROOT"
+  export GCC46_CXX_CSU_LIB="$(nixpkgs_path darwin.Csu)/lib"
+  export GCC46_CXX_REBUILD_MACHO_PREREQS=1
+else
+  export GCC_MODERN_SDK_PATH="$SDKROOT"
+  export GCC_MODERN_AS="$binutils/bin/as"
+  export GCC_MODERN_LD="$binutils/bin/ld"
+  export GCC_MODERN_PREPARED_SYSROOT="$nix_root/bootstrap/headers/gcc-modern-sysroot"
+  export GCC_MODERN_SOURCE_PATCHES="$nix_root/patches/gcc-modern"
+  export GCC_MODERN_BUILD_TARGET_LIBS=1
+  export GCC_MODERN_TARGETS=${GCC_MODERN_TARGETS:-all-gcc}
+  export GCC_MODERN_COMPILER_ONLY=${GCC_MODERN_COMPILER_ONLY:-1}
+fi
 
 case "$phase" in
   phase44)
@@ -96,48 +114,36 @@ case "$phase" in
   phase45)
     if [ -z "$phase42" ]; then phase42=$(attr_path gcc10-source); fi
     phase44_out=${GCC46_CXX_OUT:-"$impure_root/phase44-gcc46-cxx/out"}
-    if [ -z "$phase34" ]; then phase34="$phase44_out"; fi
     work_dir="$impure_root/phase45-gcc10"
     out=${GCC10_OUT:-"$work_dir/out"}
     mkdir -p "$work_dir"
     cd "$work_dir"
-    export GCC_MODERN_TARGETS=${GCC_MODERN_TARGETS:-all-gcc}
-    export GCC_MODERN_COMPILER_ONLY=${GCC_MODERN_COMPILER_ONLY:-1}
     "$nix_root/scripts/gcc-modern/bootstrap-gcc.sh" \
       "$phase42" \
       "$phase44_out" \
       "$phase39" \
-      "$phase34" \
+      "$nix_root/scripts/gcc-modern/driver.sh" \
       "$cctools" \
       "$out" \
       10.4.0 \
       gcc10
     ;;
   phase46)
+    export ac_cv_func_posix_spawn=no ac_cv_func_posix_spawnp=no
     if [ -z "$phase43" ]; then phase43=$(attr_path gcc-latest-source); fi
     phase45_out=${GCC10_OUT:-"$impure_root/phase45-gcc10/out"}
-    if [ -z "$phase34" ]; then phase34="$phase45_out"; fi
     work_dir="$impure_root/phase46-gcc-latest"
     out=${GCC_LATEST_OUT:-"$work_dir/out"}
     mkdir -p "$work_dir"
     cd "$work_dir"
-    export GCC_MODERN_TARGETS=${GCC_MODERN_TARGETS:-all-gcc}
-    export GCC_MODERN_COMPILER_ONLY=${GCC_MODERN_COMPILER_ONLY:-1}
     "$nix_root/scripts/gcc-modern/bootstrap-gcc.sh" \
       "$phase43" \
       "$phase45_out" \
       "$phase39" \
-      "$phase34" \
+      "$nix_root/scripts/gcc-modern/driver.sh" \
       "$cctools" \
       "$out" \
       "${GCC_LATEST_VERSION:-15.2.0}" \
       gcc-latest
-    ;;
-  -h|--help)
-    usage
-    ;;
-  *)
-    usage
-    exit 2
     ;;
 esac

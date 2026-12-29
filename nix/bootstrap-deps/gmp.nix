@@ -43,17 +43,12 @@ runCommand "gmp-${version}" {
   compiler=${gcc-latest}
   sdk=${apple-sdk}/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk
 
-  ## Match the configuration that gnu-hello.nix uses successfully —
-  ## the gcc-latest wrapper internally injects -isysroot / -Wl,-syslibroot
-  ## when GCC_MODERN_WRAPPER_HOST_SHORTCUTS=0.
   export PATH="$compiler/bin:${cctools}/bin:/usr/bin:/bin:/usr/sbin:/sbin"
   export CC="$compiler/bin/gcc"
   export CXX="$compiler/bin/g++"
   export AR=${cctools}/bin/ar
   export RANLIB=${cctools}/bin/ranlib
   export NM=${cctools}/bin/nm
-  export GCC_MODERN_WRAPPER_HOST_SHORTCUTS=0
-  export GCC_MODERN_CONFTEST_TIMEOUT=120
   ## GMP 6.3.0's autoconf still ships configure tests written in K&R /
   ## pre-C99 style that GCC 15 rejects (mismatched function arity,
   ## implicit int return, etc.). Force -std=gnu89 + relax the strict

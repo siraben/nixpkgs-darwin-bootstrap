@@ -30,8 +30,6 @@ let
         export CXX="${compiler}/bin/g++"
         export AR="${cctools-ar}/bin/ar"
         export RANLIB="${cctools-ar}/bin/ranlib"
-        export GCC_MODERN_WRAPPER_HOST_SHORTCUTS=0
-        export GCC_MODERN_CONFTEST_TIMEOUT=120
         export CFLAGS="-O2 -g0"
         export CXXFLAGS="-O2 -g0"
 

@@ -164,19 +164,19 @@ for variant in reuse no-reuse; do
   test -x "$compiler"
   test -x "$c_compiler"
   for optimization in O0 O2 Os; do
-    GCC_MODERN_WRAPPER_HOST_SHORTCUTS=0 "$compiler" "-$optimization" -S "$fixture" \
+    "$compiler" "-$optimization" -S "$fixture" \
       -o "$LOGDIR/correctness/$variant-cxx-$optimization.s"
-    GCC_MODERN_WRAPPER_HOST_SHORTCUTS=0 "$compiler" "-$optimization" -c "$fixture" \
+    "$compiler" "-$optimization" -c "$fixture" \
       -o "$LOGDIR/correctness/$variant-cxx-$optimization.o"
-    GCC_MODERN_WRAPPER_HOST_SHORTCUTS=0 "$c_compiler" "-$optimization" -S "$c_fixture" \
+    "$c_compiler" "-$optimization" -S "$c_fixture" \
       -o "$LOGDIR/correctness/$variant-c-$optimization.s"
-    GCC_MODERN_WRAPPER_HOST_SHORTCUTS=0 "$c_compiler" "-$optimization" -c "$c_fixture" \
+    "$c_compiler" "-$optimization" -c "$c_fixture" \
       -o "$LOGDIR/correctness/$variant-c-$optimization.o"
   done
-  GCC_MODERN_WRAPPER_HOST_SHORTCUTS=0 "$compiler" -O2 "$fixture" \
+  "$compiler" -O2 "$fixture" \
     -o "$LOGDIR/correctness/$variant-fixture"
   "$LOGDIR/correctness/$variant-fixture"
-  GCC_MODERN_WRAPPER_HOST_SHORTCUTS=0 "$c_compiler" -O2 "$c_fixture" \
+  "$c_compiler" -O2 "$c_fixture" \
     -o "$LOGDIR/correctness/$variant-c-fixture"
   "$LOGDIR/correctness/$variant-c-fixture"
   "$compiler" --version > "$LOGDIR/correctness/$variant-version.txt" 2>&1

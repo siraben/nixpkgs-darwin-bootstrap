@@ -21,7 +21,6 @@ runCommand "cctools-ar" { } ''
 
   export PATH="${gcc-latest-strict}/bin:${cctools}/bin:/usr/bin:/bin:/usr/sbin:/sbin"
   export CC="${gcc-latest-strict}/bin/gcc"
-  export GCC_MODERN_WRAPPER_HOST_SHORTCUTS=0
   ## -std=gnu11: gcc-15 defaults to gnu23 where `bool` is a keyword, breaking
   ## cctools' `enum bool`. -D__private_extern__: Apple visibility keyword gcc lacks.
   ## -D_DARWIN_C_SOURCE exposes BSD libc (reallocf etc.); the -Wno-error flags

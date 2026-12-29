@@ -22,8 +22,6 @@ cd "$build_dir"
 export PATH="$gcc_prefix/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 export CC="$gcc_prefix/bin/gcc"
 export CXX="$gcc_prefix/bin/g++"
-export GCC_MODERN_WRAPPER_HOST_SHORTCUTS="${GCC_MODERN_WRAPPER_HOST_SHORTCUTS:-0}"
-export GCC_MODERN_CONFTEST_TIMEOUT="${GCC_MODERN_CONFTEST_TIMEOUT:-120}"
 export CFLAGS="${CFLAGS:--O2 -g0}"
 export CXXFLAGS="${CXXFLAGS:--O2 -g0}"
 

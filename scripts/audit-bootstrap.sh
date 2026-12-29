@@ -170,10 +170,10 @@ while IFS= read -r source; do
   rg -n --with-filename --no-heading "$source_transform_pattern" "$source" >> "$OUTPUT_DIR/semantic-transform-candidates.txt" || true
 done < "$OUTPUT_DIR/active-files.txt"
 
-for strict_file in "$ROOT/nix/gcc-10/default.nix" "$ROOT/nix/gcc-latest/default.nix" "$ROOT/nix/gcc-latest/strict.nix"; do
-  rg -q 'GCC_MODERN_WRAPPER_HOST_SHORTCUTS=0' "$strict_file" || fail "$strict_file does not disable wrapper host shortcuts"
-  rg -q 'GCC_MODERN_HOST_BUILD_CC=0' "$strict_file" || fail "$strict_file does not disable host build compiler use"
-done
+if rg -q 'GCC_MODERN_(HOST_|(INPUT|WRAPPER)_HOST_)|host_compiler|host_source_compile' \
+  "$ROOT/nix/scripts/gcc-modern" "$ROOT/nix/gcc-10" "$ROOT/nix/gcc-latest"; then
+  fail "modern GCC still exposes host source compilation"
+fi
 if rg -q 'GCC46_BOOTSTRAP_HOST_CC|host_compile_source' "$ROOT/nix/scripts/gcc-4.6" "$ROOT/nix/gcc-4.6"; then
   fail "GCC 4.6 still exposes host source compilation"
 fi
