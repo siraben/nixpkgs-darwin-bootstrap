@@ -20,7 +20,9 @@ soft_fp_objects=(
 eh_objects=(unwind-dw2 unwind-dw2-fde-darwin unwind-sjlj unwind-c emutls)
 
 export LC_ALL=C LANG=C MACOSX_DEPLOYMENT_TARGET=10.6
-export TMPDIR="$PWD/tmp" TCC_DARWIN_CACHE_DIR="$PWD/tcc-cache"
+# Nix installs the compiler into its output tree. Keep temporary links
+# under the build directory so the signer never touches a store input.
+export TMPDIR="${NIX_BUILD_TOP:-$PWD}/tmp" TCC_DARWIN_CACHE_DIR="$PWD/tcc-cache"
 gcc="$all_gcc/share/darwin-bootstrap/work/build/gcc"
 share="$out/share/darwin-bootstrap"
 lib="$out/lib/gcc/$target/$gcc_version"
