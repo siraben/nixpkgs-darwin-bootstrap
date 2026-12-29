@@ -27,9 +27,12 @@ for source in $inputs; do
   printf '%s -> %s\n' "$source" "$mapped" >> logs/sources.map
   object="m1/$(printf %s "${mapped%.c}" | tr / -).M1"
   "$MES" --no-auto-compile -e main "$MESCC" -- \
-    -S -I "$includedir" -D HAVE_CONFIG_H=1 "$MES_PREFIX/$mapped" -o "$object.raw" \
+    -S -I "$includedir" -D HAVE_CONFIG_H=1 "$MES_PREFIX/$mapped" -o "$object" \
     > "$object.stdout" 2> "$object.stderr"
-  "$M1_SPLIT" --clean-mescc < "$object.raw" > "$object"
+  # MesCC incorporates the output name into string labels. Clean in a
+  # separate file so the raw compiler output uses the canonical name.
+  "$M1_SPLIT" --clean-mescc < "$object" > "$object.clean"
+  mv "$object.clean" "$object"
   test -s "$object"
   chmod 444 "$object"
   printf '%s\n' "$object" >> logs/objects.list
