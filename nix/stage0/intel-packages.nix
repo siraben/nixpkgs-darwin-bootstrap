@@ -20,6 +20,21 @@ let
     };
 in
 {
+  # Use one public name for each build in the shared graph. Smaller
+  # packages below point into these outputs without rebuilding anything.
+  hex0-raw = stage.raw;
+  bootstrap-tools = stage.tools;
+  inherit (stage)
+    mes
+    tinycc-m1
+    tinycc
+    gcc46-frontends
+    ;
+  mes-libc = stage.libc;
+  mes-libc-tcc = stage.libc-tcc;
+  tinycc-tools = stage.cc;
+  gcc46-standalone = stage.gcc46;
+
   boot-patch = stage.tools;
   tinycc-darwin-cc = subtree "tinycc-darwin-cc" "${stage.cc}/tcc-darwin-cc-root";
   bootstrap-gnumake = stage.make;
