@@ -122,6 +122,15 @@ int main(void)
     items = realloc(items, 64);
     if (!items || items[3] != 42) return 37;
 
+    /* Move overlapping bytes in both directions, then copy forward again. */
+    memcpy(items, "abcd", 5);
+    memmove(items + 1, items, 5);
+    if (strcmp(items, "aabcd")) return 38;
+    memmove(items, items + 1, 5);
+    memcpy(items + 5, items, 5);
+    if (strcmp(items + 5, "abcd")) return 39;
+    free(items);
+
     int result = check_streams();
     if (result) return result;
 
