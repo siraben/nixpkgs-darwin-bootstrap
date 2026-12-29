@@ -86,7 +86,8 @@ record_shell_inputs() {
     "$ROOT/build.sh" "$ROOT/seed" "$ROOT/sources" "$ROOT/steps" \
     "$ROOT"/scripts/*.sh "$ROOT/scripts/boot-ranlib" \
     "$ROOT/scripts/gxx-cpp" "$ROOT/scripts/tcc-cpp" "$ROOT/scripts/tarballs.txt" \
-    "$ROOT"/nix/patches/gcc-modern/gcc-10.*.patch
+    "$ROOT"/nix/patches/gcc-modern/gcc-10.*-cxx.patch \
+    "$ROOT"/nix/patches/gcc-modern/gcc-10.*-static-libgcc.patch
 }
 
 record_shell_inputs "$LOGDIR/shell-input-files.tsv"
