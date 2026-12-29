@@ -41,7 +41,7 @@ static int check_streams(void)
     if (memcmp(data, "abc", 3) || ungetc('c', in) != 'c' || feof(in)) return 19;
     if (ftell(in) != 2 || getc(in) != 'c' || getc(in) != EOF) return 20;
     if (fseek(in, 0, SEEK_SET) || feof(in) || getc(in) != 'a') return 21;
-    if (fclose(in)) return 22;
+    if (fseek(in, 1, SEEK_CUR) || getc(in) != 'c' || fclose(in)) return 22;
 
     /* Verify the mode and timestamps that install and touch leave on disk. */
     struct stat info;
@@ -99,5 +99,12 @@ int main(void)
     snprintf(buffer, sizeof(buffer), "%#8x|%-#8x|%#08o|%08d|%-08d|",
              12, 12, 12, -12, -12);
     puts(buffer);
-    return check_streams();
+    int result = check_streams();
+    if (result) return result;
+
+    /* Leave this file open. The driver checks the final partial block
+     * after main returns through the bootstrap entry point. */
+    FILE *out = fopen("on-exit", "w");
+    if (!out || fputs("pending", out) < 0 || ftell(out) != 7) return 30;
+    return 0;
 }

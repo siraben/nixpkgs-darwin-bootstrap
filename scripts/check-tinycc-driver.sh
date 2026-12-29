@@ -22,6 +22,7 @@ fixtures=$3
 "$cc" "$fixtures/runtime.c" -o runtime
 ./runtime > runtime.stdout
 cmp "$fixtures/runtime.expected" runtime.stdout
+printf pending | cmp - on-exit
 
 mkdir -p 'src dir' include ambient
 printf '#error read host header\n' > ambient/value.h
