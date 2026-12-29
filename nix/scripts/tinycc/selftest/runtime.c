@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <time.h>
 #include <signal.h>
+#include <setjmp.h>
 #include <unistd.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -30,6 +31,27 @@ static int emit(const char *format, ...)
     result = vfprintf(stdout, format, args);
     va_end(args);
     return result;
+}
+
+/* Gawk returns from user functions with longjmp. Exercise the same
+ * jump buffer twice, including the special result for zero. */
+static void resume(jmp_buf env, int value) { longjmp(env, value); }
+
+static int check_jump(void)
+{
+    jmp_buf env;
+    switch (setjmp(env))
+    {
+        case 0:
+            resume(env, 0);
+            return 45;
+        case 1:
+            resume(env, -3);
+            return 46;
+        case -3:
+            return 0;
+    }
+    return 47;
 }
 
 /* Make's jobserver must distinguish an empty pipe from a closed one. */
@@ -160,7 +182,9 @@ int main(void)
     if (strcmp(items + 5, "abcd")) return 39;
     free(items);
 
-    int result = check_pipe();
+    int result = check_jump();
+    if (result) return result;
+    result = check_pipe();
     if (result) return result;
     result = check_streams();
     if (result) return result;

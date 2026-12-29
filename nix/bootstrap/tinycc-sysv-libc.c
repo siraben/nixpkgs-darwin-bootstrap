@@ -2551,8 +2551,6 @@ int vasprintf(char **out, const char *f, void *ap)
     return *out ? vsnprintf(*out, (size_t)n + 1, f, ap) : -1;
 }
 void unlock_std_streams(void) {}
-int setjmp(void *env) { return 0; }
-void longjmp(void *env, int val) { _exit(2); }
 
 /* libgcc unwinder stubs.  This toolchain does not implement DWARF exception
  * unwinding (the as-filter drops .eh_frame/.gcc_except_tab), so C++ exceptions
