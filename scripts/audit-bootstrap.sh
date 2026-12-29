@@ -169,7 +169,7 @@ while IFS= read -r source; do
 done < "$OUTPUT_DIR/active-files.txt"
 
 if rg -q 'GCC_MODERN_(HOST_|(INPUT|WRAPPER)_HOST_)|host_compiler|host_source_compile' \
-  "$ROOT/nix/scripts/gcc-modern" "$ROOT/nix/gcc-10" "$ROOT/nix/gcc-latest"; then
+  "$ROOT/nix/scripts/gcc-modern" "$ROOT/nix/gcc-modern"; then
   fail "modern GCC still exposes host source compilation"
 fi
 if rg -q 'GCC46_BOOTSTRAP_HOST_CC|host_compile_source|GCC46_CXX_REUSE_ALL_GCC_OBJECTS' "$ROOT/nix/scripts/gcc-4.6" "$ROOT/nix/gcc-4.6"; then

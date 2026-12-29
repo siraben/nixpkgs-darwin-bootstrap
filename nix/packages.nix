@@ -46,6 +46,7 @@ let
     };
     gccTools = call ./scripts/darwin/gcc-tools.nix;
   };
+  modernCompiler = call ./gcc-modern;
   gccSource = import ./gcc-source.nix;
   modernSource =
     version: tarball:
@@ -68,18 +69,39 @@ let
     gcc46-cxx = call ./gcc-4.6/cxx.nix;
 
     gcc10-source = modernSource sources.gcc10Version sources.gcc10Tarball;
-    gcc10 = call ./gcc-10;
+    gcc10 = modernCompiler {
+      label = "gcc10";
+      version = sources.gcc10Version;
+      source = packages.gcc10-source;
+      compiler = packages.gcc46-cxx;
+    };
     gnupatch = call ./gnupatch;
 
     # Build the latest compiler once with in-tree arithmetic libraries.
     # Use it to build those libraries separately, then repeat the build.
     gcc-latest-source = modernSource sources.gccLatestVersion sources.gccLatestTarball;
-    gcc-latest = call ./gcc-latest;
+    gcc-latest = modernCompiler {
+      label = "gcc-latest";
+      version = sources.gccLatestVersion;
+      source = packages.gcc-latest-source;
+      compiler = packages.gcc10;
+    };
     bootstrap-gmp = call ./bootstrap-deps/gmp.nix;
     bootstrap-mpfr = call ./bootstrap-deps/mpfr.nix;
     bootstrap-mpc = call ./bootstrap-deps/mpc.nix;
     bootstrap-isl = call ./bootstrap-deps/isl.nix;
-    gcc-latest-strict = call ./gcc-latest/strict.nix;
+    gcc-latest-strict = modernCompiler {
+      label = "gcc-latest";
+      version = sources.gccLatestVersion;
+      source = packages.gcc-latest-source;
+      compiler = packages.gcc-latest;
+      libraries = {
+        gmp = packages.bootstrap-gmp;
+        mpfr = packages.bootstrap-mpfr;
+        mpc = packages.bootstrap-mpc;
+        isl = packages.bootstrap-isl;
+      };
+    };
     cctools-ar = call ./cctools/ar.nix;
   };
 

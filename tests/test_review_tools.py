@@ -55,9 +55,7 @@ class HarnessSourceTests(unittest.TestCase):
         for name in (
             "gcc-4.6/macho-libgcc.nix",
             "gcc-4.6/cxx.nix",
-            "gcc-10/default.nix",
-            "gcc-latest/default.nix",
-            "gcc-latest/strict.nix",
+            "gcc-modern/default.nix",
         ):
             expression = (ROOT / "nix" / name).read_text()
             if "__impureHostDeps" in expression:
