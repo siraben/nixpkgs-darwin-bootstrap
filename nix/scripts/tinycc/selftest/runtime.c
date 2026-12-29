@@ -114,6 +114,10 @@ static int check_streams(void)
     return strcmp(ctime(&before), "Wed Dec 31 23:59:55 1969\n") ? 29 : 0;
 }
 
+static FILE *pending;
+static void finish_word(void) { fputs("g", pending); }
+static void continue_word(void) { fputs("in", pending); }
+
 int main(void)
 {
     /* Formatting, puts and exit must all use the same stream buffer. */
@@ -196,7 +200,9 @@ int main(void)
 
     /* Leave this file open. The driver checks the final partial block
      * after main returns through the bootstrap entry point. */
-    FILE *out = fopen("on-exit", "w");
-    if (!out || fputs("pending", out) < 0 || ftell(out) != 7) return 30;
+    if (kill(getpid(), 0) != 0) return 49;
+    pending = fopen("on-exit", "w");
+    if (!pending || fputs("pend", pending) < 0 || ftell(pending) != 4) return 30;
+    if (atexit(finish_word) || atexit(continue_word)) return 50;
     return 0;
 }

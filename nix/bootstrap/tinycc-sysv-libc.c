@@ -89,9 +89,26 @@ static long file_fd(FILE *f)
     return v <= 2 ? v : v - 3;
 }
 
+/* GCC's fixincludes starts a helper shell and registers close_server
+ * with atexit. Run callbacks in reverse order before flushing streams.
+ * A callback may itself register another callback. */
+struct exit_handler
+{
+    void (*run)(void);
+    struct exit_handler *next;
+};
+
+static struct exit_handler *exit_handlers;
+
 int fflush(FILE *f);
 void exit(int code)
 {
+    while (exit_handlers)
+    {
+        struct exit_handler *handler = exit_handlers;
+        exit_handlers = handler->next;
+        handler->run();
+    }
     fflush(0);
     _exit(code);
 }
@@ -1990,7 +2007,8 @@ int system(const char *command)
     return result < 0 ? -1 : status;
 }
 
-int kill(int pid, int sig) { return -1; }
+/* The third argument selects POSIX semantics in XNU. */
+int kill(int pid, int sig) { return checked(bsd_call(37, pid, sig, 1)); }
 /* signal.h uses 32-bit sigset_t. A long here overwrites the stack in
  * Make's unblock_all_sigs() after fork. */
 int sigemptyset(unsigned int *set)
@@ -2174,7 +2192,15 @@ int sigaction(int sig, const void *act, void *oldact)
     return 0;
 }
 int raise(int sig) { return 0; }
-int atexit(void (*fn)(void)) { return 0; }
+int atexit(void (*fn)(void))
+{
+    struct exit_handler *handler = malloc(sizeof(*handler));
+    if (!handler) return -1;
+    handler->run = fn;
+    handler->next = exit_handlers;
+    exit_handlers = handler;
+    return 0;
+}
 int putenv(char *s)
 {
     char *eq = strchr(s, '=');
