@@ -63,6 +63,7 @@ benchmark_record_harness_files "$LOGDIR/harness-files.tsv" \
   "$ROOT/scripts/gcc10-goal-test.sh"
 benchmark_record_input_tree "$LOGDIR/shell-input-files.tsv" \
   "$ROOT/build.sh" "$ROOT/seed" "$ROOT/sources" "$ROOT/steps" \
+  "$ROOT/scripts/check-kaem.sh" \
   "$ROOT/scripts/build-m2-tool.sh" \
   "$ROOT/scripts/boot-ar" \
   "$ROOT/scripts/boot-ranlib" \

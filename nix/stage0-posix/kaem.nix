@@ -80,6 +80,7 @@ mkDarwin {
     cp ${root + "/stage0-posix/fixtures/kaem-smoke.kaem"} smoke.kaem
     output="$(./kaem --init-mode -f smoke.kaem)"
     test "$output" = "hello"
+    sh ${../../scripts/check-kaem.sh} "$PWD/kaem"
     runHook postCheck
   '';
 

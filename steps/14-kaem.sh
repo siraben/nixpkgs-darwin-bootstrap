@@ -16,7 +16,7 @@
 ##           libc-full-Darwin.M1,MACHO-amd64-lowdata.hex2}.
 ## Outputs:  target/bin/kaem.
 ## Verifies: grep for untranslated M1 tokens (see step 08); smoke
-##           test — --help output contains a Usage line.
+##           test --help, PATH search and child exit status.
 ## Trust:    translation and layout by chain-built tools.  Apple dd
 ##           appends content-free zero padding; /bin/sh orchestrates.
 set -eu
@@ -86,3 +86,4 @@ install kaem "$TARGET/bin/kaem"
 "$TARGET/bin/kaem" --help > help.stdout 2> help.stderr
 cat help.stdout help.stderr > help.combined
 grep -q 'Usage:' help.combined
+/bin/sh "$ROOT/scripts/check-kaem.sh" "$TARGET/bin/kaem"

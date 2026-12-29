@@ -28,7 +28,10 @@ int chmod(char *pathname, int mode)
 	    "lea_rsi,[rsp+DWORD] %8"
 	    "mov_rsi,[rsi]"
 	    "mov_rax, %0x200000F"
-	    "syscall");
+	    "syscall"
+	    "jnc %darwin_chmod_ok"
+	    "mov_rax, %-1"
+	    ":darwin_chmod_ok");
 }
 
 int fchmod(int a, mode_t b)
@@ -38,7 +41,10 @@ int fchmod(int a, mode_t b)
 	    "lea_rsi,[rsp+DWORD] %8"
 	    "mov_rsi,[rsi]"
 	    "mov_rax, %0x200007C"
-	    "syscall");
+	    "syscall"
+	    "jnc %darwin_fchmod_ok"
+	    "mov_rax, %-1"
+	    ":darwin_fchmod_ok");
 }
 
 int mkdir(char const* a, mode_t b)
@@ -48,7 +54,10 @@ int mkdir(char const* a, mode_t b)
 	    "lea_rsi,[rsp+DWORD] %8"
 	    "mov_rsi,[rsi]"
 	    "mov_rax, %0x2000088"
-	    "syscall");
+	    "syscall"
+	    "jnc %darwin_mkdir_ok"
+	    "mov_rax, %-1"
+	    ":darwin_mkdir_ok");
 }
 
 int mknod(char const* a, mode_t b, dev_t c)
@@ -60,7 +69,10 @@ int mknod(char const* a, mode_t b, dev_t c)
 	    "lea_rdx,[rsp+DWORD] %8"
 	    "mov_rdx,[rdx]"
 	    "mov_rax, %0x200000E"
-	    "syscall");
+	    "syscall"
+	    "jnc %darwin_mknod_ok"
+	    "mov_rax, %-1"
+	    ":darwin_mknod_ok");
 }
 
 mode_t umask(mode_t m)
@@ -68,7 +80,10 @@ mode_t umask(mode_t m)
 	asm("lea_rdi,[rsp+DWORD] %8"
 	    "mov_rdi,[rdi]"
 	    "mov_rax, %0x200003C"
-	    "syscall");
+	    "syscall"
+	    "jnc %darwin_umask_ok"
+	    "mov_rax, %-1"
+	    ":darwin_umask_ok");
 }
 
 #endif

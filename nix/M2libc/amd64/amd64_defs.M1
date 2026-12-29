@@ -73,6 +73,7 @@ DEFINE jmp E9
 DEFINE jmp_rcx FFE1
 DEFINE je 0F84
 DEFINE jne 0F85
+DEFINE jnc 0F83
 DEFINE jl 0F8C
 DEFINE jge 0F8D
 DEFINE jle 0F8E
@@ -314,6 +315,7 @@ DEFINE sub_rsp,r14 4C29F4
 DEFINE sub_rsp,r15 4C29FC
 DEFINE syscall 0F05
 DEFINE test_rax,rax 4885C0
+DEFINE test_edx,edx 85D2
 DEFINE test_rbx,rbx 4885DB
 DEFINE wrmsr 0F30
 DEFINE xchg_rbx,rax 4893

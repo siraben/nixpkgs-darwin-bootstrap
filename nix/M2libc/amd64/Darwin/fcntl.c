@@ -16,6 +16,8 @@
 #define S_IRUSR 00400
 #define S_IRWXU 00700
 
+/* Darwin reports errno in rax with carry set. M2libc open expects
+ * negative errno, including when probing missing entries on PATH. */
 int _open(char* name, int flag, int mode)
 {
 	asm("lea_rdi,[rsp+DWORD] %24"
@@ -25,7 +27,10 @@ int _open(char* name, int flag, int mode)
 	    "lea_rdx,[rsp+DWORD] %8"
 	    "mov_rdx,[rdx]"
 	    "mov_rax, %0x2000005"
-	    "syscall");
+	    "syscall"
+	    "jnc %darwin__open_ok"
+	    "neg_rax"
+	    ":darwin__open_ok");
 }
 
 #define STDIN_FILENO  0
