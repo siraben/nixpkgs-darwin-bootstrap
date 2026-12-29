@@ -22,5 +22,7 @@ for tool in macho-sign tcc-boot3 elf64-to-m1 m1-to-hex2 hex2 boot-ar m1-split \
 done
 install "$SOURCES/tcc-darwin/tcc-darwin-cc.sh" "$out/bin/tcc-darwin-cc"
 ln -sf ../tcc-darwin-cc-root/bin/tcc-darwin-cc "$TARGET/bin/tcc-darwin-cc"
+# AC_PROG_CC_C_O invokes a literal cc in addition to the selected CC.
+ln -sf tcc-darwin-cc "$TARGET/bin/cc"
 cd "$work"
-/bin/sh "$ROOT/scripts/check-tinycc-driver.sh" "$TARGET/bin/tcc-darwin-cc" --smoke
+/bin/sh "$ROOT/scripts/check-tinycc-driver.sh" "$TARGET/bin/cc" --smoke

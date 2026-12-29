@@ -215,6 +215,7 @@ let
         "scripts/build-gcc46.sh"
         "scripts/unpack-gcc.sh"
         "scripts/boot-ranlib"
+        "scripts/gcc-elf-tools.sh"
         "scripts/tarball-sha256s.sh"
         "scripts/tarballs.txt"
         "sources/gcc46-patches"
@@ -232,6 +233,7 @@ let
       steps = stepsFor "gcc46";
       files = [
         "scripts/boot-ranlib"
+        "scripts/gcc-elf-tools.sh"
         "scripts/build-gcc46-libstdcxx.sh"
         "sources/gcc46-scripts/phase36-bootstrap-as.c"
         "sources/gcc46-scripts/phase36-libgcc.sh"

@@ -6,7 +6,8 @@ TARGET="${TARGET:-$ROOT/target}"
 
 export TARGET
 export PATH="$TARGET/bin:/usr/bin:/bin"
-export BOOT_AR="$TARGET/bin/boot-ar"
+# shellcheck source=scripts/gcc-elf-tools.sh
+. "$ROOT/scripts/gcc-elf-tools.sh"
 GCC10_SRC="$TARGET/gcc10-source"
 GCC10_BUILD="$TARGET/work/gcc10-all-gcc/build"
 GCC10_INSTALL="$TARGET/work/gcc10-all-gcc/install"
@@ -16,12 +17,9 @@ export GCC10_SRC GCC10_BUILD GCC10_INSTALL GCC10_SYS
 export LC_ALL=C
 export MACOSX_DEPLOYMENT_TARGET=10.6
 export CONFIG_SITE="$ROOT/sources/gcc10-darwin/config.site"
-# Archive-resolve symbol cache lives UNDER $TARGET so a clean/scratch build gets
-# a fresh cache — keying it at $ROOT let a TARGET=/tmp/... verify run reuse (and
-# inherit stale/flaked member TSVs from) a previous build's cache.
+# Do not share resolved archive members between builds.
 export TCC_DARWIN_CACHE_DIR="${TCC_DARWIN_CACHE_DIR:-$TARGET/work/.tcc-darwin-archive-cache}"
 
-export CC="$TARGET/bin/tcc-darwin-cc"
 export CXX="$TARGET/gcc46-cxx/bin/g++"
 export CPP="$ROOT/scripts/tcc-cpp"
 export CXXCPP="$ROOT/scripts/gxx-cpp"
@@ -35,18 +33,8 @@ export GCC10_GGC
 export CXXFLAGS="-O0 -std=gnu++0x -mno-sse3 $GCC10_GGC"
 export CFLAGS="-O0 $GCC10_GGC"
 
-# Use the chain's own GNU Make explicitly, not whatever `make` is on PATH, so
-# these scripts are faithful even when run standalone (outside build.sh's PATH).
-export MAKE="${MAKE:-$TARGET/bin/make}"
-
-export AR="$BOOT_AR"
-export RANLIB="$ROOT/scripts/boot-ranlib"
-export AR_FOR_BUILD="$AR"
-export RANLIB_FOR_BUILD="$RANLIB"
-export NM=/usr/bin/nm
-export STRIP=/usr/bin/strip
-export LIPO=/usr/bin/lipo
-export OTOOL=/usr/bin/otool
+export BOOT_AR="$AR"
+export AR_FOR_BUILD="$AR" RANLIB_FOR_BUILD="$RANLIB"
 
 # GCC clears MAKEOVERRIDES at the top level. Pass the two local settings
 # as part of the recursive make invocation in gcc/. Use the built-in specs

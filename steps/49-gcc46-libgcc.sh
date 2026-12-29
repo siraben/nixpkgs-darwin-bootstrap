@@ -7,8 +7,8 @@ work="$TARGET/work/gcc46-libgcc"
 rm -rf "$out" "$work"
 mkdir -p "$work"
 cd "$work"
-export MAKE="$TARGET/bin/make" NM=/usr/bin/nm
-export RANLIB="$ROOT/scripts/boot-ranlib"
+# shellcheck source=scripts/gcc-elf-tools.sh
+. "$ROOT/scripts/gcc-elf-tools.sh"
 /bin/bash "$SOURCES/gcc46-scripts/phase36-libgcc.sh" \
     elf "$TARGET/gcc46-all-gcc" \
     "$TARGET/tcc-darwin-cc-root" "$out" 4.6.4 \
