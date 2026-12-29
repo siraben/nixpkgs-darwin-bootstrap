@@ -1,5 +1,6 @@
 /* Radix padding, including GCC genopinit's exact %#08x formatting case. */
 #include <stdio.h>
+#include <math.h>
 #include <string.h>
 #include <stdlib.h>
 #include <time.h>
@@ -24,7 +25,10 @@ static int emit(const char *format, ...)
 
 int main(void)
 {
-    char buffer[128];
+    char buffer[128], *end;
+    union { double d; unsigned long bits; } d;
+    union { float f; unsigned int bits; } f;
+    int exponent;
     struct { sigset_t mask; unsigned int guard; } s;
     if (data != &zero || *data || fp(41) != 42 || table[0].fn(41) != 42) return 1;
     if (strcmp(table[0].name, "inc")) return 2;
@@ -35,6 +39,18 @@ int main(void)
     if (time(0) <= 0 || getpid() <= 1) return 6;
     if (putenv("BOOT_TEST_VAR=first") || putenv("BOOT_TEST_VAR=second")) return 7;
     if (!getenv("BOOT_TEST_VAR") || strcmp(getenv("BOOT_TEST_VAR"), "second")) return 8;
+
+    /* These constants were silently compiled as zero without HAVE_FLOAT. */
+    d.d = 0.69314718055994530942;
+    if (d.bits != 0x3fe62e42fefa39efUL || 0x1.5p+4 != 21) return 9;
+    f.f = 3.5f;
+    if (f.bits != 0x40600000) return 10;
+    d.d = strtod("-4.9406564584124654e-324x", &end);
+    if (d.bits != 0x8000000000000001UL || *end != 'x') return 11;
+    if (ldexp(frexp(d.d, &exponent), -1073) != d.d || exponent != -1073) return 12;
+    f.f = strtof("1.000000059604644775390625", 0);
+    if (f.bits != 0x3f800000) return 13;
+    printf("%.2f %.2f %.0f %.16f\n", 0.125, -0.375, 9.5, 0.69314718055994530942);
 
     fputs("FIRST", stdout);
     fputs("SECOND\n", stdout);

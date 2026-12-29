@@ -180,13 +180,63 @@ static int append_repeat(char *b, size_t n, size_t *pos, int c, int count) { int
 static int append_strn(char *b, size_t n, size_t *pos, const char *s, int max) { int count = 0; if (!s) s = "(null)"; if ((unsigned long)s < 4096) s = "(bad)"; while (*s && (max < 0 || count < max)) { append_char(b, n, pos, *s++); count++; } return count; }
 static int append_str(char *b, size_t n, size_t *pos, const char *s) { return append_strn(b, n, pos, s, -1); }
 static int append_num_raw(char *b, size_t n, size_t *pos, unsigned long x, int base, int upper) { char tmp[32]; int i = 0, count = 0; do { int d = x % base; tmp[i++] = d < 10 ? '0' + d : (upper ? 'A' : 'a') + d - 10; x /= base; } while (x); while (i--) { append_char(b, n, pos, tmp[i]); count++; } return count; }
-static int append_num(char *b, size_t n, size_t *pos, long v, int base) { int count = 0; unsigned long x; if (v < 0 && base == 10) { append_char(b, n, pos, '-'); count++; x = -v; } else x = v; return count + append_num_raw(b, n, pos, x, base, 0); }
-static int append_double(char *b, size_t n, size_t *pos, double v, int precision) { unsigned long whole; int count = 0, i; if (precision < 0) precision = 6; if (v < 0) { append_char(b, n, pos, '-'); count++; v = -v; } whole = (unsigned long)v; count += append_num(b, n, pos, whole, 10); append_char(b, n, pos, '.'); count++; v -= (double)whole; for (i = 0; i < precision; i++) { int digit; v *= 10.0; digit = (int)v; append_char(b, n, pos, '0' + digit); count++; v -= digit; } return count; }
+/* Print binary64 as fixed point. For x = m * 2^-k, the integer m * 5^k
+ * has at most 767 decimal digits. Keep the digits in reverse order so
+ * rounding can carry into the integer part, including at precision zero. */
+static int append_double(char *b, size_t n, size_t *pos, double v, int precision) {
+    union { unsigned long bits; double value; } u;
+    unsigned long m;
+    unsigned char digits[800];
+    int exp, frac, used = 0, i, j, k, low, round;
+    u.value = v;
+    m = u.bits & 0xfffffffffffffUL;
+    exp = (u.bits >> 52) & 2047;
+    if (u.bits >> 63) append_char(b, n, pos, '-');
+    if (exp == 2047) {
+        append_str(b, n, pos, m ? "nan" : "inf");
+        return *pos;
+    }
+    if (exp) m |= 1UL << 52;
+    exp = m ? (exp ? exp : 1) - 1075 : 0;
+    while (exp < 0 && !(m & 1)) { m >>= 1; ++exp; }
+    do { digits[used++] = m % 10; m /= 10; } while (m);
+    frac = exp < 0 ? -exp : 0;
+    for (k = 0; k < (frac ? frac : exp); ++k) {
+        int carry = 0;
+        for (i = 0; i < used; ++i) {
+            int d = digits[i] * (frac ? 5 : 2) + carry;
+            digits[i] = d % 10;
+            carry = d / 10;
+        }
+        if (carry) digits[used++] = carry;
+    }
+    if (precision < 0) precision = 6;
+    low = frac - precision;
+    if (low > 0 && low <= used) {
+        round = digits[low - 1];
+        if (round == 5) {
+            for (j = low - 2; j >= 0 && !digits[j]; --j) {}
+            if (j >= 0 || (low < used && (digits[low] & 1))) ++round;
+        }
+        if (round > 5) {
+            i = low;
+            while (i < used && digits[i] == 9) digits[i++] = 0;
+            if (i < used) ++digits[i];
+            else digits[used++] = 1;
+        }
+    }
+    if (used <= frac) append_char(b, n, pos, '0');
+    for (i = used - 1; i >= frac; --i) append_char(b, n, pos, '0' + digits[i]);
+    if (precision) append_char(b, n, pos, '.');
+    for (i = frac - 1; i >= low; --i)
+        append_char(b, n, pos, i < 0 || i >= used ? '0' : '0' + digits[i]);
+    return *pos;
+}
 static long next_va_long(__va_list_struct *ap) { return *(long *)__va_arg(ap, __va_gen_reg, 8, 8); }
 static double next_va_double(__va_list_struct *ap) { return *(double *)__va_arg(ap, __va_float_reg, 8, 8); }
 static int append_formatted(char *b, size_t n, size_t *pos, int left, int zero, int alt, int width, int precision, int spec, long value, double dbl)
 {
-    char tmp[256]; size_t tmp_pos = 0; int len, pad, sign = 0, prefix = 0;
+    char tmp[1400]; size_t tmp_pos = 0; int len, pad, sign = 0, prefix = 0, trailing = 0;
     if (spec == 's') {
         const char *s = (char *)value;
         int count = 0;
@@ -201,7 +251,11 @@ static int append_formatted(char *b, size_t n, size_t *pos, int left, int zero, 
         return count + pad;
     }
     else if (spec == 'c') len = append_char(tmp, sizeof(tmp), &tmp_pos, value);
-    else if (spec == 'f') len = append_double(tmp, sizeof(tmp), &tmp_pos, dbl, precision);
+    else if (spec == 'f') {
+        if (precision > 1074) { trailing = precision - 1074; precision = 1074; }
+        len = append_double(tmp, sizeof(tmp), &tmp_pos, dbl, precision);
+        if (tmp[0] == '-') sign = '-';
+    }
     else if (spec == 'd' || spec == 'i') { unsigned long x; if (value < 0) { sign = '-'; x = -value; } else x = value; if (sign) append_char(tmp, sizeof(tmp), &tmp_pos, sign); len = (sign ? 1 : 0) + append_num_raw(tmp, sizeof(tmp), &tmp_pos, x, 10, 0); }
     else if (spec == 'u') len = append_num_raw(tmp, sizeof(tmp), &tmp_pos, (unsigned long)value, 10, 0);
     /* Read the final length only after append_num_raw updates tmp_pos.
@@ -211,16 +265,18 @@ static int append_formatted(char *b, size_t n, size_t *pos, int left, int zero, 
     else { if ((alt && value != 0) || spec == 'p') { append_str(tmp, sizeof(tmp), &tmp_pos, "0x"); prefix = 2; } append_num_raw(tmp, sizeof(tmp), &tmp_pos, (unsigned long)value, 16, 0); len = tmp_pos; }
     tmp[tmp_pos < sizeof(tmp) ? tmp_pos : sizeof(tmp) - 1] = 0;
     if (width < 0) { left = 1; width = -width; }
-    pad = width > len ? width - len : 0;
+    pad = width > len + trailing ? width - len - trailing : 0;
     /* A sign or 0x/0X prefix precedes zero padding, never the reverse. */
     if (sign) prefix = 1;
-    if (!left && zero && prefix) { append_strn(b, n, pos, tmp, prefix); append_repeat(b, n, pos, '0', pad); append_strn(b, n, pos, tmp + prefix, len - prefix); return len + pad; }
+    if (!left && zero && prefix) { append_strn(b, n, pos, tmp, prefix); append_repeat(b, n, pos, '0', pad); append_strn(b, n, pos, tmp + prefix, len - prefix);
+        append_repeat(b, n, pos, '0', trailing);
+        return len + trailing + pad; }
     if (!left) append_repeat(b, n, pos, zero ? '0' : ' ', pad);
     append_strn(b, n, pos, tmp, len);
+    append_repeat(b, n, pos, '0', trailing);
     if (left) append_repeat(b, n, pos, ' ', pad);
-    return len + pad;
+    return len + trailing + pad;
 }
-static int format_buffer_words(char *b, size_t n, const char *fmt, long *args) { size_t pos = 0; while (*fmt) { int left = 0, zero = 0, alt = 0, width = 0, precision = -1, spec; if (*fmt != '%') { append_char(b, n, &pos, *fmt++); continue; } fmt++; while (*fmt == '-' || *fmt == '+' || *fmt == ' ' || *fmt == '#' || *fmt == '0') { if (*fmt == '-') left = 1; if (*fmt == '0') zero = 1; if (*fmt == '#') alt = 1; fmt++; } if (*fmt == '*') { width = *args++; fmt++; } else while (*fmt >= '0' && *fmt <= '9') { width = width * 10 + *fmt - '0'; fmt++; } if (*fmt == '.') { precision = 0; fmt++; if (*fmt == '*') { precision = *args++; fmt++; } else while (*fmt >= '0' && *fmt <= '9') { precision = precision * 10 + *fmt - '0'; fmt++; } } while (*fmt == 'h' || *fmt == 'l' || *fmt == 'L' || *fmt == 'z' || *fmt == 't' || *fmt == 'j') fmt++; spec = *fmt; if (spec == '%') append_char(b, n, &pos, '%'); else if (spec == 'f') append_formatted(b, n, &pos, left, zero, alt, width, precision, spec, 0, 0.0); else if (spec == 's' || spec == 'd' || spec == 'i' || spec == 'u' || spec == 'x' || spec == 'X' || spec == 'p' || spec == 'o' || spec == 'c') append_formatted(b, n, &pos, left, zero, alt, width, precision, spec, *args++, 0.0); else append_char(b, n, &pos, spec); if (*fmt) fmt++; } if (n) b[pos < n ? pos : n - 1] = 0; return pos; }
 static int format_buffer_va(char *b, size_t n, const char *fmt, __va_list_struct *ap)
 {
     size_t pos = 0;
@@ -255,9 +311,34 @@ static int format_buffer_va(char *b, size_t n, const char *fmt, __va_list_struct
     if (n) b[pos < n ? pos : n - 1] = 0;
     return pos;
 }
-int printf(const char *fmt, ...) { char out[4096]; __va_list_struct ap; int n; __va_start(&ap, __builtin_frame_address(0)); n = format_buffer_va(out, sizeof(out), fmt, &ap); write(1, out, n); return n; }
-int fprintf(FILE *f, const char *fmt, ...) { char out[4096]; __va_list_struct ap; int n; __va_start(&ap, __builtin_frame_address(0)); n = format_buffer_va(out, sizeof(out), fmt, &ap); write(file_fd(f), out, n); return n; }
-int vfprintf(FILE *f, const char *fmt, void *ap) { char b[4096]; int n = format_buffer_va(b, sizeof(b), fmt, (__va_list_struct *)ap); write(file_fd(f), b, n); return n; }
+int vfprintf(FILE *f, const char *fmt, void *args) {
+    char small[4096], *buf = small;
+    __va_list_struct *ap = args, saved = *ap;
+    int n = format_buffer_va(buf, sizeof(small), fmt, ap);
+    int sent = 0;
+    if (n < 0) return -1;
+    if (n >= sizeof(small)) {
+        buf = malloc((size_t)n + 1);
+        if (!buf || format_buffer_va(buf, (size_t)n + 1, fmt, &saved) != n) return -1;
+    }
+    while (sent < n) {
+        long written = write(file_fd(f), buf + sent, n - sent);
+        if (written == -4) continue;
+        if (written <= 0) return -1;
+        sent += written;
+    }
+    return n;
+}
+int printf(const char *fmt, ...) {
+    __va_list_struct ap;
+    __va_start(&ap, __builtin_frame_address(0));
+    return vfprintf(stdout, fmt, &ap);
+}
+int fprintf(FILE *f, const char *fmt, ...) {
+    __va_list_struct ap;
+    __va_start(&ap, __builtin_frame_address(0));
+    return vfprintf(f, fmt, &ap);
+}
 void perror(const char *s) { if (s) { write(2, s, strlen(s)); write(2, ": ", 2); } write(2, "error\n", 6); }
 
 int fputs(const char *s, FILE *f) { return write(file_fd(f), s, strlen(s)); }
@@ -517,6 +598,7 @@ int dirfd(void *dir) { return -1; }
 int execve(const char *path, char *const argv[], char *const envp[]) { long r = sys_execve(path, argv, envp); if (r < 0) { errno = -r; return -1; } return r; }
 int execv(const char *path, char *const argv[]) { return execve(path, argv, environ); }
 int execl(const char *path, const char *arg, ...) { char *argv[2]; argv[0] = (char *)arg; argv[1] = 0; return execv(path, argv); }
+int execvp(const char *file, char *const argv[]);
 int execlp(const char *file, const char *arg, ...) { char *argv[2]; argv[0] = (char *)arg; argv[1] = 0; return execvp(file, argv); }
 /* Make passes the recipe environment to execvp. Preserve its PATH, in
  * particular the ordering of the bootstrap and platform tool directories. */
@@ -626,11 +708,160 @@ int putenv(char *s) {
     return 0;
 }
 int system(const char *s) { return -1; }
-float strtof(const char *s, char **e) { if (e) *e = (char *)s; return 0; }
-double atof(const char *s) { return 0; }
-double strtod(const char *s, char **e) { if (e) *e = (char *)s; return 0; }
-double ldexp(double x, int e) { return x; }
-double frexp(double x, int *e) { if (e) *e = 0; return x; }
+/* The compiler reading this file may still ignore floating constants.
+ * Construct binary32 and binary64 values with integers only. TinyCC
+ * handles hex literals itself and calls ldexp for their binary exponent.
+ *
+ * Round the exact decimal ratio to nearest, ties to even. All binary64
+ * rounding boundaries have terminating decimals with fewer than 800
+ * significant digits. Beyond that a sticky bit is enough. The largest
+ * denominator needed is 10^1123, well below 128 32-bit words.
+ */
+struct magnitude { unsigned int limb[128]; int used; };
+
+static void scale_add(struct magnitude *x, unsigned int scale, unsigned long carry) {
+    int i;
+    for (i = 0; i < x->used; ++i) {
+        carry += (unsigned long)x->limb[i] * scale;
+        x->limb[i] = carry;
+        carry >>= 32;
+    }
+    if (carry) x->limb[x->used++] = carry;
+}
+static int magnitude_cmp(const struct magnitude *a, const struct magnitude *b) {
+    int i;
+    if (a->used != b->used) return a->used - b->used;
+    for (i = a->used - 1; i >= 0; --i)
+        if (a->limb[i] != b->limb[i]) return a->limb[i] > b->limb[i] ? 1 : -1;
+    return 0;
+}
+static void magnitude_sub(struct magnitude *a, const struct magnitude *b) {
+    unsigned long borrow = 0;
+    int i;
+    for (i = 0; i < a->used; ++i) {
+        unsigned long diff = (unsigned long)a->limb[i] - borrow;
+        if (i < b->used) diff -= b->limb[i];
+        a->limb[i] = diff;
+        borrow = diff >> 63;
+    }
+    while (a->used && !a->limb[a->used - 1]) --a->used;
+}
+
+static unsigned long decimal_bits(const char *s, char **end, int precision, int bias) {
+    struct magnitude n, d;
+    int point = 0, any = 0, digits = 0, sticky = 0, exponent = 0;
+    int keep, cmp, sign, min = 1 - bias;
+    long scale = 0;
+    unsigned long significand = 0, sign_bit;
+    if (end) *end = (char *)s;
+    while (*s == ' ' || (*s >= '\t' && *s <= '\r')) ++s;
+    sign = *s == '-';
+    sign_bit = (unsigned long)sign << (precision == 53 ? 63 : 31);
+    if (*s == '-' || *s == '+') ++s;
+    n.used = 0;
+    d.used = 1;
+    d.limb[0] = 1;
+    for (;;) {
+        if (*s == '.' && !point) {
+            point = 1;
+        } else if (*s >= '0' && *s <= '9') {
+            any = 1;
+            scale -= point;
+            if (digits < 800) {
+                scale_add(&n, 10, *s - '0');
+                if (n.used) ++digits;
+            } else {
+                ++scale;
+                if (*s != '0') sticky = 1;
+            }
+        } else break;
+        ++s;
+    }
+    if (!any) return 0;
+    if (*s == 'e' || *s == 'E') {
+        const char *p = s + 1;
+        int neg = *p == '-';
+        long power = 0;
+        if (*p == '+' || *p == '-') ++p;
+        if (*p >= '0' && *p <= '9') {
+            do {
+                if (power < 1000000000) power = power * 10 + (*p - '0');
+                ++p;
+            } while (*p >= '0' && *p <= '9');
+            scale += neg ? -power : power;
+            s = p;
+        }
+    }
+    if (end) *end = (char *)s;
+    if (!digits) return sign_bit;
+    if (scale + digits > 309) goto overflow;
+    if (scale + digits < -323) goto underflow;
+    while (scale > 0) { scale_add(&n, 10, 0); --scale; }
+    while (scale < 0) { scale_add(&d, 10, 0); ++scale; }
+    while (magnitude_cmp(&n, &d) >= 0) { scale_add(&d, 2, 0); ++exponent; }
+    while (magnitude_cmp(&n, &d) < 0) { scale_add(&n, 2, 0); --exponent; }
+    if (exponent > bias) goto overflow;
+    keep = precision;
+    if (exponent < min) {
+        keep -= min - exponent;
+        if (keep < 0) goto underflow;
+        exponent = min;
+    }
+    while (keep-- > 0) {
+        significand <<= 1;
+        if (magnitude_cmp(&n, &d) >= 0) {
+            ++significand;
+            magnitude_sub(&n, &d);
+        }
+        scale_add(&n, 2, 0);
+    }
+    cmp = magnitude_cmp(&n, &d);
+    if (cmp > 0 || (cmp == 0 && (sticky || (significand & 1)))) ++significand;
+    if (!significand) goto underflow;
+    if (exponent == bias && significand == (1UL << precision)) goto overflow;
+    return sign_bit | (((unsigned long)(exponent - min) << (precision - 1)) + significand);
+overflow:
+    errno = 34;
+    return sign_bit | ((unsigned long)(2 * bias + 1) << (precision - 1));
+underflow:
+    errno = 34;
+    return sign_bit;
+}
+float strtof(const char *s, char **end) {
+    union { unsigned int bits; float value; } f;
+    f.bits = decimal_bits(s, end, 24, 127);
+    return f.value;
+}
+double strtod(const char *s, char **end) {
+    union { unsigned long bits; double value; } d;
+    d.bits = decimal_bits(s, end, 53, 1023);
+    return d.value;
+}
+/* The bootstrap only requires double precision for decimal literals. */
+long double strtold(const char *s, char **end) { return strtod(s, end); }
+double atof(const char *s) { return strtod(s, 0); }
+double ldexp(double x, int e) {
+    if (e > 2100) e = 2100;
+    if (e < -2100) e = -2100;
+    while (e > 0) { x *= 2; --e; }
+    while (e < 0) { x /= 2; ++e; }
+    return x;
+}
+double frexp(double x, int *e) {
+    union { unsigned long bits; double value; } d;
+    int exp;
+    d.value = x;
+    exp = (d.bits >> 52) & 2047;
+    *e = 0;
+    if (exp == 2047 || !(d.bits << 1)) return x;
+    if (!exp) {
+        d.value = x * (1UL << 54);
+        exp = ((d.bits >> 52) & 2047) - 54;
+    }
+    *e = exp - 1022;
+    d.bits = (d.bits & 0x800fffffffffffffUL) | (1022UL << 52);
+    return d.value;
+}
 double fabs(double x) { return x < 0 ? -x : x; }
 double log(double x) { double y, y2, term, sum; int k = 0, n; if (x <= 0) return 0; while (x > 1.5) { x *= 0.5; k++; } while (x < 0.75) { x *= 2.0; k--; } y = (x - 1.0) / (x + 1.0); y2 = y * y; term = y; sum = 0.0; for (n = 1; n < 60; n += 2) { sum += term / (double)n; term *= y2; } return 2.0 * sum + (double)k * 0.69314718055994530942; }
 double exp(double x) { double term = 1.0, sum = 1.0, factor = 1.0; int halve_count = 0, iter; if (x < 0) return 1.0 / exp(-x); while (x > 1.0) { x *= 0.5; halve_count++; } for (iter = 1; iter < 40; iter++) { term *= x / (double)iter; sum += term; } while (halve_count--) { factor = sum; sum = factor * factor; } return sum; }
@@ -723,7 +954,12 @@ int sprintf(char *b, const char *f, ...) { __va_list_struct ap; __va_start(&ap, 
 int snprintf(char *b, size_t n, const char *f, ...) { __va_list_struct ap; __va_start(&ap, __builtin_frame_address(0)); return format_buffer_va(b, n, f, &ap); }
 int vsprintf(char *b, const char *f, void *ap) { return format_buffer_va(b, (size_t)-1, f, (__va_list_struct *)ap); }
 int vsnprintf(char *b, size_t n, const char *f, void *ap) { return format_buffer_va(b, n, f, (__va_list_struct *)ap); }
-int vasprintf(char **out, const char *f, void *ap) { *out = malloc(4096); return *out ? vsnprintf(*out, 4096, f, ap) : -1; }
+int vasprintf(char **out, const char *f, void *ap) {
+    __va_list_struct copy = *(__va_list_struct *)ap;
+    int n = vsnprintf(0, 0, f, &copy);
+    *out = n < 0 ? 0 : malloc((size_t)n + 1);
+    return *out ? vsnprintf(*out, (size_t)n + 1, f, ap) : -1;
+}
 void unlock_std_streams(void) { }
 int setjmp(void *env) { return 0; }
 void longjmp(void *env, int val) { _exit(2); }

@@ -14,6 +14,7 @@ exec "$cc" -c \
   -I"$PWD/include" \
   -DBOOTSTRAP=1 \
   -DHAVE_LONG_LONG=1 \
+  -DHAVE_FLOAT=1 \
   -DTCC_TARGET_X86_64=1 \
   -Dinline= \
   -D'CONFIG_TCCDIR=""' \
