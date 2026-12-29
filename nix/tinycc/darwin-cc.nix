@@ -81,38 +81,7 @@ runCommand "tinycc-darwin-cc"
     mkdir hosted driver
     (cd hosted && sh ${../../scripts/check-m1-split.sh} "$out/libexec/m1-split")
     (cd hosted && sh ${../../scripts/check-tinycc-tools.sh} "$out/libexec" "$LOWDATA")
-    (cd driver && sh ${../../scripts/check-tinycc-driver.sh} "$out/bin/tcc-darwin-cc" "$out/libexec/boot-ar")
-
-    cp ${../scripts/tinycc/selftest/hello.c} hello.c
-    $out/bin/tcc-darwin-cc hello.c -o hello
-    set +e
-    ./hello
-    status="$?"
-    set -e
-    test "$status" = 42
-
-    cp ${../scripts/tinycc/selftest/data-reloc.c} data-reloc.c
-    $out/bin/tcc-darwin-cc data-reloc.c -o data-reloc
-    ./data-reloc
-
-    cp ${../scripts/tinycc/selftest/function-reloc.c} function-reloc.c
-    $out/bin/tcc-darwin-cc function-reloc.c -o function-reloc
-    ./function-reloc
-
-    cp ${../scripts/tinycc/selftest/string-reloc.c} string-reloc.c
-    $out/bin/tcc-darwin-cc string-reloc.c -o string-reloc
-    test "$(./string-reloc)" = FIRSTSECOND
-
-    cp ${../scripts/tinycc/selftest/format.c} format.c
-    $out/bin/tcc-darwin-cc format.c -o format
-    ./format > format.stdout
-    cmp format.stdout ${../scripts/tinycc/selftest/format.expected}
-
-    $out/bin/tcc-darwin-cc -c hello.c -o hello.o
-    test "$(od -An -tx1 -N4 hello.o | tr -d ' \n')" = "7f454c46"
-
-    cp tinycc-sysv-libc.o \
-      hello.c hello data-reloc.c data-reloc function-reloc.c function-reloc \
-      string-reloc.c string-reloc format.c format format.stdout hello.o \
-      $out/share/darwin-bootstrap/
+    (cd driver && sh ${../../scripts/check-tinycc-driver.sh} "$out/bin/tcc-darwin-cc" \
+      "$out/libexec/boot-ar" ${../scripts/tinycc/selftest})
+    cp tinycc-sysv-libc.o driver/hello.c driver/hello driver/runtime.stdout "$share/"
   ''

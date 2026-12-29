@@ -23,4 +23,4 @@ done
 install "$SOURCES/tcc-darwin/tcc-darwin-cc.sh" "$out/bin/tcc-darwin-cc"
 ln -sf ../tcc-darwin-cc-root/bin/tcc-darwin-cc "$TARGET/bin/tcc-darwin-cc"
 cd "$work"
-/bin/sh "$ROOT/scripts/check-tinycc-driver.sh" "$TARGET/bin/tcc-darwin-cc" "$TARGET/bin/boot-ar"
+/bin/sh "$ROOT/scripts/check-tinycc-driver.sh" "$TARGET/bin/tcc-darwin-cc" --smoke

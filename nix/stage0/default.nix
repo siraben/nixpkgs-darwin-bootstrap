@@ -236,6 +236,7 @@ let
         "nix/bootstrap/tinycc-sysv-libc.c"
         "nix/bootstrap/tinycc-sysv-syscalls-amd64-darwin.M1"
         "nix/scripts/tinycc/crt1-tcc-sysv.M1"
+        "nix/scripts/tinycc/selftest"
         "nix/scripts/tinycc/tcc-darwin-cc.sh"
         "nix/tinycc/fixtures/boot1-link-crt1-tcc-sysv.M1"
         "nix/tools/elf64-to-m1.M1"

@@ -3,7 +3,6 @@
 # selection with the real wrapper. The caller provides an empty directory.
 set -eu
 cc=$1
-ar=$2
 run42() {
     status=0
     "$1" || status=$?
@@ -16,6 +15,13 @@ run42() {
 printf 'int main(void) { return 42; }\n' > hello.c
 "$cc" hello.c -o hello
 run42 ./hello
+if [ "$2" = --smoke ]; then exit 0; fi
+
+ar=$2
+fixtures=$3
+"$cc" "$fixtures/runtime.c" -o runtime
+./runtime > runtime.stdout
+cmp "$fixtures/runtime.expected" runtime.stdout
 
 mkdir -p 'src dir' include
 printf '#define LOCAL 40\n' > 'src dir/local.h'

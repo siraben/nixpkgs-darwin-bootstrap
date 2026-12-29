@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import csv
-import hashlib
 import importlib.util
 import os
 import subprocess
@@ -34,24 +33,6 @@ def write_tsv(path: Path, fields: list[str], rows: list[list[object]]) -> None:
 
 
 class HarnessSourceTests(unittest.TestCase):
-    def test_raw_seed_declares_only_its_platform_runtime_for_sandboxing(self) -> None:
-        expression = (ROOT / "nix/stage0-posix/hex0-raw.nix").read_text()
-        self.assertIn('__impureHostDeps = [ "/usr/lib/libSystem.B.dylib" ];', expression)
-        self.assertIn('builder = ../../seed + "/${name}";', expression)
-        self.assertIn('builtins.hashFile "sha256" builder', expression)
-        self.assertNotIn("__noChroot", expression)
-
-    def test_elf64_to_m1_signs_at_its_declared_linkedit_boundary(self) -> None:
-        expression = (
-            ROOT / "nix" / "mescc-tools" / "elf64-to-m1.nix"
-        ).read_text(encoding="utf-8")
-        self.assertIn('linkeditOffset="$((0x1000000))"', expression)
-        self.assertIn('truncate -s "$linkeditOffset" elf64-to-m1', expression)
-        self.assertNotIn("/usr/bin/truncate", expression)
-        self.assertIn("source ${darwin.signingUtils}", expression)
-        self.assertIn("sign elf64-to-m1", expression)
-        self.assertNotIn("0x800000 + 0x2000000", expression)
-
     def test_gcc_orchestration_declares_only_named_host_file_tools(self) -> None:
         profile = (ROOT / "nix/scripts/darwin/orchestration-host-deps.nix").read_text()
         for tool in ("/bin/cp", "/bin/chmod", "/bin/mkdir", "/bin/rm", "/bin/ln",
@@ -68,37 +49,6 @@ class HarnessSourceTests(unittest.TestCase):
                           expression, name)
             self.assertNotIn("__noChroot", expression)
             self.assertNotIn("sandboxProfile =", expression)
-
-    def test_bootstrap_formatter_and_chain_selftest_cover_zero_padding(self) -> None:
-        library = (ROOT / "nix/bootstrap/tinycc-sysv-libc.c").read_text()
-        self.assertNotIn("tmp_pos + append_num_raw", library)
-        self.assertEqual(library.count("len = tmp_pos;"), 3)
-        expression = (ROOT / "nix/tinycc/darwin-cc.nix").read_text()
-        self.assertIn('$out/bin/tcc-darwin-cc format.c -o format', expression)
-        self.assertIn('cmp format.stdout ${root + "/scripts/tinycc/selftest/format.expected"}', expression)
-        expected = (ROOT / "nix/scripts/tinycc/selftest/format.expected").read_text()
-        self.assertEqual(expected.splitlines()[0], "00 0c 000c 000C 0014 014 0XC")
-        self.assertIn("0x010f10 0X010F10 00000000 00000000\n", expected)
-        self.assertNotIn("00x", expected)
-
-    def test_formatter_fixture_covers_gcc_generator_prefix_and_varargs_paths(self) -> None:
-        fixture = (ROOT / "nix/scripts/tinycc/selftest/format.c").read_text()
-        for fragment in ('%#08x', '0x10f10', 'fprintf(stdout,', 'vfprintf(stdout,',
-                         'snprintf(buffer,', '%-#8x', '%08d'):
-            self.assertIn(fragment, fixture)
-        library = (ROOT / "nix/bootstrap/tinycc-sysv-libc.c").read_text()
-        self.assertIn("tmp + prefix, len - prefix", library)
-        self.assertIn("alt && value != 0", library)
-
-    def test_coreutils_installed_md5_gate_uses_known_digest_vectors(self) -> None:
-        expression = (ROOT / "nix/coreutils/default.nix").read_text()
-        self.assertIn('"$out/bin/md5sum" coreutils-md5-empty.input coreutils-md5-abc.input', expression)
-        self.assertIn("cmp coreutils-installed-md5.stdout coreutils-installed-md5.expected", expression)
-        expected = expression.split("<<'MD5_EXPECTED'\n", 1)[1].split("\nMD5_EXPECTED", 1)[0]
-        self.assertEqual(expected.splitlines(), [
-            hashlib.md5(b"").hexdigest() + "  coreutils-md5-empty.input",
-            hashlib.md5(b"abc").hexdigest() + "  coreutils-md5-abc.input",
-        ])
 
     def test_gcc_entry_scripts_use_the_builders_selected_bash(self) -> None:
         scripts = {

@@ -10,4 +10,5 @@ cd "$TARGET/work/hosted-synth-inject/check"
     "$SOURCES/stage0-posix/M2libc/amd64/MACHO-amd64-lowdata.hex2"
 mkdir driver
 cd driver
-/bin/sh "$ROOT/scripts/check-tinycc-driver.sh" "$TARGET/bin/tcc-darwin-cc" "$TARGET/bin/boot-ar"
+/bin/sh "$ROOT/scripts/check-tinycc-driver.sh" "$TARGET/bin/tcc-darwin-cc" "$TARGET/bin/boot-ar" \
+    "$SOURCES/tcc-darwin/selftest"

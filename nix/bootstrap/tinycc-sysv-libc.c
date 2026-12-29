@@ -489,7 +489,8 @@ int geteuid(void) { return 0; }
 int getuid(void) { return 0; }
 int getegid(void) { return 0; }
 int getgid(void) { return 0; }
-int getpid(void) { return 1; }
+extern long sys_getpid(void);
+int getpid(void) { return sys_getpid(); }
 int isatty(int fd) { return 0; }
 char *ttyname(int fd) { return 0; }
 int sleep(unsigned int seconds) { return 0; }
@@ -497,7 +498,12 @@ int nanosleep(const void *req, void *rem) { return 0; }
 unsigned int alarm(unsigned int seconds) { return 0; }
 int umask(int mask) { return 0; }
 int rmdir(const char *path) { return stat_result(sys_rmdir(path)); }
-long readlink(const char *path, char *buf, unsigned long size) { return -1; }
+extern long sys_readlink(const char *path, char *buf, size_t size);
+long readlink(const char *path, char *buf, size_t size) {
+    long n = sys_readlink(path, buf, size);
+    if (n < 0) { errno = -n; return -1; }
+    return n;
+}
 void *getpwnam(const char *name) { return 0; }
 void *getpwuid(unsigned int uid) { return 0; }
 void *getgrnam(const char *name) { return 0; }
@@ -512,7 +518,35 @@ int execve(const char *path, char *const argv[], char *const envp[]) { long r = 
 int execv(const char *path, char *const argv[]) { return execve(path, argv, environ); }
 int execl(const char *path, const char *arg, ...) { char *argv[2]; argv[0] = (char *)arg; argv[1] = 0; return execv(path, argv); }
 int execlp(const char *file, const char *arg, ...) { char *argv[2]; argv[0] = (char *)arg; argv[1] = 0; return execvp(file, argv); }
-int execvp(const char *f, char *const a[]) { char path[1024]; const char *dirs[3]; int i; if (strchr(f, '/')) return execve(f, a, environ); dirs[0] = "/bin/"; dirs[1] = "/usr/bin/"; dirs[2] = 0; for (i = 0; dirs[i]; i++) { strcpy(path, dirs[i]); strcat(path, f); execve(path, a, environ); } return -1; }
+/* Make passes the recipe environment to execvp. Preserve its PATH, in
+ * particular the ordering of the bootstrap and platform tool directories. */
+int execvp(const char *file, char *const argv[]) {
+    const char *dir, *end;
+    size_t len, n;
+    int denied = 0;
+    char path[1024];
+    if (!*file) { errno = 2; return -1; }
+    if (strchr(file, '/')) return execve(file, argv, environ);
+    dir = getenv("PATH");
+    if (!dir) dir = "/usr/bin:/bin";
+    len = strlen(file);
+    for (;;) {
+        end = strchr(dir, ':');
+        n = end ? end - dir : strlen(dir);
+        if (n + len + 2 <= sizeof(path)) {
+            memcpy(path, dir, n);
+            if (n) path[n++] = '/';
+            memcpy(path + n, file, len + 1);
+            execve(path, argv, environ);
+            if (errno == 13) denied = 1;
+            else if (errno != 2 && errno != 20) return -1;
+        }
+        if (!end) break;
+        dir = end + 1;
+    }
+    errno = denied ? 13 : 2;
+    return -1;
+}
 int fork(void) { long r = sys_fork(); if (r < 0) { errno = -r; return -1; } return r; }
 int pipe(int *fds) { long r = sys_pipe(fds); if (r < 0) { errno = -r; return -1; } return r; }
 int dup(int fd) { long r = sys_dup(fd); if (r < 0) { errno = -r; return -1; } return r; }
@@ -524,18 +558,36 @@ int wait4(int pid, int *status, int options, void *rusage) { long r = sys_wait4(
 int wait(int *status) { return wait4(-1, status, 0, 0); }
 int waitpid(int pid, int *status, int options) { return wait4(pid, status, options, 0); }
 int kill(int pid, int sig) { return -1; }
-int sigemptyset(long *set) { if (set) *set = 0; return 0; }
-int sigaddset(long *set, int sig) { if (set) *set |= 1L << sig; return 0; }
-int sigprocmask(int how, const long *set, long *oldset) { if (oldset) *oldset = 0; return 0; }
+/* signal.h uses 32-bit sigset_t. A long here overwrites the stack in
+ * Make's unblock_all_sigs() after fork. */
+int sigemptyset(unsigned int *set) { if (set) *set = 0; return 0; }
+int sigaddset(unsigned int *set, int sig) {
+    if (sig <= 0 || sig >= 32) { errno = 22; return -1; }
+    *set |= 1U << (sig - 1);
+    return 0;
+}
+extern long sys_sigprocmask(int how, const unsigned int *set, unsigned int *oldset);
+int sigprocmask(int how, const unsigned int *set, unsigned int *oldset) {
+    return stat_result(sys_sigprocmask(how, set, oldset));
+}
 int fcntl(int fd, int cmd, long arg) { long r = sys_fcntl(fd, cmd, arg); if (r < 0) { errno = -r; return -1; } return r; }
 void sync(void) { }
-int gettimeofday(void *tv, void *tz) { if (tv) { long *p = tv; p[0] = 0; p[1] = 0; } return 0; }
+/* Darwin syscall 116 takes an optional third output for mach_absolute_time. */
+extern long sys_gettimeofday(void *tv, void *tz, void *absolute);
+int gettimeofday(void *tv, void *tz) {
+    return stat_result(sys_gettimeofday(tv, tz, 0));
+}
 int settimeofday(const void *tv, const void *tz) { return 0; }
 struct boot_tm { int tm_sec; int tm_min; int tm_hour; int tm_mday; int tm_mon; int tm_year; int tm_wday; int tm_yday; int tm_isdst; };
 struct boot_lconv { char *decimal_point; char *thousands_sep; char *grouping; char *int_curr_symbol; char *currency_symbol; char *mon_decimal_point; char *mon_thousands_sep; char *mon_grouping; char *positive_sign; char *negative_sign; char int_frac_digits; char frac_digits; char p_cs_precedes; char p_sep_by_space; char n_cs_precedes; char n_sep_by_space; char p_sign_posn; char n_sign_posn; };
 static struct boot_tm epoch_tm = { 0, 0, 0, 1, 0, 70, 4, 0, 0 };
 static struct boot_lconv c_lconv = { ".", "", "", "", "", "", "", "", "", "", 127, 127, 127, 127, 127, 127, 127, 127 };
-long time(long *t) { if (t) *t = 0; return 0; }
+long time(long *t) {
+    long tv[2];
+    if (gettimeofday(tv, 0) < 0) return -1;
+    if (t) *t = tv[0];
+    return tv[0];
+}
 char *ctime(const long *t) { return "Thu Jan  1 00:00:00 1970\n"; }
 char *asctime(const void *tm) { return "Thu Jan  1 00:00:00 1970\n"; }
 size_t strftime(char *s, size_t max, const char *fmt, const void *tm) { if (max) s[0] = 0; return 0; }
@@ -546,10 +598,33 @@ long mktime(void *tm) { return 0; }
 char *setlocale(int category, const char *locale) { return "C"; }
 struct boot_lconv *localeconv(void) { return &c_lconv; }
 void *signal(int sig, void *handler) { return handler; }
-int sigaction(int sig, const void *act, void *oldact) { if (oldact) memset(oldact, 0, sizeof(long) * 4); return 0; }
+struct boot_sigaction { void (*handler)(int); unsigned int mask; int flags; };
+int sigaction(int sig, const void *act, void *oldact) {
+    if (oldact) memset(oldact, 0, sizeof(struct boot_sigaction));
+    return 0;
+}
 int raise(int sig) { return 0; }
 int atexit(void (*fn)(void)) { return 0; }
-int putenv(char *s) { return 0; }
+int putenv(char *s) {
+    char *eq = strchr(s, '=');
+    char **next;
+    size_t i, key;
+    if (!eq || eq == s) { errno = 22; return -1; }
+    key = eq - s + 1;
+    for (i = 0; environ && environ[i]; ++i) {
+        if (!strncmp(environ[i], s, key)) {
+            environ[i] = s;
+            return 0;
+        }
+    }
+    next = malloc((i + 2) * sizeof(char *));
+    if (!next) { errno = 12; return -1; }
+    if (i) memcpy(next, environ, i * sizeof(char *));
+    next[i] = s;
+    next[i + 1] = 0;
+    environ = next;
+    return 0;
+}
 int system(const char *s) { return -1; }
 float strtof(const char *s, char **e) { if (e) *e = (char *)s; return 0; }
 double atof(const char *s) { return 0; }
