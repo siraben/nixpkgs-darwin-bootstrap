@@ -30,7 +30,6 @@ struct symbol
     int local;
     int section;
     int value;
-    int size;
 };
 
 /* A byte can define several labels, but can start only one relocation.
@@ -224,7 +223,6 @@ struct symbol *read_symbol(int index)
     sym->local = ((entry[4] & 240) == 0);
     sym->section = u16(entry + 6);
     sym->value = word(entry + 8);
-    sym->size = word(entry + 16);
     return sym;
 }
 
@@ -284,34 +282,6 @@ void label(struct region *r, struct symbol *sym, int delta)
     if (pos < 0) return;
     if (pos > r->size) return;
     mark(r, pos, sym, delta, 0);
-}
-
-/* Another object can point inside a global. TinyCC's assembler often
- * omits .size for data. Provide the common field offsets explicitly.
- * m1-to-hex2 handles other offsets requested at the final link. */
-void field_labels(struct region *r, struct symbol *sym)
-{
-    if (sym->local) return;
-    /* Preserve the original converter's labels for pointer fields and
-     * the two far structure offsets used by the GCC bootstrap. */
-    int limit = 0x500;
-    int stop = 0x40;
-    if (r == text)
-    {
-        limit = sym->size;
-        stop = 0x300;
-    }
-    if (limit > 1) label(r, sym, 1);
-    if (limit > 2) label(r, sym, 2);
-    if (limit > 0x40c) label(r, sym, 0x40c);
-    if (limit > 0x4d0) label(r, sym, 0x4d0);
-    int delta = 8;
-    while (delta < stop)
-    {
-        if (delta >= limit) break;
-        label(r, sym, delta);
-        delta = delta + 8;
-    }
 }
 
 #define ABS64 1
@@ -426,6 +396,11 @@ void index_object()
      * order of aliases and keeps the relocation after all definitions. */
     map_relocations(text, ".rela.text", 0);
     map_relocations(data, ".rela.data", 0);
+    /* Early links need a label at each referenced data offset.
+     * Later, m1-to-hex2 also sees references between objects and
+     * supplies the corresponding labels in the combined image. */
+    map_relocations(data, ".rela.data", 1);
+    map_relocations(text, ".rela.text", 1);
     struct symbol *sym;
     while (i > 0)
     {
@@ -433,23 +408,7 @@ void index_object()
         sym = table[i];
         if (sym->section == 0) continue;
         if (sym->name[0] == 0) continue;
-        if (sym->section == data->index) field_labels(data, sym);
-        if (sym->section == bss->index) field_labels(bss, sym);
-    }
-    map_relocations(data, ".rela.data", 1);
-    map_relocations(text, ".rela.text", 1);
-    i = symbol_count;
-    while (i > 0)
-    {
-        i = i - 1;
-        sym = table[i];
-        if (sym->section == 0) continue;
-        if (sym->name[0] == 0) continue;
-        if (sym->section == text->index)
-        {
-            field_labels(text, sym);
-            label(text, sym, 0);
-        }
+        if (sym->section == text->index) label(text, sym, 0);
         if (sym->section == data->index) label(data, sym, 0);
         if (sym->section == bss->index) label(bss, sym, 0);
     }
