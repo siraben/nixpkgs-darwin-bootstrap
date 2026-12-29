@@ -1,38 +1,121 @@
-diff -urN a/gcc/config/darwin-driver.c b/gcc/config/darwin-driver.c
 --- a/gcc/config/darwin-driver.c
 +++ b/gcc/config/darwin-driver.c
-@@ -68,7 +68,8 @@
- 	/* Apparently, an empty string for MACOSX_DEPLOYMENT_TARGET means
- 	   "use the default".  Or, possibly "use 10.1".  We choose
- 	   to ignore the environment variable, as if it was never set.  */
--	&& macosx_deployment_target[0])
-+	&& macosx_deployment_target[0]
-+	&& strncmp (macosx_deployment_target, "10.", 3) == 0)
-       {
- 	++*decoded_options_count;
- 	*decoded_options = XNEWVEC (struct cl_decoded_option,
-@@ -80,6 +81,21 @@
- 		(argc - 1) * sizeof (struct cl_decoded_option));
- 	return;
-       }
-+
-+    /* The bootstrap compiler is built on modern Darwin hosts but targets the
-+       old x86_64 Darwin ABI used by the bootstrap chain.  GCC 4.6 cannot parse
-+       host releases such as macOS 14+ as -mmacosx-version-min values, so keep
-+       the native driver deterministic unless the caller set MACOSX_DEPLOYMENT_TARGET
-+       to an old 10.x deployment explicitly.  */
-+    ++*decoded_options_count;
-+    *decoded_options = XNEWVEC (struct cl_decoded_option,
-+				*decoded_options_count);
-+    (*decoded_options)[0] = argv[0];
-+    generate_option (OPT_mmacosx_version_min_, "10.8",
-+		     1, CL_DRIVER, &(*decoded_options)[1]);
-+    memcpy (*decoded_options + 2, argv + 1,
-+	    (argc - 1) * sizeof (struct cl_decoded_option));
-+    return;
-   }
+@@ -27,10 +27,6 @@
  
-   /* Determine the version of the running OS.  If we can't, warn user,
+ #ifndef CROSS_DIRECTORY_STRUCTURE
+-#include <sys/sysctl.h>
+-#include "xregex.h"
+-
+-/* When running on a Darwin system and using that system's headers and
+-   libraries, default the -mmacosx-version-min flag to be the version
+-   of the system on which the compiler is running.  */
++/* GCC 4.6 knows 10.x deployment targets.  Use the bootstrap ABI
++   when no compatible target is specified, independent of the kernel.  */
+ 
+ static void
+@@ -41,12 +37,5 @@
+   struct cl_decoded_option *const argv = *decoded_options;
+   unsigned int i;
+-  char osversion[32];
+-  size_t osversion_len = sizeof (osversion) - 1;
+-  static int osversion_name[2] = { CTL_KERN, KERN_OSRELEASE };
+-  char * version_p;
+-  char * version_pend;
+-  int major_vers;
+-  char minor_vers[6];
+-  static char new_flag[sizeof ("10.0.0") + 6];
++  const char *deployment;
+ 
+   /* If the command-line is empty, just return.  */
+@@ -60,81 +49,16 @@
+       return;
+ 
+-  /* Retrieve the deployment target from the environment and insert
+-     it as a flag.  */
+-  {
+-    const char * macosx_deployment_target;
+-    macosx_deployment_target = getenv ("MACOSX_DEPLOYMENT_TARGET");
+-    if (macosx_deployment_target
+-	/* Apparently, an empty string for MACOSX_DEPLOYMENT_TARGET means
+-	   "use the default".  Or, possibly "use 10.1".  We choose
+-	   to ignore the environment variable, as if it was never set.  */
+-	&& macosx_deployment_target[0])
+-      {
+-	++*decoded_options_count;
+-	*decoded_options = XNEWVEC (struct cl_decoded_option,
+-				    *decoded_options_count);
+-	(*decoded_options)[0] = argv[0];
+-	generate_option (OPT_mmacosx_version_min_, macosx_deployment_target,
+-			 1, CL_DRIVER, &(*decoded_options)[1]);
+-	memcpy (*decoded_options + 2, argv + 1,
+-		(argc - 1) * sizeof (struct cl_decoded_option));
+-	return;
+-      }
+-  }
++  deployment = getenv ("MACOSX_DEPLOYMENT_TARGET");
++  if (!deployment || strncmp (deployment, "10.", 3) != 0)
++    deployment = "10.6";
+ 
+-  /* Determine the version of the running OS.  If we can't, warn user,
+-     and do nothing.  */
+-  if (sysctl (osversion_name, ARRAY_SIZE (osversion_name), osversion,
+-	      &osversion_len, NULL, 0) == -1)
+-    {
+-      warning (0, "sysctl for kern.osversion failed: %m");
+-      return;
+-    }
+-
+-  /* Try to parse the first two parts of the OS version number.  Warn
+-     user and return if it doesn't make sense.  */
+-  if (! ISDIGIT (osversion[0]))
+-    goto parse_failed;
+-  major_vers = osversion[0] - '0';
+-  version_p = osversion + 1;
+-  if (ISDIGIT (*version_p))
+-    major_vers = major_vers * 10 + (*version_p++ - '0');
+-  if (major_vers > 4 + 9)
+-    goto parse_failed;
+-  if (*version_p++ != '.')
+-    goto parse_failed;
+-  version_pend = strchr(version_p, '.');
+-  if (!version_pend)
+-    goto parse_failed;
+-  if (! ISDIGIT (*version_p))
+-    goto parse_failed;
+-  strncpy(minor_vers, version_p, version_pend - version_p);
+-  minor_vers[version_pend - version_p] = '\0';
+-  
+-  /* The major kernel version number is 4 plus the second OS version
+-     component.  */
+-  if (major_vers - 4 <= 4)
+-    /* On 10.4 and earlier, the old linker is used which does not
+-       support three-component system versions.  */
+-    sprintf (new_flag, "10.%d", major_vers - 4);
+-  else
+-    sprintf (new_flag, "10.%d.%s", major_vers - 4,
+-	     minor_vers);
+-
+-  /* Add the new flag.  */
+   ++*decoded_options_count;
+   *decoded_options = XNEWVEC (struct cl_decoded_option,
+-			      *decoded_options_count);
++                              *decoded_options_count);
+   (*decoded_options)[0] = argv[0];
+-  generate_option (OPT_mmacosx_version_min_, new_flag,
+-		   1, CL_DRIVER, &(*decoded_options)[1]);
++  generate_option (OPT_mmacosx_version_min_, deployment,
++                   1, CL_DRIVER, &(*decoded_options)[1]);
+   memcpy (*decoded_options + 2, argv + 1,
+-	  (argc - 1) * sizeof (struct cl_decoded_option));
+-  return;
+-  
+- parse_failed:
+-  warning (0, "couldn%'t understand kern.osversion %q.*s",
+-	   (int) osversion_len, osversion);
+-  return;
++          (argc - 1) * sizeof (struct cl_decoded_option));
+ }
+ 
 diff -urN a/gcc/gcc.c b/gcc/gcc.c
 --- a/gcc/gcc.c
 +++ b/gcc/gcc.c
@@ -57,20 +140,6 @@ diff -urN a/gcc/Makefile.in b/gcc/Makefile.in
  LIBGCC2_CFLAGS = -O2 $(LIBGCC2_INCLUDES) $(GCC_CFLAGS) $(TARGET_LIBGCC2_CFLAGS) \
  		 $(LIBGCC2_DEBUG_CFLAGS) $(GTHREAD_FLAGS) \
  		 -DIN_LIBGCC2 -D__GCC_FLOAT_NOT_NEEDED \
-@@ -1525,12 +1525,7 @@
- LIB2FUNCS_ST = _eprintf __gcc_bcmp
- 
- # Defined in libgcov.c, included only in gcov library
--LIBGCOV = _gcov _gcov_merge_add _gcov_merge_single _gcov_merge_delta \
--    _gcov_fork _gcov_execl _gcov_execlp _gcov_execle \
--    _gcov_execv _gcov_execvp _gcov_execve \
--    _gcov_interval_profiler _gcov_pow2_profiler _gcov_one_value_profiler \
--    _gcov_indirect_call_profiler _gcov_average_profiler _gcov_ior_profiler \
--    _gcov_merge_ior
-+LIBGCOV =
- 
- FPBIT_FUNCS = _pack_sf _unpack_sf _addsub_sf _mul_sf _div_sf \
-     _fpcmp_parts_sf _compare_sf _eq_sf _ne_sf _gt_sf _ge_sf \
 diff -urN a/gcc/config/t-darwin b/gcc/config/t-darwin
 --- a/gcc/config/t-darwin
 +++ b/gcc/config/t-darwin

@@ -1,15 +1,5 @@
-/* bootstrap-as — translate the Mach-O / GAS assembly that
- * gcc-4.6's cc1 emits into the subset tcc's integrated assembler accepts.
- *
- * This is a faithful C re-implementation of the former bootstrap-as.awk.  It
- * exists so the bootstrap `as` shim does NOT depend on the host's
- * /usr/bin/awk for what is really compiler-frontend work: by the gcc-4.6
- * libgcc stage the chain has already built tcc-darwin-cc, so this filter
- * is compiled BY THE CHAIN and run as a chain-built binary.
- *
- * Reads assembly on stdin, writes the translated assembly to stdout.
- * Its output is byte-for-byte identical to the awk version it replaces.
- */
+/* Translate Darwin assembly from GCC into TinyCC input. The bootstrap
+ * builds this filter with its own C compiler before it builds libgcc. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -194,7 +184,7 @@ static int parse_reg(const char *p, const char **end, int *is_xmm) {
  *   0x0f; opcode 2a(cvtsi2*)/2c(cvtt*2si); ModRM.reg = dest(op1), rm = src(op0).
  *
  * Verified byte-for-byte against the host assembler for all operand forms gcc
- * emits (see scripts/gcc46/cvt-encoder-tests.{s,expected}).  On any operand
+ * emits (see cvt-encoder-tests.{s,expected}).  On any operand
  * shape we don't recognise we emit the original line (=> a loud tcc "unknown
  * opcode" rather than a silent miscompile).  Returns 1 if the line was a target
  * mnemonic (handled), 0 otherwise. */
@@ -526,7 +516,9 @@ int main(void) {
 
         if (sub_mn(line, "movabsq", "movq")) { puts(line); continue; }
         if (sub_mn(line, "movabsl", "movl")) { puts(line); continue; }
-        if (sub_mn(line, "movdqa", "movaps")) { puts(line); continue; }
+        /* Aligned moves have the same effect for integer and packed
+         * single operands. Register pairs still need encoding below. */
+        sub_mn(line, "movdqa", "movaps");
         if (sub_mn(line, "movlps", "movq")) { puts(line); continue; }
         if (sub_mn(line, "movss", "movd")) { puts(line); continue; }
         if (sub_mn(line, "xorps", "pxor")) { puts(line); continue; }

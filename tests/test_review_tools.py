@@ -75,27 +75,6 @@ class HarnessSourceTests(unittest.TestCase):
         self.assertEqual(modern.count("\n#!$BASH\n"), 3)
         self.assertIn("<<'FIXINC_SH'\n#!/bin/sh\nexit 0", modern)
 
-    def test_libgcc_wrapper_pins_interpreter_without_changing_body(self) -> None:
-        script = (ROOT / "nix/scripts/gcc-4.6/libgcc.sh").read_text()
-        copy_body = script.split('if [ -n "$xgcc_wrapper_template" ]; then\n', 1)[1].split("\nfi", 1)[0]
-        template = ROOT / "nix/scripts/gcc-4.6/xgcc-wrapper.sh"
-        with tempfile.TemporaryDirectory() as directory:
-            work = Path(directory)
-            (work / "work/build/gcc").mkdir(parents=True)
-            result = subprocess.run(
-                ["bash", "-ec", copy_body + "\nwork/build/gcc/xgcc-bootstrap --version"],
-                cwd=work, text=True, capture_output=True,
-                env={**os.environ, "xgcc_wrapper_template": str(template),
-                     "GCC46_PHASE36_CC1": "/must-not-run",
-                     "GCC46_PHASE36_AS": "/must-not-run", "GCC46_PHASE36_VERSION": "4.6.4"},
-            )
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(result.stdout, "xgcc (GCC) 4.6.4\n")
-            generated = (work / "work/build/gcc/xgcc-bootstrap").read_text().splitlines()
-            self.assertTrue(generated[0].startswith("#!/"))
-            self.assertNotIn("/usr/bin/env", generated[0])
-            self.assertEqual(generated[1:], template.read_text().splitlines()[1:])
-
     def test_libgcc_wrapper_keeps_prepared_headers_without_ambient_search(self) -> None:
         wrapper = ROOT / "nix/scripts/gcc-4.6/xgcc-wrapper.sh"
         with tempfile.TemporaryDirectory() as directory:

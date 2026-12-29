@@ -75,6 +75,10 @@ grep -Fq ' 4 */ { 32, 0.5000000000000000, 0x2 }' gmp/mpn/mp_bases.c
 test -x gcc/cc1
 case "$languages" in *c++*) test -x gcc/cc1plus ;; esac
 ./gcc/xgcc -B"$PWD/gcc/" --version > "$share/xgcc-version.stdout"
+# The installed driver must also work outside the build environment.
+(unset MACOSX_DEPLOYMENT_TARGET
+ ./gcc/xgcc -B"$PWD/gcc/" --version > xgcc-default-version.stdout)
+cmp "$share/xgcc-version.stdout" xgcc-default-version.stdout
 cp "$fixtures/all-gcc-xgcc-smoke.c" xgcc-smoke.c
 ./gcc/xgcc -B"$PWD/gcc/" -nostdinc -S xgcc-smoke.c -o xgcc-smoke.s
 test -s xgcc-smoke.s

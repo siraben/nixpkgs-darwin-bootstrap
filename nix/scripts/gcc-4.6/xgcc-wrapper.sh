@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -eo pipefail
 
 cc1=${GCC46_PHASE36_CC1:?}
-assembler=${GCC46_PHASE36_AS:?}
+as_filter=${GCC46_PHASE36_AS:?}
+assemble() {
+  "$as_filter" < "$1" > "$tmpdir/filtered.s"
+  "${GCC46_PHASE36_TCC:?}" -c "$tmpdir/filtered.s" -o "$2"
+}
 version=${GCC46_PHASE36_VERSION:?}
 
 mode=link
@@ -12,6 +16,10 @@ compiler_args=()
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
+    -print-multi-directory|-print-multi-os-directory)
+      echo .
+      exit 0
+      ;;
     --version|-dumpversion)
       echo "xgcc (GCC) $version"
       exit 0
@@ -78,17 +86,6 @@ case "$input" in
   *) input="$PWD/$input" ;;
 esac
 
-case "$input" in
-  *.s)
-    if [ "$mode" = object ]; then
-      [ -n "$out" ] || out="${input%.s}.o"
-      exec "$assembler" "$input" -o "$out"
-    fi
-    ;;
-  *.S)
-    ;;
-esac
-
 # The caller supplies the prepared headers with -isystem. Do not consult
 # ambient Darwin include/framework paths, even for configure's empty probes.
 common_args=(
@@ -101,26 +98,16 @@ common_args=(
   "${compiler_args[@]}"
 )
 
-cc1_input=$input
-case "$(basename "$input")" in
-  conftest.c|conftest.i)
-    staged_tmpdir="$(mktemp -d "${TMPDIR:-/tmp}/gcc46-xgcc-src.XXXXXX")"
-    trap 'rm -rf "$staged_tmpdir"' EXIT HUP INT TERM
-    cc1_input="$staged_tmpdir/$(basename "$input")"
-    cp "$input" "$cc1_input"
-    ;;
-esac
-
 case "$mode" in
   preprocess)
     if [ -n "$out" ]; then
-      exec "$cc1" -E "${common_args[@]}" "$cc1_input" -o "$out"
+      exec "$cc1" -E "${common_args[@]}" "$input" -o "$out"
     fi
-    exec "$cc1" -E "${common_args[@]}" "$cc1_input"
+    exec "$cc1" -E "${common_args[@]}" "$input"
     ;;
   assembly)
     [ -n "$out" ] || out="${input%.*}.s"
-    exec "$cc1" "${common_args[@]}" "$cc1_input" -o "$out"
+    exec "$cc1" "${common_args[@]}" "$input" -o "$out"
     ;;
   object|link)
     if [ -z "$out" ]; then
@@ -132,9 +119,18 @@ case "$mode" in
     fi
     tmpdir="$(mktemp -d "${TMPDIR:-/tmp}/gcc46-xgcc.XXXXXX")"
     trap 'rm -rf "$tmpdir"' EXIT HUP INT TERM
-    asm="$tmpdir/input.s"
-    "$cc1" "${common_args[@]}" "$cc1_input" -o "$asm"
-    "$assembler" "$asm" -o "$out"
-    [ "$mode" != link ] || chmod +x "$out"
+    case "$input" in
+      *.s) asm="$input" ;;
+      *)
+        asm="$tmpdir/input.s"
+        "$cc1" "${common_args[@]}" "$input" -o "$asm"
+        ;;
+    esac
+    if [ "$mode" = link ]; then
+      assemble "$asm" "$tmpdir/input.o"
+      "$GCC46_PHASE36_TCC" "$tmpdir/input.o" -o "$out"
+    else
+      assemble "$asm" "$out"
+    fi
     ;;
 esac

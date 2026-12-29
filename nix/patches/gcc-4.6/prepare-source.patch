@@ -1,27 +1,3 @@
---- a/gcc/config/darwin-driver.c
-+++ b/gcc/config/darwin-driver.c
-@@ -82,20 +82,7 @@
- 	return;
-       }
- 
--    /* The bootstrap compiler is built on modern Darwin hosts but targets the
--       old x86_64 Darwin ABI used by the bootstrap chain.  GCC 4.6 cannot parse
--       host releases such as macOS 14+ as -mmacosx-version-min values, so keep
--       the native driver deterministic unless the caller set MACOSX_DEPLOYMENT_TARGET
--       to an old 10.x deployment explicitly.  */
--    ++*decoded_options_count;
--    *decoded_options = XNEWVEC (struct cl_decoded_option,
--				*decoded_options_count);
--    (*decoded_options)[0] = argv[0];
--    generate_option (OPT_mmacosx_version_min_, "10.8",
--		     1, CL_DRIVER, &(*decoded_options)[1]);
--    memcpy (*decoded_options + 2, argv + 1,
--	    (argc - 1) * sizeof (struct cl_decoded_option));
--    return;
-+    /* The bootstrap driver leaves deployment-version defaults to later wrappers. */
-   }
- 
-   /* Determine the version of the running OS.  If we can't, warn user,
 --- a/gcc/config/i386/darwin.h
 +++ b/gcc/config/i386/darwin.h
 @@ -107,9 +107,8 @@
@@ -46,15 +22,6 @@
   %{fcompare-debug-second:%:compare-debug-auxbase-opt(%b)} \
   %{!fcompare-debug-second:%{c|S:-auxbase-strip %g.o}}%{!c:%{!S:-auxbase-strip %g.s}} \
   %{g*} %{O*} %{W*&pedantic*} %{w} %{std*&ansi&trigraphs}\
-@@ -6484,7 +6484,7 @@
- 
-   for (i = 0; (int) i < n_switches; i++)
-     if (! switches[i].validated)
--      error ("unrecognized option %<-%s%>", switches[i].part1);
-+      switches[i].validated = true;
- 
-   /* Obey some of the options.  */
- 
 --- a/gcc/incpath.c
 +++ b/gcc/incpath.c
 @@ -31,6 +31,8 @@
