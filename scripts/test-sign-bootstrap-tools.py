@@ -1,8 +1,8 @@
-#!/usr/bin/env python3
-"""Darwin integration tests using a seed-assembled executable, not host C."""
+"""Verify Intel signatures with Darwin after building through step 14d."""
+
+import hashlib
 import os
 import pathlib
-import struct
 import subprocess
 import tempfile
 import unittest
@@ -10,20 +10,7 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
-def text_section(path):
-    data = path.read_bytes()
-    position = 32
-    for _ in range(struct.unpack_from("<I", data, 16)[0]):
-        command, size = struct.unpack_from("<II", data, position)
-        if command == 0x19:  # LC_SEGMENT_64
-            sections = struct.unpack_from("<I", data, position + 64)[0]
-            for i in range(sections):
-                section = position + 72 + i * 80
-                if data[section:section + 16].rstrip(b"\0") == b"__text":
-                    _, length, offset = struct.unpack_from("<QQI", data, section + 32)
-                    return data[offset:offset + length]
-        position += size
-    raise AssertionError("missing __text section")
+TARGET = pathlib.Path(os.environ.get("TARGET", ROOT / "target"))
 
 
 class SigningTests(unittest.TestCase):
@@ -32,30 +19,56 @@ class SigningTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.directory = pathlib.Path(self.temp.name)
         self.tool = self.directory / "hex1"
-        subprocess.run([str(ROOT / "seed/hex0-amd64-darwin"),
-                        str(ROOT / "sources/hex1_AMD64_darwin.hex0"), str(self.tool)], check=True)
+        subprocess.run(
+            [
+                str(ROOT / "seed/hex0-amd64-darwin"),
+                str(ROOT / "sources/hex1_AMD64_darwin.hex0"),
+                str(self.tool),
+            ],
+            check=True,
+        )
         with self.tool.open("r+b") as output:
             output.truncate(0x1000000)
         self.tool.chmod(0o755)
 
     def sign(self, *tools, enabled="1"):
-        return subprocess.run(["/bin/sh", str(ROOT / "scripts/sign-bootstrap-tools.sh"),
-                               *map(str, tools or [self.tool])],
-                              env=dict(os.environ, BOOT_SIGN_EXECUTABLES=enabled),
-                              capture_output=True, text=True)
+        return subprocess.run(
+            [
+                "/bin/sh",
+                str(ROOT / "scripts/sign-bootstrap-tools.sh"),
+                *map(str, tools or [self.tool]),
+            ],
+            env=dict(os.environ, TARGET=str(TARGET), BOOT_SIGN_EXECUTABLES=enabled),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
 
     def test_disabled_preserves_bytes(self):
         before = self.tool.read_bytes()
         self.assertEqual(self.sign(enabled="0").returncode, 0)
         self.assertEqual(self.tool.read_bytes(), before)
 
-    def test_signing_preserves_code_and_execution_and_is_idempotent(self):
-        before = text_section(self.tool)
+    @unittest.skipUnless((TARGET / "bin/macho-sign").is_file(), "requires step 14d")
+    def test_signed_image(self):
+        before = self.tool.read_bytes()
         inode = self.tool.stat().st_ino
         result = self.sign()
         self.assertEqual(result.returncode, 0, result.stderr)
-        subprocess.run(["/usr/bin/codesign", "--verify", "--strict", str(self.tool)], check=True)
-        self.assertEqual(text_section(self.tool), before)
+        subprocess.run(
+            ["/usr/bin/codesign", "--verify", "--strict", str(self.tool)], check=True
+        )
+        data = self.tool.read_bytes()
+        # The Intel hex1 template starts its instructions at offset 1024.
+        self.assertEqual(data[1024 : len(before)], before[1024:])
+        # SuperBlob, CodeDirectory and the fixed-length identifier.
+        slot = len(before) + 20 + 88 + 16
+        for start in range(0, len(before), 4096):
+            self.assertEqual(
+                data[slot : slot + 32],
+                hashlib.sha256(data[start : start + 4096]).digest(),
+            )
+            slot += 32
         self.assertNotEqual(self.tool.stat().st_ino, inode)
         source = self.directory / "input.hex1"
         source.write_text("41 42\n")
@@ -64,7 +77,8 @@ class SigningTests(unittest.TestCase):
         self.assertEqual(output.read_bytes(), b"AB")
         signed = self.tool.read_bytes()
         inode = self.tool.stat().st_ino
-        self.assertEqual(self.sign().returncode, 0)
+        # An installed image must never be signed twice.
+        self.assertNotEqual(self.sign().returncode, 0)
         self.assertEqual(self.tool.read_bytes(), signed)
         self.assertEqual(self.tool.stat().st_ino, inode)
 
@@ -75,11 +89,12 @@ class SigningTests(unittest.TestCase):
         script.write_text("#!/bin/sh\nexit 0\n")
         script.chmod(0o755)
         before = self.tool.read_bytes()
-        self.assertEqual(self.sign(link, script).returncode, 0)
+        self.assertNotEqual(self.sign(link, script).returncode, 0)
         self.assertEqual(self.tool.read_bytes(), before)
         self.assertEqual(script.read_text(), "#!/bin/sh\nexit 0\n")
 
-    def test_signing_failure_preserves_original_and_cleans_temporary(self):
+    @unittest.skipUnless((TARGET / "bin/macho-sign").is_file(), "requires step 14d")
+    def test_reject_seed(self):
         # The fixed seed has no signable LINKEDIT layout; callers must keep
         # it untouched rather than silently accepting a failed signature.
         self.tool.write_bytes((ROOT / "seed/hex0-amd64-darwin").read_bytes())

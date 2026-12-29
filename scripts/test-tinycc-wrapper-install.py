@@ -1,13 +1,13 @@
-#!/usr/bin/env python3
 """Maintainer-only tests of step 44 staging and smoke-test failure handling.
 
 Stub compilation here isolates the shell contract; the real bootstrap smoke
 must still run with the chain-built compiler.
 """
+
 import os
 import pathlib
-import subprocess
 import shutil
+import subprocess
 import tempfile
 import unittest
 
@@ -22,8 +22,17 @@ class WrapperInstallTests(unittest.TestCase):
             tools = target / "bin"
             tools.mkdir(parents=True)
             for name in [
-                "tcc-boot3", "elf64-to-m1", "m1-to-hex2", "hex2", "boot-ar", "m1-split",
-                "select-members", "ctor-table", "macho-layout", "synth-inject",
+                "macho-sign",
+                "tcc-boot3",
+                "elf64-to-m1",
+                "m1-to-hex2",
+                "hex2",
+                "boot-ar",
+                "m1-split",
+                "select-members",
+                "ctor-table",
+                "macho-layout",
+                "synth-inject",
             ]:
                 if name == missing:
                     continue
@@ -34,7 +43,8 @@ class WrapperInstallTests(unittest.TestCase):
             (target / "work/tinycc-tools/libc.M1").touch()
             sources = root / "sources"
             for name in [
-                "tcc-darwin/headers/stdio.h", "tcc-darwin/crt1-tcc-sysv.M1",
+                "tcc-darwin/headers/stdio.h",
+                "tcc-darwin/crt1-tcc-sysv.M1",
                 "bootstrap-c/tinycc-sysv-syscalls-amd64-darwin.M1",
                 "stage0-posix/M2libc/amd64/MACHO-amd64-lowdata.hex2",
             ]:
@@ -42,10 +52,10 @@ class WrapperInstallTests(unittest.TestCase):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.touch()
             (sources / "tcc-darwin/tcc-darwin-cc.sh").write_text(
-                '#!/bin/sh\n'
+                "#!/bin/sh\n"
                 'printf "#!/bin/sh\\nexit 42\\n" > "$3"\n'
                 'chmod +x "$3"\n'
-                f'exit {compiler_status}\n'
+                f"exit {compiler_status}\n"
             )
             scripts = root / "scripts"
             scripts.mkdir()
@@ -53,14 +63,22 @@ class WrapperInstallTests(unittest.TestCase):
                 shutil.copy(ROOT / "scripts" / name, scripts / name)
             (scripts / "check-tinycc-driver.sh").write_text(
                 'set -e\n"$1" hello.c -o hello\n'
-                'status=0\n./hello || status=$?\n'
+                "status=0\n./hello || status=$?\n"
                 'test "$status" = 42\necho "exit 42"\n'
             )
-            env = dict(os.environ, ROOT=str(root), TARGET=str(target), SOURCES=str(sources),
-                       PATH=f"{tools}:/usr/bin:/bin")
+            env = dict(
+                os.environ,
+                ROOT=str(root),
+                TARGET=str(target),
+                SOURCES=str(sources),
+                PATH=f"{tools}:/usr/bin:/bin",
+            )
             return subprocess.run(
                 ["/bin/sh", str(ROOT / "steps/44-tinycc-darwin-cc.sh")],
-                env=env, capture_output=True, text=True,
+                check=False,
+                env=env,
+                capture_output=True,
+                text=True,
             )
 
     def test_complete_driver_with_spaces_in_prefix(self):

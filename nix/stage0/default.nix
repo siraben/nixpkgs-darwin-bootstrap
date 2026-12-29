@@ -24,6 +24,24 @@ let
           p: p == file || startsWith (p + "/") file || (kind == "directory" && startsWith (file + "/") p)
         ) paths;
     };
+  # Select the same ordered recipes and outputs that build.sh reads.
+  rows = builtins.filter builtins.isString (
+    builtins.split "\n" (builtins.readFile ../../steps/manifest)
+  );
+  parse =
+    line:
+    let
+      parts = builtins.match "([^ #]+) +([^ ]+)( +(.+))?" line;
+      outputs = builtins.elemAt parts 3;
+    in
+    assert parts != null;
+    {
+      script = builtins.head parts + ".sh";
+      group = builtins.elemAt parts 1;
+      outputs = if outputs == null then "" else outputs;
+    };
+  recipes = map parse (builtins.filter (s: s != "" && !startsWith "#" s) rows);
+  stepsFor = group: builtins.filter (r: r.group == group) recipes;
   stage =
     name:
     {
@@ -38,11 +56,20 @@ let
       inherit
         name
         system
-        steps
         seed
         parents
         ;
-      inputs = source "${name}-inputs" (files ++ (map (s: "steps/" + s) steps));
+      steps =
+        assert steps != [ ];
+        builtins.concatStringsSep "\n" (map (r: "${r.script} ${r.outputs}") steps);
+      inputs = source "${name}-inputs" (
+        files
+        ++ [
+          "scripts/run-bootstrap-step.sh"
+          "scripts/sign-bootstrap-tools.sh"
+        ]
+        ++ (map (r: "steps/" + r.script) steps)
+      );
       builder = "/bin/sh";
       args = [ ./builder.sh ];
       __impureHostDeps = host.files ++ tools;
@@ -64,26 +91,11 @@ let
   full = rec {
     tools = stage "darwin-stage0-tools" {
       seed = raw;
-      steps = [
-        "02-hex1.sh"
-        "03-hex2.sh"
-        "04-catm.sh"
-        "05-m0.sh"
-        "06-macho-patcher-early.sh"
-        "07-cc-arch.sh"
-        "08-m2.sh"
-        "09-blood-elf-macho.sh"
-        "10-m1-0.sh"
-        "11-hex2-1.sh"
-        "12-m1.sh"
-        "13-hex2-linker.sh"
-        "14-kaem.sh"
-        "14b-boot-patch.sh"
-        "14c-m1-split.sh"
-      ];
+      steps = stepsFor "tools";
       files = m2 ++ [
         "scripts/build-m2-tool.sh"
         "scripts/check-cc-arch.sh"
+        "sources/tools/macho-sign.c"
         "scripts/check-kaem.sh"
         "scripts/check-m1-split.sh"
         "sources/hex1_AMD64_darwin.hex0"
@@ -114,14 +126,7 @@ let
         "mes-0.27.1.tar.gz"
         "nyacc-1.09.1.tar.gz"
       ];
-      steps = [
-        "15-mes-source.sh"
-        "16-m2-planet.sh"
-        "17-mes-m2-probe.sh"
-        "18-mes-m2.sh"
-        "19-nyacc.sh"
-        "20-mescc-trivial.sh"
-      ];
+      steps = stepsFor "mes";
       files = m2 ++ [
         "scripts/tarball-sha256s.sh"
         "scripts/tarballs.txt"
@@ -136,11 +141,7 @@ let
     libc = stage "darwin-stage0-libc" {
       parents = [ mes ];
       tools = host.mescc;
-      steps = [
-        "21-libc-mini.sh"
-        "24-libmescc.sh"
-        "25-libc.sh"
-      ];
+      steps = stepsFor "libc";
       files = libcFiles ++ [
         "scripts/pad-macho.sh"
         "sources/stage0-posix/M2libc/amd64/MACHO-amd64-lowdata.hex2"
@@ -149,16 +150,13 @@ let
     libc-tcc = stage "darwin-stage0-libc-tcc" {
       parents = [ libc ];
       tools = host.mescc;
-      steps = [ "26-libc-tcc.sh" ];
+      steps = stepsFor "libc-tcc";
       files = libcFiles;
     };
     tinycc-m1 = stage "darwin-stage0-tinycc-m1" {
       parents = [ mes ];
       tools = host.mescc;
-      steps = [
-        "22-tinycc-source.sh"
-        "23-tinycc-mescc-m1.sh"
-      ];
+      steps = stepsFor "tinycc-m1";
       files = [
         "scripts/mescc-tinycc.sh"
         "sources/tinycc"
@@ -172,25 +170,7 @@ let
         libc-tcc
       ];
       tools = host.objects;
-      steps = [
-        "27-tinycc-mescc-link.sh"
-        "28-tinycc-compile.sh"
-        "29-tinycc-self-object.sh"
-        "30-elf64-to-m1.sh"
-        "31-tinycc-elf-to-macho.sh"
-        "32-tinycc-self-m1.sh"
-        "33-tinycc-sysv-libc.sh"
-        "34-hex2-data-relocs.sh"
-        "35-tinycc-self-link.sh"
-        "36-tinycc-self-compile.sh"
-        "37-tinycc-boot1-object.sh"
-        "38-tinycc-boot1-link.sh"
-        "39-tinycc-boot2-object.sh"
-        "40-tinycc-boot2-link.sh"
-        "41-tinycc-boot3-object.sh"
-        "42-tinycc-boot3-link.sh"
-        "43-m1-to-hex2.sh"
-      ];
+      steps = stepsFor "tinycc";
       files = m2 ++ [
         "scripts/compile-tinycc.sh"
         "scripts/link-tinycc-m1.sh"
@@ -216,11 +196,7 @@ let
         "mpfr-2.4.2.tar.bz2"
         "mpc-0.8.1.tar.gz"
       ];
-      steps = [
-        "46-gcc46-source.sh"
-        "47-gcc46-darwin-src.sh"
-        "48-gcc46-all-gcc.sh"
-      ];
+      steps = stepsFor "gcc46-frontends";
       files = [
         "scripts/build-gcc46.sh"
         "scripts/boot-ranlib"
@@ -240,12 +216,7 @@ let
     gcc46 = stage "darwin-stage0-gcc46" {
       parents = [ gcc46-frontends ];
       tools = gccTools;
-      steps = [
-        "49-gcc46-libgcc.sh"
-        "50-gcc46-bootstrap.sh"
-        "52-gcc46-cxx-install.sh"
-        "52b-gcc46-libstdcxx.sh"
-      ];
+      steps = stepsFor "gcc46";
       files = [
         "scripts/boot-ranlib"
         "scripts/build-gcc46-libstdcxx.sh"
@@ -264,7 +235,7 @@ let
     make = stage "darwin-stage0-make" {
       parents = [ cc ];
       tools = host.driver ++ host.archives;
-      steps = [ "45-gnumake.sh" ];
+      steps = stepsFor "make";
       archives = [ "make-4.4.1.tar.gz" ];
       files = [
         "scripts/build-gnumake.sh"
@@ -278,16 +249,7 @@ let
     cc = stage "darwin-stage0-cc" {
       parents = [ tinycc ];
       tools = host.driver;
-      steps = [
-        "43b-tinycc-tools.sh"
-        "44-tinycc-darwin-cc.sh"
-        "44b-boot-ar.sh"
-        "44c-m1-split.sh"
-        "44d-select-members.sh"
-        "44e-ctor-table.sh"
-        "44f-macho-layout.sh"
-        "44g-synth-inject.sh"
-      ];
+      steps = stepsFor "cc";
       files = [
         "scripts/build-tinycc-tools.sh"
         "scripts/check-m1-split.sh"
@@ -296,7 +258,6 @@ let
         "scripts/link-tinycc-m1.sh"
         "scripts/pad-macho.sh"
         "scripts/rebuild-tinycc-tool.sh"
-        "scripts/sign-bootstrap-tools.sh"
         "sources/bootstrap-c/tinycc-sysv-libc.c"
         "sources/bootstrap-c/tinycc-sysv-syscalls-amd64-darwin.M1"
         "sources/stage0-posix/M2libc/amd64/MACHO-amd64-lowdata.hex2"

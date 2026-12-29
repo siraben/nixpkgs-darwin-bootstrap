@@ -1,0 +1,83 @@
+# Each row names a shell step, its standalone Nix stage, and any executables
+# to sign after installation. The shell driver runs all rows in order.
+
+# Reproduce the seed. Standalone Nix performs this check in the seed derivation.
+01-hex0                       seed
+
+# Assemble an assembler, a small C compiler and its support tools.
+02-hex1                       tools            hex1-darwin
+03-hex2                       tools            hex2-darwin
+04-catm                       tools            catm-darwin
+05-m0                         tools            M0-darwin
+06-macho-patcher-early        tools            macho-patcher
+07-cc-arch                    tools            cc_arch-darwin
+08-m2                         tools            M2-darwin
+09-blood-elf-macho            tools            blood-macho-0
+10-m1-0                       tools            M1-0
+11-hex2-1                     tools            hex2-1
+12-m1                         tools            M1
+13-hex2-linker                tools            hex2
+14-kaem                       tools            kaem
+14b-boot-patch                tools            boot-patch
+14c-m1-split                  tools            m1-split
+14d-macho-sign                tools            macho-sign
+
+# Build Mes and use its Scheme compiler to translate C.
+15-mes-source                 mes
+16-m2-planet                  mes              M2-Planet
+17-mes-m2-probe               mes
+18-mes-m2                     mes              mes-m2
+19-nyacc                      mes
+20-mescc-trivial              mes
+
+# Build TinyCC and its runtime. Nix can translate TinyCC alongside libc.
+21-libc-mini                  libc
+22-tinycc-source              tinycc-m1
+23-tinycc-mescc-m1            tinycc-m1
+24-libmescc                   libc
+25-libc                       libc
+26-libc-tcc                   libc-tcc
+
+# Let TinyCC compile itself until two generations match.
+27-tinycc-mescc-link          tinycc           tcc
+28-tinycc-compile             tinycc
+29-tinycc-self-object         tinycc
+30-elf64-to-m1                tinycc           elf64-to-m1
+31-tinycc-elf-to-macho        tinycc
+32-tinycc-self-m1             tinycc
+33-tinycc-sysv-libc           tinycc
+34-hex2-data-relocs           tinycc           hex2-data-relocs
+35-tinycc-self-link           tinycc           tcc-self
+36-tinycc-self-compile        tinycc
+37-tinycc-boot1-object        tinycc
+38-tinycc-boot1-link          tinycc           tcc-boot1
+39-tinycc-boot2-object        tinycc
+40-tinycc-boot2-link          tinycc           tcc-boot2
+41-tinycc-boot3-object        tinycc
+42-tinycc-boot3-link          tinycc           tcc-boot3
+43-m1-to-hex2                 tinycc           m1-to-hex2
+
+# Install the Darwin compiler driver. It signs its own links from here on.
+43b-tinycc-tools              cc               m1-split boot-ar select-members ctor-table macho-layout synth-inject
+44-tinycc-darwin-cc           cc
+44b-boot-ar                   cc
+44c-m1-split                  cc
+44d-select-members            cc
+44e-ctor-table                cc
+44f-macho-layout              cc
+44g-synth-inject              cc
+
+# Build make, then the last GCC that can be built with a C compiler.
+45-gnumake                    make
+46-gcc46-source               gcc46-frontends
+47-gcc46-darwin-src           gcc46-frontends
+48-gcc46-all-gcc              gcc46-frontends
+49-gcc46-libgcc               gcc46
+50-gcc46-bootstrap            gcc46
+52-gcc46-cxx-install          gcc46
+52b-gcc46-libstdcxx           gcc46
+
+# Use the C++ compiler to build GCC 10.
+53-gcc10-source               shell
+54-gcc10-configure            shell
+55-gcc10-all-gcc              shell

@@ -15,7 +15,7 @@ cp "$SOURCES/stage0-posix/M2libc/amd64/MACHO-amd64-lowdata.hex2" "$share/"
 cp "$TARGET/work/tinycc-tools/libc.M1" "$share/tinycc-sysv-libc.M1"
 cp "$ROOT/scripts/pad-macho.sh" "$out/libexec/"
 install "$ROOT/scripts/sign-bootstrap-tools.sh" "$out/libexec/sign"
-for tool in tcc-boot3 elf64-to-m1 m1-to-hex2 hex2 boot-ar m1-split \
+for tool in macho-sign tcc-boot3 elf64-to-m1 m1-to-hex2 hex2 boot-ar m1-split \
     select-members ctor-table macho-layout synth-inject; do
     test -x "$TARGET/bin/$tool" || { echo "missing driver tool $tool" >&2; exit 1; }
     ln -s "../../bin/$tool" "$out/libexec/$tool"

@@ -177,11 +177,13 @@ if rg -q 'GCC46_BOOTSTRAP_HOST_CC|host_compile_source|GCC46_CXX_REUSE_ALL_GCC_OB
 fi
 printf 'index\tstage\tscript\tsha256\n' > "$OUTPUT_DIR/shell-stages.tsv"
 index=0
-for step in "$ROOT"/steps/*.sh; do
+while read -r name _; do
+  case "$name" in ''|'#'*) continue ;; esac
+  step="$ROOT/steps/$name.sh"
   index=$((index + 1))
   printf '%s\t%s\t%s\t%s\n' "$index" "$(basename "$step" .sh)" "${step#"$ROOT/"}" \
     "$(shasum -a 256 "$step" | awk '{ print $1 }')" >> "$OUTPUT_DIR/shell-stages.tsv"
-done
+done < "$ROOT/steps/manifest"
 
 # Resolve all stages from one evaluation and one store snapshot.
 bundle=$(cd "$OUTPUT_DIR" && pwd)

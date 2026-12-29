@@ -1,6 +1,7 @@
 #!/bin/sh
 # No stdenv setup, Nixpkgs shell, host compiler or downloaded tool bundle.
 set -eu
+: "${out:?}" "${inputs:?}" "${steps:?}" "${parents?}" "${archives?}"
 export PATH="$out/bin:/usr/bin:/bin" LC_ALL=C
 export ROOT="$PWD" SOURCES="$inputs/sources" TARGET="$out"
 mkdir -p "$out/bin" "$out/share" "$out/work" tarballs
@@ -12,16 +13,18 @@ for archive in $archives; do
 done
 if [ -n "$seed" ]; then
     ln -s "$seed" "$out/bin/hex0"
-    printf '48 65 6c # comment\n6c 6f 0a\n' > hello.hex0
+    printf '48 65 6c # comment\n6c 6f 0a\n' >hello.hex0
     hex0 hello.hex0 hello
-    printf 'Hello\n' > expected
+    printf 'Hello\n' >expected
     cmp expected hello
 fi
 # Stages may share an ancestor. Never silently prefer one input over
 # another if the same relative path resolves to two different files.
 inherit_file() {
     if [ -e "$2" ]; then
-        test "$1" -ef "$2" || { echo "conflicting inputs at $2" >&2; exit 1; }
+        test "$1" -ef "$2" || {
+            echo "conflicting inputs at $2" >&2; exit 1
+        }
     else
         ln -s "$1" "$2"
     fi
@@ -42,12 +45,16 @@ for parent in $parents; do
     done
 done
 export BOOT_GCC46_JOBS="${NIX_BUILD_CORES:-1}"
-case "$BOOT_GCC46_JOBS" in 1|2) ;; *) BOOT_GCC46_JOBS=2 ;; esac
-export BOOT_MESCC_JOBS="$BOOT_GCC46_JOBS"
-for step in $steps; do
+case "$BOOT_GCC46_JOBS" in 1 | 2) ;; *) BOOT_GCC46_JOBS=2 ;; esac
+export BOOT_MESCC_JOBS="${NIX_BUILD_CORES:-1}"
+case "$BOOT_MESCC_JOBS" in 1 | 2 | 3 | 4) ;; *) BOOT_MESCC_JOBS=4 ;; esac
+export BOOT_SIGN_EXECUTABLES=1
+while read -r step outputs; do
     echo "== $step =="
-    /bin/sh "$inputs/steps/$step" </dev/null
-done
+    /bin/sh "$inputs/scripts/run-bootstrap-step.sh" "$inputs/steps/$step" "$outputs" </dev/null
+done <<EOF
+$steps
+EOF
 # Keep the generated C++ headers and static libraries used by g++.
 # The original GCC extraction and all configure scratch trees can go.
 rm -rf "$out/gcc46-source"

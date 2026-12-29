@@ -12,6 +12,7 @@
     "/bin/dd"
     "/bin/ln"
     "/bin/mkdir"
+    "/bin/mv"
     "/bin/rm"
     "/usr/bin/cmp"
     "/usr/bin/grep"
@@ -19,18 +20,15 @@
     "/usr/bin/wc"
   ];
   archives = [
-    "/bin/mv"
     "/usr/bin/bsdtar"
     "/usr/bin/openssl"
     "/usr/bin/tar"
     "/usr/bin/tail"
   ];
   mescc = [
-    "/bin/mv"
     "/usr/bin/tr"
   ];
   driver = [
-    "/bin/mv"
     "/usr/bin/basename"
     "/usr/bin/cksum"
     "/usr/bin/dirname"
