@@ -93,8 +93,9 @@ chmod +x bootstrap-path-check
 export LC_ALL=C MAKEFLAGS='' MFLAGS='' PATH="$PWD:$PATH"
 # Automake feeds this feature test through a pipe. Make copies stdin
 # into a temporary file, then expands a nested variable in the recipe.
+# Keep the redirection in the recipe so the shell supplies echo.
 # shellcheck disable=SC2016 # Make expands both dollar signs.
-printf 'key = value\nvalue = ok\nall:\n\t@echo $($(key))\n' | ./make -f - >stdin.out
+printf 'key = value\nvalue = ok\nall:\n\t@echo "$($(key))" > stdin.out\n' | ./make -f -
 grep -qx ok stdin.out
 if ! ./make -j2 -f bootstrap-smoke.mk >make-smoke.stdout 2>make-smoke.stderr; then
     cat make-smoke.stderr >&2
