@@ -90,6 +90,19 @@
           pkgs = pkgsFor system;
         in
         {
+          # Maintainer tools live outside the build graph.
+          checks = pkgs.mkShellNoCC {
+            packages = with pkgs; [
+              gitMinimal
+              llvmPackages_21.clang-tools
+              nixfmt
+              python3
+              ripgrep
+              ruff
+              shellcheck
+              shfmt
+            ];
+          };
           default = pkgs.mkShell {
             packages = [
               pkgs.cctools
