@@ -1,3 +1,5 @@
 # Stage0 source must remain native Git text: Nix git flakes do not apply LFS
 # smudge filters, so an LFS pointer makes a clean-source bootstrap fail.
 nix/hex0/sources/*.hex0 whitespace=-blank-at-eol
+# A blank context line in a unified diff consists of a single space.
+*.patch whitespace=-blank-at-eol

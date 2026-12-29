@@ -1,0 +1,182 @@
+--- a/kaem.run
++++ b/kaem.run
+@@ -24,5 +24,4 @@
+ mes_cpu=${mes_cpu:-x86}
+ stage0_cpu=${stage0_cpu:-x86}
+-blood_elf_flag=${blood_elf_flag:---little-endian}
+ 
+ mkdir -p m2
+@@ -36,19 +35,19 @@
+     -f ${srcdest}include/mes/lib-mini.h                 \
+     -f ${srcdest}include/mes/lib.h                      \
+-    -f ${srcdest}lib/linux/${mes_cpu}-mes-m2/crt1.c     \
++    -f ${srcdest}lib/darwin/${mes_cpu}-mes-m2/crt1.c     \
+     -f ${srcdest}lib/mes/__init_io.c                    \
+-    -f ${srcdest}lib/linux/${mes_cpu}-mes-m2/_exit.c    \
+-    -f ${srcdest}lib/linux/${mes_cpu}-mes-m2/_write.c   \
++    -f ${srcdest}lib/darwin/${mes_cpu}-mes-m2/_exit.c    \
++    -f ${srcdest}lib/darwin/${mes_cpu}-mes-m2/_write.c   \
+     -f ${srcdest}lib/mes/globals.c                      \
+     -f ${srcdest}lib/m2/cast.c                          \
+     -f ${srcdest}lib/stdlib/exit.c                      \
+     -f ${srcdest}lib/mes/write.c                        \
+-    -f ${srcdest}include/linux/${mes_cpu}/syscall.h     \
+-    -f ${srcdest}lib/linux/${mes_cpu}-mes-m2/syscall.c  \
++    -f ${srcdest}include/darwin/${mes_cpu}/syscall.h     \
++    -f ${srcdest}lib/darwin/${mes_cpu}-mes-m2/syscall.c  \
+     -f ${srcdest}lib/stub/__raise.c                     \
+-    -f ${srcdest}lib/linux/brk.c                        \
+-    -f ${srcdest}lib/linux/malloc.c                     \
++    -f ${srcdest}lib/darwin/brk.c                        \
++    -f ${srcdest}lib/darwin/malloc.c                     \
+     -f ${srcdest}lib/string/memset.c                    \
+-    -f ${srcdest}lib/linux/read.c                       \
++    -f ${srcdest}lib/darwin/read.c                       \
+     -f ${srcdest}lib/mes/fdgetc.c                       \
+     -f ${srcdest}lib/stdio/getchar.c                    \
+@@ -57,6 +56,6 @@
+     -f ${srcdest}include/errno.h                        \
+     -f ${srcdest}include/fcntl.h                        \
+-    -f ${srcdest}lib/linux/_open3.c                     \
+-    -f ${srcdest}lib/linux/open.c                       \
++    -f ${srcdest}lib/darwin/_open3.c                     \
++    -f ${srcdest}lib/darwin/open.c                       \
+     -f ${srcdest}lib/mes/mes_open.c                     \
+     -f ${srcdest}lib/string/strlen.c                    \
+@@ -97,30 +96,30 @@
+     -f ${srcdest}lib/mes/fdungetc.c                     \
+     -f ${srcdest}lib/posix/setenv.c                     \
+-    -f ${srcdest}lib/linux/access.c                     \
++    -f ${srcdest}lib/darwin/access.c                     \
+     -f ${srcdest}include/linux/m2/kernel-stat.h         \
+     -f ${srcdest}include/sys/stat.h                     \
+-    -f ${srcdest}lib/linux/chmod.c                      \
+-    -f ${srcdest}lib/linux/ioctl3.c                     \
++    -f ${srcdest}lib/darwin/chmod.c                      \
++    -f ${srcdest}lib/darwin/ioctl3.c                     \
+     -f ${srcdest}include/sys/ioctl.h                    \
+     -f ${srcdest}lib/m2/isatty.c                        \
+     -f ${srcdest}include/signal.h                       \
+-    -f ${srcdest}lib/linux/fork.c                       \
+-    -f ${srcdest}lib/m2/execve.c                        \
++    -f ${srcdest}lib/darwin/fork.c                       \
++    -f ${srcdest}lib/darwin/execve.c                        \
+     -f ${srcdest}lib/m2/execv.c                         \
+     -f ${srcdest}include/sys/resource.h                 \
+-    -f ${srcdest}lib/linux/wait4.c                      \
+-    -f ${srcdest}lib/linux/waitpid.c                    \
+-    -f ${srcdest}lib/linux/gettimeofday.c               \
+-    -f ${srcdest}lib/linux/clock_gettime.c              \
++    -f ${srcdest}lib/darwin/wait4.c                      \
++    -f ${srcdest}lib/darwin/waitpid.c                    \
++    -f ${srcdest}lib/darwin/gettimeofday.c               \
++    -f ${srcdest}lib/darwin/clock_gettime.c              \
+     -f ${srcdest}lib/m2/time.c                          \
+-    -f ${srcdest}lib/linux/_getcwd.c                    \
++    -f ${srcdest}lib/darwin/_getcwd.c                    \
+     -f ${srcdest}include/limits.h                       \
+     -f ${srcdest}lib/m2/getcwd.c                        \
+-    -f ${srcdest}lib/linux/dup.c                        \
+-    -f ${srcdest}lib/linux/dup2.c                       \
++    -f ${srcdest}lib/darwin/dup.c                        \
++    -f ${srcdest}lib/darwin/dup2.c                       \
+     -f ${srcdest}lib/string/strcmp.c                    \
+     -f ${srcdest}lib/string/memcmp.c                    \
+-    -f ${srcdest}lib/linux/uname.c                      \
+-    -f ${srcdest}lib/linux/unlink.c                     \
++    -f ${srcdest}lib/darwin/uname.c                      \
++    -f ${srcdest}lib/darwin/unlink.c                     \
+     -f ${srcdest}src/builtins.c                         \
+     -f ${srcdest}src/core.c                             \
+@@ -143,29 +142,2 @@
+     -f ${srcdest}src/vector.c                           \
+     -o m2/mes.M1
+-
+-blood-elf ${blood_elf_flag} --little-endian -f m2/mes.M1 -o m2/mes.blood-elf-M1
+-
+-M1                                                      \
+-    --architecture ${stage0_cpu}                        \
+-    --little-endian                                     \
+-    -f ${srcdest}lib/m2/${mes_cpu}/${mes_cpu}_defs.M1   \
+-    -f ${srcdest}lib/${mes_cpu}-mes/${mes_cpu}.M1       \
+-    -f ${srcdest}lib/linux/${mes_cpu}-mes-m2/crt1.M1    \
+-    -f m2/mes.M1                                        \
+-    -f m2/mes.blood-elf-M1                              \
+-    -o m2/mes.hex2
+-
+-mkdir -p bin
+-hex2                                                    \
+-    --architecture ${stage0_cpu}                        \
+-    --little-endian                                     \
+-    --base-address 0x1000000                            \
+-    -f ${srcdest}lib/m2/${mes_cpu}/ELF-${mes_cpu}.hex2  \
+-    -f m2/mes.hex2                                      \
+-    -o bin/mes-m2
+-
+-echo Running mes-m2
+-GUILE_LOAD_PATH=${srcdest}mes/module:${srcdest}module
+-./bin/mes-m2 -c "(display 'Hello,M2-mes!) (newline)"
+-GUILE_LOAD_PATH=/fubar
+-cp bin/mes-m2 bin/mes
+--- a/lib/mes/__assert_fail.c
++++ b/lib/mes/__assert_fail.c
+@@ -26,9 +26,10 @@
+                char const *function)
+ {
+-  if (file && *file)
+-    {
+-      eputs (file);
+-      eputs (":");
+-    }
++  if (file)
++    if (*file)
++      {
++        eputs (file);
++        eputs (":");
++      }
+   if (line)
+     {
+@@ -36,9 +37,10 @@
+       eputs (":");
+     }
+-  if (function && *function)
+-    {
+-      eputs (function);
+-      eputs (":");
+-    }
++  if (function)
++    if (*function)
++      {
++        eputs (function);
++        eputs (":");
++      }
+   eputs ("assert fail: ");
+   eputs (msg);
+--- a/scripts/mescc.scm.in
++++ b/scripts/mescc.scm.in
+@@ -29,8 +29,5 @@
+                         (cdr (string-split %host-type #\-)))))))
+ 
+-(define %prefix (or (getenv "MES_PREFIX")
+-                      (if (string-prefix? "@prefix" "@prefix@")
+-                          ""
+-                          "@prefix@")))
++(define %prefix (getenv "MES_PREFIX"))
+ 
+ (define %includedir (or (getenv "includedir")
+@@ -40,12 +37,7 @@
+                     (string-append %prefix "/lib")))
+ 
+-(define %version (if (string-prefix? "@VERSION" "@VERSION@") "git"
+-                     "@VERSION@"))
+-
+-(define %arch (if (string-prefix? "@mes_cpu" "@mes_cpu@") %arch
+-                  "@mes_cpu@"))
+-
+-(define %kernel (if (string-prefix? "@mes_kernel" "@mes_kernel@") %kernel
+-                    "@mes_kernel@"))
++(define %version "0.27.1")
++(define %arch "x86_64")
++(define %kernel "darwin")
+ 
+ (setenv "%prefix" %prefix)

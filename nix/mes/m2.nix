@@ -2,7 +2,6 @@
   darwin,
   lib,
   mesNyacc,
-  mesVersion,
   nyaccVersion,
   hex2,
   mes-source,
@@ -19,12 +18,7 @@ runCommand "mes-m2" { } ''
   cp ${mes-macho-link-probe}/share/darwin-bootstrap/mes-m2 $out/bin/mes-m2
   chmod 555 $out/bin/mes-m2
 
-  sed \
-    -e 's|@prefix@|${mes-source}|g' \
-    -e 's|@VERSION@|${mesVersion}|g' \
-    -e 's|@mes_cpu@|x86_64|g' \
-    -e 's|@mes_kernel@|darwin|g' \
-    ${mes-source}/scripts/mescc.scm.in > $out/bin/mescc.scm
+  cp ${mes-source}/scripts/mescc.scm.in $out/bin/mescc.scm
   chmod 444 $out/bin/mescc.scm
 
   cp ${root + "/mes/fixtures/m2-trivial.c"} trivial.c

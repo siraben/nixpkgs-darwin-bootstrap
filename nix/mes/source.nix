@@ -1,14 +1,10 @@
 {
-  arch,
-  darwin,
-  lib,
+  boot-patch,
   mesDarwinConfigH,
   mesTarball,
   mesVersion,
   mkDarwin,
-  mes-source,
   root,
-  source,
   ...
 }:
 mkDarwin {
@@ -33,12 +29,14 @@ mkDarwin {
     cp $out/include/darwin/x86_64/kernel-stat.h $out/include/arch/kernel-stat.h
     cp $out/include/darwin/x86_64/signal.h $out/include/arch/signal.h
     cp $out/include/darwin/x86_64/syscall.h $out/include/arch/syscall.h
-    bash ${root + "/scripts/mes/patch-assert-fail.sh"}
+    # Stop before the ELF link, use Darwin syscalls and make the MesCC
+    # prefix a runtime input. M2-Planet also needs nested assertion guards.
+    ${boot-patch}/bin/boot-patch -d "$out" -p1 < ${../patches/mes-darwin-bootstrap.patch}
 
     install -Dm644 ${root + "/mes/fixtures/darwin-mes-next.txt"} \
       $out/share/darwin-bootstrap/darwin-mes-next.txt
 
-    test -f $out/kaem.x86_64
+    test -f $out/kaem.run
     test -f $out/scripts/mescc.scm.in
     test -f $out/lib/darwin/x86_64-mes-m2/crt1.M1
     test -f $out/include/darwin/x86_64/syscall.h

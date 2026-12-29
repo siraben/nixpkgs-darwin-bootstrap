@@ -1,11 +1,7 @@
 #!/bin/sh
 ## 14-kaem — build kaem, the stage0 mini-shell.
 ##
-## kaem runs simple command scripts with variable expansion (the
-## interpreter stage0/live-bootstrap use for orchestration).  In this
-## track the steps/ scripts run under Apple /bin/sh and no later step
-## invokes target/bin/kaem; step 17 runs mes's kaem.run under /bin/sh.
-## Building it completes the mescc-tools set from chain-built parts.
+## Step 17 runs the prepared Mes build script with this shell.
 ##
 ## Runs:     M2-darwin (step 08), M1 (step 12), hex2 (step 13),
 ##           macho-patcher (step 06); Apple dd, chmod, install, grep,

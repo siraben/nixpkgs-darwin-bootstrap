@@ -1,33 +1,7 @@
 #!/bin/sh
-## 15-mes-source — stage the GNU Mes source tree for the Darwin path.
-##
-## Mes provides the Scheme interpreter (mes-m2, step 18) and the mescc
-## C compiler (steps 20-21) that carry the chain from M2-Planet-class
-## C to tinycc.  This step extracts the pinned mes-0.27.1 tarball,
-## layers the committed Darwin-specific include/ and lib/ files over
-## it, writes include/mes/config.h (the file upstream configure would
-## generate; content matches packages.nix's mesDarwinConfigH), points
-## include/arch/ at the darwin/x86_64 headers, and rewrites
-## lib/mes/__assert_fail.c via a helper script.
-##
-## Runs:     Apple tar, mv, chmod, cp, mkdir, cat, test, grep;
-##           /bin/sh runs scripts/phase13-patch-assert-fail.sh, which
-##           runs host /usr/bin/perl.
-## Inputs:   tarballs/mes-0.27.1.tar.gz (fetched against a pinned
-##           SHA-256 by scripts/fetch-sources.sh),
-##           sources/mes-darwin/{include,lib},
-##           scripts/phase13-patch-assert-fail.sh.
-## Outputs:  target/mes-source (full prepared tree; consumed by steps
-##           17, 18, 20, 21 and later).
-## Verifies: presence checks for the files later steps consume
-##           (kaem.run, mescc.scm.in, the Darwin crt1.M1 and arch
-##           headers) and content greps on the generated config.h.
-## Trust:    host /usr/bin/perl edits C source here (splits `&&`
-##           conditions in __assert_fail.c into nested ifs for
-##           M2-Planet-class compilers) — a host-tool source
-##           transformation, part of the documented trust boundary in
-##           build.sh.  The tarball is upstream release text pinned
-##           by hash.
+# Stage Mes 0.27.1 with the Darwin headers, syscall layer and configuration.
+# boot-patch prepares the MesCC entry point, selects the Darwin sources in
+# kaem.run and avoids short-circuit assumptions in __assert_fail.
 set -eu
 . "$ROOT/scripts/tarball-sha256s.sh"
 
@@ -81,13 +55,12 @@ cp "$out/include/darwin/x86_64/kernel-stat.h" "$out/include/arch/kernel-stat.h"
 cp "$out/include/darwin/x86_64/signal.h"      "$out/include/arch/signal.h"
 cp "$out/include/darwin/x86_64/syscall.h"     "$out/include/arch/syscall.h"
 
-## Host perl rewrite of lib/mes/__assert_fail.c (see Trust above).
-/bin/sh "$ROOT/scripts/phase13-patch-assert-fail.sh" "$out"
+boot-patch -d "$out" -p1 < "$SOURCES/mes-darwin/bootstrap.patch"
 
 ## Sanity checks (same as the Nix recipe): the exact files steps 17,
 ## 18, and 20 consume must exist, and config.h must carry the version
 ## and typedefs written above.
-test -f "$out/kaem.x86_64"
+test -f "$out/kaem.run"
 test -f "$out/scripts/mescc.scm.in"
 test -f "$out/lib/darwin/x86_64-mes-m2/crt1.M1"
 test -f "$out/include/darwin/x86_64/syscall.h"

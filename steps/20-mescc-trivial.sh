@@ -1,31 +1,6 @@
 #!/bin/sh
-## 20-mescc-trivial — instantiate mescc.scm and compile a trivial C
-## file with it, validating the mes-m2 + mescc + nyacc pipeline
-## end-to-end before the libc build (step 21) relies on it.
-##
-## mescc is mes's C compiler written in Scheme.  This step fills in
-## the @prefix@/@VERSION@/@mes_cpu@/@mes_kernel@ placeholders in
-## upstream scripts/mescc.scm.in (the substitution upstream configure
-## would perform; mirrors mes/m2.nix's sed pipeline), then runs
-## mes-m2 on the resulting mescc.scm to compile a one-line C fixture
-## to M1 assembly.
-##
-## Runs:     Apple sed performs the placeholder substitution (host
-##           text edit, configure-style); mes-m2 (step 18) runs
-##           mescc.scm with nyacc (step 19) on the load path; Apple
-##           cp, chmod, install, test, grep.
-## Inputs:   target/mes-source/scripts/mescc.scm.in (step 15),
-##           target/nyacc/share/nyacc-1.09.1 (step 19),
-##           sources/mes-fixtures/m2-trivial.c (committed fixture:
-##           `int main () { return 0; }`).
-## Outputs:  target/share/mescc-trivial/{mescc.scm,trivial.M1,
-##           mescc-trivial.stdout,mescc-trivial.stderr}; step 21 and
-##           later phases reuse the staged mescc.scm.
-## Verifies: trivial.M1 is non-empty and contains a `main` label —
-##           the interpreter parsed C via nyacc and emitted M1.
-## Trust:    host sed rewrites placeholder strings in Scheme source;
-##           C-to-M1 translation is done by chain-built mes-m2 +
-##           mescc.scm.  /bin/sh orchestrates.
+# Test the prepared MesCC entry point on one C file. All MesCC calls pass
+# MES_PREFIX at execution time so the Scheme source is independent of TARGET.
 set -eu
 
 mes_source="$TARGET/mes-source"
@@ -37,12 +12,7 @@ cd "$work"
 
 ## Install mescc.scm with @prefix@/@VERSION@/etc. substituted (mirrors
 ## mes/m2.nix's sed pipeline).
-sed \
-    -e "s|@prefix@|$mes_source|g" \
-    -e "s|@VERSION@|0.27.1|g" \
-    -e "s|@mes_cpu@|x86_64|g" \
-    -e "s|@mes_kernel@|darwin|g" \
-    "$mes_source/scripts/mescc.scm.in" > mescc.scm
+cp "$mes_source/scripts/mescc.scm.in" mescc.scm
 chmod 444 mescc.scm
 
 ## Compile m2-trivial.c → trivial.M1 via mes-m2 driving mescc.scm.

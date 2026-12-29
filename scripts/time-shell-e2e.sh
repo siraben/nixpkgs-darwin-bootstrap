@@ -77,7 +77,6 @@ benchmark_record_input_tree "$LOGDIR/shell-input-files.tsv" \
   "$ROOT/scripts/gcc10-link-cc1.sh" \
   "$ROOT/scripts/gcc10-relink-xgcc.sh" \
   "$ROOT/scripts/gxx-cpp" \
-  "$ROOT/scripts/phase13-patch-assert-fail.sh" \
   "$ROOT/scripts/phase39-patch-job.sh" \
   "$ROOT/scripts/tarballs.txt" \
   "$ROOT/scripts/tarball-sha256s.sh" \
