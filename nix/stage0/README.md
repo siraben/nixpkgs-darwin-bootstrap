@@ -18,10 +18,24 @@ scripts/nix-stage0.sh make libc --max-jobs 2 -L
 ```
 
 The default system is `x86_64-darwin`. Apple silicon requires Rosetta and
-Nix support for that system. To exercise the independent native seed on
-Apple silicon, run `scripts/nix-stage0.sh --argstr system aarch64-darwin raw`.
-The `raw` derivation builds directly with the seed. Subsequent stages use
-the Darwin shell to drive the same recipes as `build.sh`.
+Nix support for that system. After the Intel seed the Darwin shell drives
+the same recipes as `build.sh`.
+
+## Native Apple silicon
+
+```sh
+python3 scripts/audit-stage0.py --system aarch64-darwin
+scripts/nix-stage0.sh --argstr system aarch64-darwin raw hex1 -L
+```
+
+Here the seed reassembles itself and the resulting hex0 builds hex1.
+Each builder accepts an input listing and an output filename. The listings
+describe little-endian arm64 instructions, including branch displacements.
+The common Mach-O header and ad-hoc signature are text as well. Nix supplies
+the zeros through the 16 KiB page boundary. Darwin checks the embedded
+page digest on execution. This checks integrity, not the source's behavior.
+
+## Intel stages
 
 | Output | Recipes | Input |
 | --- | --- | --- |

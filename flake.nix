@@ -14,12 +14,9 @@
       ];
       forAllSystems = nixpkgs.lib.genAttrs systems;
       pkgsFor = system: import nixpkgs { inherit system; };
-      ## The trusted chain is x86_64-darwin/amd64 and runs under Rosetta 2 on
-      ## Apple Silicon; there is no native aarch64 chain yet.  Map
-      ## aarch64-darwin to the x86_64-darwin package set so `.#default` and
-      ## every `.#packages.aarch64-darwin.*` attr builds the real chain under
-      ## Rosetta instead of evaluating x86_64-only phases as null.  Building on
-      ## Apple Silicon needs `extra-platforms = x86_64-darwin` in nix.conf.
+      # Default packages still target Intel. Apple silicon needs Rosetta
+      # and extra-platforms = x86_64-darwin for those builds. The native
+      # outputs below use their own seed and never pass through pkgsFor.
       chainSystem = system: if system == "aarch64-darwin" then "x86_64-darwin" else system;
       bootstrapFor =
         system:
@@ -41,6 +38,7 @@
         system:
         let
           b = bootstrapFor system;
+          native = import ./nix/stage0 { inherit system; };
           semantic = nixpkgs.lib.optionalAttrs (b.hex1 != null) {
             "stage0-posix/hex1"             = b.hex1;
             "stage0-posix/hex2"             = b.hex2-0;
@@ -147,6 +145,9 @@
           mes-nyacc                  = b.mesNyacc;
           tinycc-bootstrappable-src  = b.tinyccBootstrappableSrc;
           tinycc-mes-src             = b.tinyccMesSrc;
+        } // nixpkgs.lib.optionalAttrs (system == "aarch64-darwin") {
+          native-hex0 = native.raw;
+          native-hex1 = native.hex1;
         }
       );
 

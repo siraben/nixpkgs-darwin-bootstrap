@@ -16,7 +16,9 @@ MAKE = "make-4.4.1.tar.gz"
 NYACC = "nyacc-1.09.1.tar.gz"
 # Explicit direct edges, including fixed-output sources. In particular there
 # is no implicit allowance for a "bootstrap" package, compiler or shell.
+NATIVE = {"darwin-stage0-hex1-aarch64": ("hex0-raw", "hex1.hex0")}
 EDGES = {
+    **{name: {parent} for name, (parent, _) in NATIVE.items()},
     "hex0-raw": set(),
     MES: set(),
     MAKE: set(),
@@ -100,6 +102,23 @@ def audit(data, target, system):
                   f"wrong pin for {name}")
             continue
         check(drv["system"] == system, f"unexpected platform for {name}")
+        if name in NATIVE or name == "hex0-raw":
+            check(host == {"/usr/lib/libSystem.B.dylib"}, f"{name} uses extra host tools")
+            check(len(drv["args"]) == 2, f"unexpected assembler arguments for {name}")
+        if name in NATIVE:
+            parent = graph[store_path(next(iter(deps)))]
+            check(system == "aarch64-darwin" and drv["builder"] == parent["env"]["out"],
+                  f"unexpected native assembler for {name}")
+            listing = store_path(drv["args"][0])
+            check(sources == {listing}, f"unexpected inputs for {name}")
+            native = ROOT / "nix/stage0/aarch64"
+            body = (native / NATIVE[name][1]).read_text()
+            text = listing.read_text()
+            check(text.startswith((native / "header.hex0").read_text() + "\n" + body + "\n")
+                  and (native / "signature.hex0").read_text() in text and "\0" not in text,
+                  f"unexpected native source for {name}")
+            files[name] = 1
+            continue
         if name == "hex0-raw":
             seed = store_path(drv["builder"])
             listing = store_path(drv["args"][0])
@@ -124,12 +143,13 @@ def audit(data, target, system):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("stage", nargs="?", default="make")
+    parser.add_argument("stage", nargs="?")
     parser.add_argument("--system", choices=SEEDS, default="x86_64-darwin")
     args = parser.parse_args()
+    stage = args.stage or ("hex1" if args.system == "aarch64-darwin" else "make")
     target = Path(subprocess.check_output([
         "nix-instantiate", str(ROOT / "nix/stage0"), "--argstr", "system", args.system,
-        "-A", args.stage,
+        "-A", stage,
     ], text=True).strip())
     data = json.loads(subprocess.check_output(["nix", "derivation", "show", "--recursive", target]))
     print(json.dumps(audit(data, target, args.system), indent=2, sort_keys=True))

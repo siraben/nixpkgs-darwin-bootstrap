@@ -6,12 +6,11 @@
 ## it and dd pads to the LINKEDIT vmaddr (0x1000000) at build time.  Output
 ## runs unsigned in the Nix sandbox on x86_64 (verified empirically).
 {
-  darwin,
   hex0,
   hostPlatform,
   mkDarwin,
+  runCommand,
   root,
-  stage0Sources,
   ...
 }:
 
@@ -63,50 +62,11 @@ if hostPlatform.isx86_64 then
     };
   }
 else if hostPlatform.isAarch64 then
-  mkDarwin {
-    pname = "hex1";
-    buildPhase = ''
-      runHook preBuild
-
-      awk 'seen { print } /^#:ELF_text/ { seen = 1 }' \
-        ${stage0Sources}/AArch64/hex1_AArch64.hex0 > hex1-body.hex0
-
-      bash ${root + "/scripts/stage0/aarch64-hex1-darwin.sh"}
-
-      grep -v '^:' ${root + "/M2libc"}/aarch64/MACHO-aarch64.hex2 > hex1-darwin.hex0
-      cat hex1-body.hex0 >> hex1-darwin.hex0
-
-      ${hex0}/bin/hex0 hex1-darwin.hex0 hex1-darwin
-
-      currentSize="$(wc -c < hex1-darwin | tr -d ' ')"
-      if [ "$currentSize" -gt 16777216 ]; then
-        echo "phase1 hex1 candidate exceeds reserved __TEXT before __LINKEDIT" >&2
-        exit 1
-      fi
-
-      dd if=/dev/zero of=hex1-darwin bs=1 count=1 seek=16777215 conv=notrunc
-      chmod +x hex1-darwin
-
-      source ${darwin.signingUtils}
-      sign hex1-darwin
-
-      runHook postBuild
-    '';
-
-    installPhase = ''
-      runHook preInstall
-      install -Dm755 hex1-darwin $out/bin/hex1-darwin
-      install -Dm644 hex1-darwin.hex0 $out/share/darwin-bootstrap/hex1_AArch64_darwin.hex0
-      install -Dm644 hex1-body.hex0 $out/share/darwin-bootstrap/hex1_AArch64_darwin_body.hex0
-      install -Dm644 ${root + "/stage0-posix/fixtures/hex1-darwin-readme.txt"} \
-        $out/share/darwin-bootstrap/README
-      runHook postInstall
-    '';
-
-    meta = {
-      description = "Signed Darwin Mach-O hex1 candidate";
-      platforms = [ "aarch64-darwin" ];
-    };
-  }
+  let
+    native = import ../stage0 { system = "aarch64-darwin"; };
+  in
+  runCommand "hex1-aarch64-darwin" { } ''
+    install -Dm755 ${native.hex1} "$out/bin/hex1-darwin"
+  ''
 else
   null

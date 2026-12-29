@@ -1,0 +1,182 @@
+# _start:
+# x19 input, x20 output. Darwin LC_MAIN supplies argc, argv in x0, x1.
+1f 0c 00 f1  # cmp x0, #3
+81 10 00 54  # b.ne fail
+f5 03 01 aa  # mov x21, x1
+a0 06 40 f9  # ldr x0, [x21, #8]
+01 00 80 d2  # mov x1, #0
+02 00 80 d2  # mov x2, #0
+b0 00 80 d2  # mov x16, #5
+01 10 00 d4  # svc #0x80
+a2 0f 00 54  # b.cs fail
+f3 03 00 aa  # mov x19, x0
+a0 0a 40 f9  # ldr x0, [x21, #16]
+21 c0 80 d2  # mov x1, #0x601
+02 38 80 d2  # mov x2, #0x1c0
+b0 00 80 d2  # mov x16, #5
+01 10 00 d4  # svc #0x80
+c2 0e 00 54  # b.cs fail
+f4 03 00 aa  # mov x20, x0
+# One stack slot for I/O followed by 256 zeroed label entries.
+ff 43 20 d1  # sub sp, sp, #2064
+f5 43 00 91  # add x21, sp, #16
+00 20 80 d2  # mov x0, #256
+
+# zero:
+00 04 00 d1  # sub x0, x0, #1
+bf 7a 20 f8  # str xzr, [x21, x0, lsl #3]
+c0 ff ff b5  # cbnz x0, zero
+16 00 80 d2  # mov x22, #0
+
+# pass:
+# x22 = 0 for label collection, 1 for emission.
+# x23 = next output offset. x24 = pending high nibble or -1.
+17 00 80 d2  # mov x23, #0
+18 00 80 92  # mov x24, #-1
+
+# next:
+4c 00 00 94  # bl read_byte
+1f 04 00 b1  # cmp x0, #-1
+00 0b 00 54  # b.eq end_pass
+1f 80 00 f1  # cmp x0, #32
+89 ff ff 54  # b.ls next
+1f 8c 00 f1  # cmp x0, #35
+e0 02 00 54  # b.eq comment
+1f ec 00 f1  # cmp x0, #59
+a0 02 00 54  # b.eq comment
+1f e8 00 f1  # cmp x0, #58
+60 03 00 54  # b.eq define
+1f f8 01 f1  # cmp x0, #126
+00 04 00 54  # b.eq branch
+01 c0 00 51  # sub w1, w0, #48
+3f 24 00 71  # cmp w1, #9
+c9 00 00 54  # b.ls nibble
+00 00 1b 32  # orr w0, w0, #32
+01 84 01 51  # sub w1, w0, #97
+3f 14 00 71  # cmp w1, #5
+08 0b 00 54  # b.hi fail
+21 28 00 11  # add w1, w1, #10
+
+# nibble:
+1f 07 00 b1  # cmp x24, #-1
+61 00 00 54  # b.ne pair
+f8 03 01 aa  # mov x24, x1
+e8 ff ff 17  # b next
+
+# pair:
+20 10 18 aa  # orr x0, x1, x24, lsl #4
+18 00 80 92  # mov x24, #-1
+22 00 80 d2  # mov x2, #1
+1a 00 00 14  # b emit
+
+# comment:
+2f 00 00 94  # bl read_byte
+1f 04 00 b1  # cmp x0, #-1
+60 07 00 54  # b.eq end_pass
+1f 28 00 f1  # cmp x0, #10
+e0 fb ff 54  # b.eq next
+1f 34 00 f1  # cmp x0, #13
+41 ff ff 54  # b.ne comment
+dc ff ff 17  # b next
+
+# define:
+1f 00 00 94  # bl slot
+56 fb ff b5  # cbnz x22, next
+01 00 40 f9  # ldr x1, [x0]
+61 08 00 b5  # cbnz x1, fail
+e1 06 00 91  # add x1, x23, #1
+01 00 00 f9  # str x1, [x0]
+d5 ff ff 17  # b next
+
+# branch:
+# ~x emits the low 24 bits of a word displacement from this PC.
+# The following literal byte supplies B/BL and the two sign bits.
+18 00 00 94  # bl slot
+62 00 80 d2  # mov x2, #3
+16 01 00 b4  # cbz x22, emit
+00 00 40 f9  # ldr x0, [x0]
+60 07 00 b4  # cbz x0, fail
+00 04 00 d1  # sub x0, x0, #1
+00 00 17 cb  # sub x0, x0, x23
+1f 04 40 f2  # tst x0, #3
+e1 06 00 54  # b.ne fail
+00 fc 42 93  # asr x0, x0, #2
+
+# emit:
+f7 02 02 8b  # add x23, x23, x2
+36 f9 ff b4  # cbz x22, next
+e0 03 00 f9  # str x0, [sp]
+
+# write_bytes:
+e0 03 14 aa  # mov x0, x20
+e1 03 00 91  # mov x1, sp
+90 00 80 d2  # mov x16, #4
+01 10 00 d4  # svc #0x80
+83 00 00 54  # b.cc written
+1f 10 00 f1  # cmp x0, #4
+40 ff ff 54  # b.eq write_bytes
+2b 00 00 14  # b fail
+
+# written:
+1f 00 02 eb  # cmp x0, x2
+21 05 00 54  # b.ne fail
+bd ff ff 17  # b next
+
+# slot:
+1f 07 00 b1  # cmp x24, #-1
+c1 04 00 54  # b.ne fail
+f9 03 1e aa  # mov x25, x30
+05 00 00 94  # bl read_byte
+1f 84 00 f1  # cmp x0, #33
+4b 04 00 54  # b.lt fail
+a0 0e 00 8b  # add x0, x21, x0, lsl #3
+20 03 5f d6  # ret x25
+
+# read_byte:
+e0 03 13 aa  # mov x0, x19
+e1 03 00 91  # mov x1, sp
+22 00 80 d2  # mov x2, #1
+70 00 80 d2  # mov x16, #3
+01 10 00 d4  # svc #0x80
+83 00 00 54  # b.cc read_ok
+1f 10 00 f1  # cmp x0, #4
+20 ff ff 54  # b.eq read_byte
+17 00 00 14  # b fail
+
+# read_ok:
+60 00 00 b4  # cbz x0, eof
+e0 03 40 39  # ldrb w0, [sp]
+c0 03 5f d6  # ret
+
+# eof:
+00 00 80 92  # mov x0, #-1
+c0 03 5f d6  # ret
+
+# end_pass:
+1f 07 00 b1  # cmp x24, #-1
+01 02 00 54  # b.ne fail
+36 01 00 b5  # cbnz x22, done
+e0 03 13 aa  # mov x0, x19
+01 00 80 d2  # mov x1, #0
+02 00 80 d2  # mov x2, #0
+f0 18 80 d2  # mov x16, #199
+01 10 00 d4  # svc #0x80
+22 01 00 54  # b.cs fail
+36 00 80 d2  # mov x22, #1
+9a ff ff 17  # b pass
+
+# done:
+e0 03 14 aa  # mov x0, x20
+d0 00 80 d2  # mov x16, #6
+01 10 00 d4  # svc #0x80
+62 00 00 54  # b.cs fail
+00 00 80 d2  # mov x0, #0
+02 00 00 14  # b exit_process
+
+# fail:
+20 00 80 d2  # mov x0, #1
+
+# exit_process:
+30 00 80 d2  # mov x16, #1
+01 10 00 d4  # svc #0x80
+00 00 20 d4  # brk #0

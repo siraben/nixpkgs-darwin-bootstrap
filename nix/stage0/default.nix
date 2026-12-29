@@ -259,4 +259,4 @@ let
     };
   };
 in
-{ inherit raw; } // (if system == "x86_64-darwin" then full else { })
+{ inherit raw; } // (if system == "x86_64-darwin" then full else import ./aarch64 { inherit raw; })
