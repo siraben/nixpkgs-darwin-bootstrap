@@ -78,6 +78,7 @@ let
     };
 
   m2 = [
+    "scripts/build-m2-tool.sh"
     "sources/stage0-posix"
     "nix/M2libc/amd64"
     "scripts/pad-macho.sh"
@@ -104,7 +105,6 @@ let
       seed = raw;
       steps = stepsFor "tools";
       files = m2 ++ [
-        "scripts/build-m2-tool.sh"
         "scripts/check-boot-patch.sh"
         "scripts/check-cc-arch.sh"
         "sources/tools/macho-sign.c"
@@ -194,7 +194,6 @@ let
           "scripts/compile-tinycc.sh"
           "scripts/tinycc-generation.sh"
           "sources/bootstrap-c/hex2-data-relocs.c"
-          "scripts/build-m2-tool.sh"
           "sources/tools/elf64-to-m1.c"
           "sources/tinycc-fixtures"
           "nix/bootstrap/elf64-to-m1.c"

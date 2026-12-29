@@ -82,7 +82,8 @@ in
     ];
   };
   cc-arch-helper = helper "cc-arch-helper" "phase4-cc-arch-helper" ''
-    /bin/sh "$ROOT/scripts/build-m2-tool.sh" phase4-cc-arch-helper \
+    . "$ROOT/scripts/build-m2-tool.sh"
+    build_m2_tool phase4-cc-arch-helper -f \
       ${../bootstrap/phase4-amd64-cc-arch.c}
   '';
   macho-patcher = helper "macho-patcher" "macho-patcher" ''
