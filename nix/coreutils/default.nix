@@ -23,6 +23,9 @@ runCommand "coreutils-${coreutilsVersion}" { inherit coreutilsPatches; } ''
     for patch_file in $coreutilsPatches; do
       ${boot-patch}/bin/boot-patch -p1 < "$patch_file"
     done
+    # The natural-language date grammar needs Bison. Keep numeric UTC
+    # timestamps and reject -d instead of silently using the epoch.
+    ${boot-patch}/bin/boot-patch -p0 < ${../patches/coreutils-touch.patch}
     ${boot-patch}/bin/boot-patch -p0 < ${../patches/coreutils-hash-no-float.patch}
 
     : > config.h
@@ -67,6 +70,14 @@ runCommand "coreutils-${coreutilsVersion}" { inherit coreutilsPatches; } ''
     for program in "$out"/bin/*; do
       test -x "$program"
     done
+    "$out/bin/touch" -t 200002291234.56 leap-day
+    test "$(stat -c %Y leap-day)" = 951827696
+    if "$out/bin/touch" -d tomorrow leap-day 2>touch-error; then
+      exit 1
+    fi
+    grep -Fq 'use -t' touch-error
+    test "$(stat -c %Y leap-day)" = 951827696
+
     "$out/bin/echo" "Hello installed coreutils!" \
       > coreutils-installed-smoke.stdout \
       2> coreutils-installed-smoke.stderr

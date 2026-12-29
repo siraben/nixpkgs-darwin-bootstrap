@@ -80,10 +80,6 @@ rec {
       hash = "sha256-z00Tisou0/ei56/aYCpCUnxp8z4AVfg99lz5xuWC2qM=";
     })
     (fetchurl {
-      url = "${coreutilsLiveBootstrap}/patches/touch-getdate.patch";
-      hash = "sha256-6pDB8cnmdHw3dkqFRqc9/lSR0DgptFg1qezt1f8r5Cw=";
-    })
-    (fetchurl {
       url = "${coreutilsLiveBootstrap}/patches/touch-dereference.patch";
       hash = "sha256-aVaUjT9bH5lYtUKyAq01Y7ir5PYAuHWO8A30+Sx3wcs=";
     })

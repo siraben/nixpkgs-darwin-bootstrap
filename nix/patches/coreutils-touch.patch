@@ -1,0 +1,19 @@
+--- src/touch.c
++++ src/touch.c
+@@ -254,3 +254,3 @@
+   -c, --no-create        do not create any files\n\
+-  -d, --date=STRING      parse STRING and use it instead of current time\n\
++  -d, --date=STRING      unavailable in this bootstrap build\n\
+   -f                     (ignored)\n\
+@@ -268,3 +268,3 @@
+ \n\
+-Note that the -d and -t options accept different time-date formats.\n\
++Supply numeric timestamps to -t in UTC.\n\
+ "), stdout);
+@@ -308,5 +308,1 @@ case 'd':
+-	  flexible_date++;
+-	  newtime = get_date (optarg, NULL);
+-	  if (newtime == (time_t) -1)
+-	    error (EXIT_FAILURE, 0, _("invalid date format %s"), quote (optarg));
+-	  date_set++;
++	  error (EXIT_FAILURE, 0, _("date parser unavailable, use -t in UTC"));
