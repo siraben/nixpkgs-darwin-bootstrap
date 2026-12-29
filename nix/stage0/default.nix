@@ -1,0 +1,182 @@
+# Evaluate this file directly, even in a checkout without a Nixpkgs input.
+# The Intel recipes can run on Apple silicon only with x86_64-darwin support.
+{ system ? "x86_64-darwin" }:
+let
+  host = import ./host-tools.nix;
+  upstream = import ./archives.nix;
+  raw = import ../stage0-posix/hex0-raw.nix { inherit system; };
+  root = ../..;
+  startsWith = prefix: string:
+    builtins.substring 0 (builtins.stringLength prefix) string == prefix;
+  source = name: paths:
+    builtins.path {
+      inherit name;
+      path = root;
+      filter = path: kind:
+        let
+          file = builtins.substring (builtins.stringLength (toString root) + 1) (-1) path;
+        in
+        builtins.any (p:
+          p == file || startsWith (p + "/") file ||
+          (kind == "directory" && startsWith (file + "/") p)
+        ) paths;
+    };
+  stage = name: {
+    steps,
+    files,
+    parents ? [],
+    tools ? [],
+    seed ? "",
+    archives ? [],
+  }:
+    derivation {
+      inherit name system steps seed parents;
+      inputs = source "${name}-inputs" (files ++ (map (s: "steps/" + s) steps));
+      builder = "/bin/sh";
+      args = [ ./builder.sh ];
+      __impureHostDeps = host.files ++ tools;
+      archives = map (file: upstream.${file}) archives;
+    };
+
+  m2 = [
+    "sources/stage0-posix"
+    "nix/M2libc/amd64"
+    "scripts/pad-macho.sh"
+  ];
+  libcFiles = [
+    "scripts/build-mescc-libc.sh"
+    "scripts/mescc-libc-step.sh"
+    "sources/mescc-libc-fixtures"
+    "nix/mescc-libc/fixtures"
+  ];
+  full = rec {
+    tools = stage "darwin-stage0-tools" {
+      seed = raw;
+      steps = [
+        "02-hex1.sh"
+        "03-hex2.sh"
+        "04-catm.sh"
+        "05-m0.sh"
+        "06-macho-patcher-early.sh"
+        "07-cc-arch.sh"
+        "08-m2.sh"
+        "09-blood-elf-macho.sh"
+        "10-m1-0.sh"
+        "11-hex2-1.sh"
+        "12-m1.sh"
+        "13-hex2-linker.sh"
+        "14-kaem.sh"
+        "14b-boot-patch.sh"
+        "14c-m1-split.sh"
+      ];
+      files = m2 ++ [
+        "scripts/build-m2-tool.sh"
+        "scripts/check-cc-arch.sh"
+        "scripts/check-kaem.sh"
+        "scripts/check-m1-split.sh"
+        "sources/hex1_AMD64_darwin.hex0"
+        "sources/hex2_AMD64_darwin.hex0"
+        "sources/M0_AMD64_darwin_body.hex2"
+        "sources/MACHO-amd64-catm-header.hex2"
+        "sources/MACHO-amd64-lowdata.hex2"
+        "sources/MACHO-amd64.hex2"
+        "sources/amd64_byte_defs.M1"
+        "sources/amd64_defs.M1"
+        "sources/catm_AMD64_darwin_body.hex2"
+        "sources/cc_arch-0-darwin.hex2"
+        "sources/macho-patcher-m0.M1"
+        "sources/tools/boot-patch.c"
+        "sources/tools/m1-split.c"
+        "nix/hex0/sources/hex1_AMD64_darwin.hex0"
+        "nix/hex0/sources/hex2_AMD64_darwin.hex0"
+        "nix/bootstrap/m1-split.c"
+        "nix/tools/templates/MACHO-amd64-catm-header.hex2"
+        "nix/tools/templates/MACHO-amd64-lowdata.hex2"
+        "nix/tools/macho-patcher-m0.M1"
+      ];
+    };
+    mes = stage "darwin-stage0-mes" {
+      parents = [ tools ];
+      tools = host.archives;
+      archives = [ "mes-0.27.1.tar.gz" "nyacc-1.09.1.tar.gz" ];
+      steps = [
+        "15-mes-source.sh"
+        "16-m2-planet.sh"
+        "17-mes-m2-probe.sh"
+        "18-mes-m2.sh"
+        "19-nyacc.sh"
+        "20-mescc-trivial.sh"
+      ];
+      files = m2 ++ [
+        "scripts/tarball-sha256s.sh"
+        "scripts/tarballs.txt"
+        "sources/mes-darwin"
+        "sources/mes-fixtures"
+        "nix/mes-darwin/include"
+        "nix/mes-darwin/lib"
+        "nix/patches/mes-darwin-bootstrap.patch"
+        "nix/mes/fixtures/m2-trivial.c"
+      ];
+    };
+    libc = stage "darwin-stage0-libc" {
+      parents = [ mes ];
+      tools = host.mescc;
+      steps = [ "21-libc-mini.sh" "24-libmescc.sh" "25-libc.sh" ];
+      files = libcFiles ++ [
+        "scripts/pad-macho.sh"
+        "sources/stage0-posix/M2libc/amd64/MACHO-amd64-lowdata.hex2"
+      ];
+    };
+    libc-tcc = stage "darwin-stage0-libc-tcc" {
+      parents = [ mes ];
+      tools = host.mescc;
+      steps = [ "26-libc-tcc.sh" ];
+      files = libcFiles;
+    };
+    tinycc-m1 = stage "darwin-stage0-tinycc-m1" {
+      parents = [ mes ];
+      tools = host.mescc;
+      steps = [ "22-tinycc-source.sh" "23-tinycc-mescc-m1.sh" ];
+      files = [
+        "sources/tinycc"
+        "nix/vendor/tinycc-bootstrappable"
+        "nix/patches/tinycc-mes-bootstrap.patch"
+      ];
+    };
+    tinycc = stage "darwin-stage0-tinycc" {
+      parents = [ tinycc-m1 libc-tcc ];
+      tools = host.objects;
+      steps = [
+        "27-tinycc-mescc-link.sh"
+        "28-tinycc-compile.sh"
+        "29-tinycc-self-object.sh"
+        "30-elf64-to-m1.sh"
+        "31-tinycc-elf-to-macho.sh"
+        "32-tinycc-self-m1.sh"
+        "33-tinycc-sysv-libc.sh"
+        "34-hex2-data-relocs.sh"
+        "35-tinycc-self-link.sh"
+        "36-tinycc-self-compile.sh"
+        "37-tinycc-boot1-object.sh"
+        "38-tinycc-boot1-link.sh"
+        "39-tinycc-boot2-object.sh"
+        "40-tinycc-boot2-link.sh"
+        "41-tinycc-boot3-object.sh"
+        "42-tinycc-boot3-link.sh"
+        "43-m1-to-hex2.sh"
+      ];
+      files = m2 ++ [
+        "sources/bootstrap-c"
+        "sources/tools/elf64-to-m1.M1"
+        "sources/tinycc-fixtures"
+        "nix/bootstrap/hex2-data-relocs.c"
+        "nix/bootstrap/m1-to-hex2.c"
+        "nix/bootstrap/tinycc-sysv-libc.c"
+        "nix/bootstrap/tinycc-sysv-syscalls-amd64-darwin.M1"
+        "nix/tinycc/fixtures"
+        "nix/tools/elf64-to-m1.M1"
+      ];
+    };
+  };
+in
+{ inherit raw; } // (if system == "x86_64-darwin" then full else {})
