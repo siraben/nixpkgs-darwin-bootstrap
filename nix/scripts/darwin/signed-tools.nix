@@ -5,6 +5,7 @@
   runCommand,
   cctools,
   darwin,
+  stdenv,
 }:
 let
   tools =
@@ -14,6 +15,7 @@ let
       }
       ''
         export CODESIGN_ALLOCATE=${cctools}/bin/codesign_allocate
+        source ${./sign-copy.sh}
         source ${./prepare-signed-build-tools.sh}
         prepare_signed_cctools ${cctools} ${darwin.sigtool}
 
@@ -30,6 +32,28 @@ let
 in
 {
   inherit tools;
+
+  # Nixpkgs implements Darwin as with Clang's integrated assembler.
+  # Keep its argument list. Only the interpreter and executable change
+  # to signed copies. Keep clang itself outside the search path.
+  target =
+    runCommand "darwin-signed-binutils"
+      {
+        __impureHostDeps = import ./orchestration-host-deps.nix;
+      }
+      ''
+        export PATH="${tools}/bin:$PATH"
+        export CODESIGN_ALLOCATE=${tools}/cctools/codesign_allocate
+        source ${./sign-copy.sh}
+        mkdir -p "$out/bin" "$out/libexec"
+        prepare_signed_build_tool bin/ld ${darwin.binutils-unwrapped}/bin/ld
+        prepare_signed_build_tool libexec/clang ${stdenv.cc.cc}/bin/clang
+        substitute ${darwin.binutils-unwrapped}/bin/as "$out/bin/as" \
+          --replace-fail ${stdenv.shell} ${tools}/bin/bash \
+          --replace-fail ${stdenv.cc.cc}/bin/clang "$out/libexec/clang"
+        chmod +x "$out/bin/as"
+      '';
+
   setup = ''
     export PATH="${tools}/bin:$PATH"
     export CONFIG_SHELL=${tools}/bin/bash SHELL=${tools}/bin/bash

@@ -145,7 +145,7 @@ let
 
   phaseContext = {
     darwinBuildTools = import ./scripts/darwin/signed-tools.nix {
-      inherit runCommand cctools darwin;
+      inherit runCommand cctools darwin stdenv;
     };
     # Conventional Nix only. The raw and standalone builders use their
     # own execution paths and never invoke the Nixpkgs signing tools.
