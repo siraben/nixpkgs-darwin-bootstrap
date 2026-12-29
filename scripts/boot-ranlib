@@ -1,11 +1,13 @@
 #!/bin/sh
-## No-op ranlib.  tcc-darwin-cc indexes archive members itself (it
-## extracts and reads symbols via elf64-to-m1), so the archive needs no
-## symbol-table member.  A real ranlib here (Apple's) would choke on the
-## ELF members and rewrite the archive, dropping them.
-##
-## Invoked as RANLIB by steps 48/49/51/52b and by the gcc-10 scripts via
-## scripts/gcc10-env.sh (RANLIB and RANLIB_FOR_BUILD); step 55 also
-## symlinks $TARGET/bin/ranlib here.  No env contract: it reads nothing
-## and always exits 0.
-exit 0
+# The driver scans every ELF archive itself, so it needs no native
+# symbol index. Check the archive instead of returning success blindly.
+set -eu
+case "${1:-}" in
+  --version|-V) echo 'boot-ranlib (bootstrap ELF archive validator)'; exit 0 ;;
+  -t|-D|-U) shift ;;
+esac
+[ "$#" -gt 0 ] || { echo 'usage: boot-ranlib archive ...' >&2; exit 2; }
+ar=${BOOT_AR:-${TARGET:?set TARGET or BOOT_AR}/bin/boot-ar}
+for archive do
+    "$ar" t "$archive" >/dev/null
+done

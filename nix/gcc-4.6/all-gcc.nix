@@ -1,160 +1,68 @@
 {
+  bootstrap-gnumake,
+  boot-patch,
   cctools,
   darwin,
   gcc46DarwinBootstrapSrc,
   gcc46Version,
-  gnupatch,
   tinycc-darwin-cc,
-  root,
   runCommand,
+  stdenv,
   ...
 }:
-      runCommand "gcc-${gcc46Version}-all-gcc" {
-        __impureHostDeps = import ../scripts/darwin/orchestration-host-deps.nix;
-      } ''
-        set -o pipefail
+runCommand "gcc-${gcc46Version}-all-gcc"
+  {
+    __impureHostDeps = import ../scripts/darwin/orchestration-host-deps.nix;
+  }
+  ''
+    share="$out/share/darwin-bootstrap"
+    mkdir -p "$out/bin" "$share/work/src"
 
-        # Apple's signer must use the derivation-selected allocator, not
-        # discover a host Xcode installation through xcrun.
-        export CODESIGN_ALLOCATE=${cctools}/bin/codesign_allocate
-        # Retained Makefiles/config.status record these executable paths and
-        # downstream stages run them after this build directory is removed.
-        export DARWIN_SIGNED_BUILD_TOOLS="$out/share/darwin-bootstrap/signed-build-tools"
-        source ${root + "/scripts/darwin/prepare-signed-build-tools.sh"}
-        # Preserve argv[0] for ranlib/libtool and codesign/sigtool, and keep
-        # ar's internally located ranlib sibling beside ar.
-        prepare_signed_cctools ${cctools} ${darwin.sigtool}
-        export PATH="$DARWIN_SIGNED_CCTOOLS:$DARWIN_SIGNED_BUILD_TOOLS:$PATH"
-        export CONFIG_SHELL="$DARWIN_SIGNED_BUILD_TOOLS/bash"
-        export SHELL="$DARWIN_SIGNED_BUILD_TOOLS/bash"
+    # Keep the precise tools recorded by configure alive for the libgcc
+    # build. Sign private copies for repeated execution under Rosetta.
+    export CODESIGN_ALLOCATE=${cctools}/bin/codesign_allocate
+    export PATH=${bootstrap-gnumake}/bin:$PATH
+    export DARWIN_SIGNED_BUILD_TOOLS="$share/signed-build-tools"
+    source ${../scripts/darwin/prepare-signed-build-tools.sh}
+    prepare_signed_cctools ${cctools} ${darwin.sigtool}
+    export PATH="$DARWIN_SIGNED_CCTOOLS:$DARWIN_SIGNED_BUILD_TOOLS:$PATH"
+    export CONFIG_SHELL="$DARWIN_SIGNED_BUILD_TOOLS/bash"
+    export SHELL="$CONFIG_SHELL"
 
-        # The TinyCC wrapper contains absolute, pinned paths.  Rewrite only
-        # those execution paths to the signed copies of the same inputs.
-        /bin/cp ${darwin.signingUtils} "$DARWIN_SIGNED_BUILD_TOOLS/tinycc-signing-utils"
-        /bin/cp ${tinycc-darwin-cc}/bin/tcc-darwin-cc "$DARWIN_SIGNED_BUILD_TOOLS/tcc-darwin-cc"
-        /bin/chmod u+w "$DARWIN_SIGNED_BUILD_TOOLS/tinycc-signing-utils" \
-          "$DARWIN_SIGNED_BUILD_TOOLS/tcc-darwin-cc"
-        substituteInPlace "$DARWIN_SIGNED_BUILD_TOOLS/tinycc-signing-utils" \
-          --replace-fail ${cctools}/bin/codesign_allocate "$DARWIN_SIGNED_CCTOOLS/codesign_allocate" \
-          --replace-fail ${darwin.sigtool}/bin/codesign "$DARWIN_SIGNED_SIGNING_TOOLS/codesign" \
-          --replace-fail ${darwin.sigtool}/bin/sigtool "$DARWIN_SIGNED_SIGNING_TOOLS/sigtool"
-        substituteInPlace "$DARWIN_SIGNED_BUILD_TOOLS/tcc-darwin-cc" \
-          --replace-fail ${cctools}/bin/ar "$DARWIN_SIGNED_CCTOOLS/ar" \
-          --replace-fail ${darwin.signingUtils} "$DARWIN_SIGNED_BUILD_TOOLS/tinycc-signing-utils" \
-          --replace-fail ${darwin.sigtool}/bin/sigtool "$DARWIN_SIGNED_SIGNING_TOOLS/sigtool"
+    # The driver resolves all its tools relative to its own installation.
+    # Only its signing helper needs the private signer paths.
+    driver="$DARWIN_SIGNED_BUILD_TOOLS/tinycc"
+    /bin/cp -R ${tinycc-darwin-cc} "$driver"
+    /bin/cp ${darwin.signingUtils} "$DARWIN_SIGNED_BUILD_TOOLS/tinycc-signing-utils"
+    /bin/chmod u+w "$DARWIN_SIGNED_BUILD_TOOLS/tinycc-signing-utils" \
+      "$driver/libexec" "$driver/libexec/sign"
+    substituteInPlace "$DARWIN_SIGNED_BUILD_TOOLS/tinycc-signing-utils" \
+      --replace-fail ${cctools}/bin/codesign_allocate "$DARWIN_SIGNED_CCTOOLS/codesign_allocate" \
+      --replace-fail ${darwin.sigtool}/bin/codesign "$DARWIN_SIGNED_SIGNING_TOOLS/codesign" \
+      --replace-fail ${darwin.sigtool}/bin/sigtool "$DARWIN_SIGNED_SIGNING_TOOLS/sigtool"
+    substituteInPlace "$driver/libexec/sign" \
+      --replace-fail ${stdenv.shell} "$CONFIG_SHELL" \
+      --replace-fail ${darwin.signingUtils} "$DARWIN_SIGNED_BUILD_TOOLS/tinycc-signing-utils" \
+      --replace-fail ${darwin.sigtool}/bin/sigtool "$DARWIN_SIGNED_SIGNING_TOOLS/sigtool"
 
-        mkdir -p src build $out/bin $out/share/darwin-bootstrap
-        cp -R ${gcc46DarwinBootstrapSrc}/. src/
-        chmod -R u+w src
-        sed -i \
-          's|^NATIVE_SYSTEM_HEADER_DIR = /usr/include|NATIVE_SYSTEM_HEADER_DIR = ${tinycc-darwin-cc}/include/tcc-darwin-bootstrap|' \
-          src/gcc/Makefile.in
-        GNUPATCH=${gnupatch}/bin/patch \
-        PREPARE_SOURCE_PATCH=${root + "/patches/gcc-4.6/prepare-source.patch"} \
-          "$DARWIN_SIGNED_BUILD_TOOLS/bash" ${root + "/scripts/gcc-4.6/prepare-source.sh"}
+    export MAKE="$DARWIN_SIGNED_BUILD_TOOLS/make"
+    export CC="$CONFIG_SHELL $driver/bin/tcc-darwin-cc"
+    export AR="$driver/libexec/boot-ar" RANLIB=${../../scripts/boot-ranlib}
+    export BOOT_AR="$AR"
+    export NM="$DARWIN_SIGNED_CCTOOLS/nm"
+    export STRIP="$DARWIN_SIGNED_CCTOOLS/strip"
+    export LIPO="$DARWIN_SIGNED_CCTOOLS/lipo"
+    export OTOOL="$DARWIN_SIGNED_CCTOOLS/otool"
+    export TCC_DARWIN_CACHE_DIR="$PWD/tcc-cache"
 
-        # Invoke the chain TinyCC wrapper through the signed copy of the exact
-        # stdenv Bash.  The wrapper and all compiler inputs remain unchanged.
-        export CC="$DARWIN_SIGNED_BUILD_TOOLS/bash $DARWIN_SIGNED_BUILD_TOOLS/tcc-darwin-cc"
-        export CPP="$CC -E"
-        export CC_FOR_BUILD="$CC"
-        export AR="$DARWIN_SIGNED_CCTOOLS/ar"
-        export NM="$DARWIN_SIGNED_CCTOOLS/nm"
-        export RANLIB="$DARWIN_SIGNED_CCTOOLS/ranlib"
-        export STRIP="$DARWIN_SIGNED_CCTOOLS/strip"
-        export LIPO="$DARWIN_SIGNED_CCTOOLS/lipo"
-        export OTOOL="$DARWIN_SIGNED_CCTOOLS/otool"
-        export CFLAGS="-g"
-        export CFLAGS_FOR_BUILD="-g"
-        export CXX="$CC"
-        export CXXCPP="$CC -E"
-        export MACOSX_DEPLOYMENT_TARGET=10.6
-        export TCC_DARWIN_CACHE_DIR="$PWD/.tcc-darwin-cache"
-        mkdir -p "$TCC_DARWIN_CACHE_DIR"
-        export ac_cv_have_decl_getrlimit=no
-        export ac_cv_have_decl_setrlimit=no
-        export ac_cv_func_getrlimit=no
-        export ac_cv_func_setrlimit=no
-
-        cd build
-        mkdir -p gcc
-        install -m644 ${root + "/gcc-4.6/fixtures/all-gcc-gcc-config.cache"} gcc/config.cache
-        for f in getenv atol asprintf sbrk abort atof getcwd getwd \
-          strsignal strstr strverscmp errno snprintf vsnprintf vasprintf \
-          malloc realloc calloc free basename getopt clock getpagesize \
-          clearerr_unlocked feof_unlocked ferror_unlocked fflush_unlocked \
-          fgetc_unlocked fgets_unlocked fileno_unlocked fprintf_unlocked \
-          fputc_unlocked fputs_unlocked fread_unlocked fwrite_unlocked \
-          getchar_unlocked getc_unlocked putchar_unlocked putc_unlocked; do
-          echo "gcc_cv_have_decl_$f=\''${gcc_cv_have_decl_$f=no}" >> gcc/config.cache
-        done
-        for d in libiberty build-x86_64-apple-darwin/libiberty; do
-          mkdir -p "$d"
-          install -m644 ${root + "/gcc-4.6/fixtures/all-gcc-libiberty-config.cache"} "$d/config.cache"
-        done
-        for d in mpfr mpc; do
-          mkdir -p "$d"
-          install -m644 ${root + "/gcc-4.6/fixtures/all-gcc-mpfr-config.cache"} "$d/config.cache"
-        done
-        ../src/configure \
-          --prefix=$out \
-          --build=x86_64-apple-darwin \
-          --host=x86_64-apple-darwin \
-          --target=x86_64-apple-darwin \
-          --with-native-system-header-dir=${tinycc-darwin-cc}/include/tcc-darwin-bootstrap \
-          --with-build-sysroot=${tinycc-darwin-cc}/include/tcc-darwin-bootstrap \
-          --disable-bootstrap \
-          --disable-shared \
-          --disable-multilib \
-          --disable-nls \
-          --enable-languages=c \
-          MAKEINFO=true \
-          2>&1 | tee $out/share/darwin-bootstrap/configure.log
-
-        {
-          echo '#include "bconfig.h"'
-          cat ../src/gcc/gengtype-lex.c
-        } > gcc/gengtype-lex.c
-        touch gcc/gengtype-lex.c
-
-        buildCores="''${NIX_BUILD_CORES:-1}"
-        if test "$buildCores" = 0; then
-          buildCores="$(sysctl -n hw.ncpu 2>/dev/null || echo 1)"
-        fi
-
-        make all-gcc -j"$buildCores" \
-          MAKEINFO=true \
-          NATIVE_SYSTEM_HEADER_DIR=${tinycc-darwin-cc}/include/tcc-darwin-bootstrap \
-          CPP="$CPP" \
-          AR="$AR" \
-          NM="$NM" \
-          RANLIB="$RANLIB" \
-          STRIP="$STRIP" \
-          LIPO="$LIPO" \
-          OTOOL="$OTOOL" \
-          2>&1 | tee $out/share/darwin-bootstrap/make-all-gcc.log
-
-        test -x gcc/xgcc
-        test -x gcc/cc1
-        ./gcc/xgcc -B"$PWD/gcc/" --version > $out/share/darwin-bootstrap/xgcc-version.stdout
-
-        cp ${root + "/gcc-4.6/fixtures/all-gcc-xgcc-smoke.c"} xgcc-smoke.c
-        rm -f gccdump.s
-        # This fixture intentionally has no includes.  Do not probe Darwin's
-        # host-default /usr/local/include and /Library/Frameworks paths: they
-        # are outside the bootstrap sysroot and absent from the Nix sandbox.
-        # -nostdinc still runs the newly built driver and cc1, while making the
-        # test's header-search boundary explicit.
-        ./gcc/xgcc -B"$PWD/gcc/" -nostdinc -S xgcc-smoke.c -o xgcc-smoke.s \
-          2>&1 | tee $out/share/darwin-bootstrap/xgcc-smoke.log
-        if test ! -s xgcc-smoke.s && test -s gccdump.s; then
-          mv gccdump.s xgcc-smoke.s
-        fi
-        test -s xgcc-smoke.s
-        cp gcc/xgcc $out/bin/xgcc
-
-        cd ..
-        mkdir -p $out/share/darwin-bootstrap/work
-        cp -R src $out/share/darwin-bootstrap/work/src
-        cp -R build $out/share/darwin-bootstrap/work/build
-      ''
+    cd "$share/work"
+    cp -R ${gcc46DarwinBootstrapSrc}/. src/
+    chmod -R u+w src
+    headers="$driver/include/tcc-darwin-bootstrap"
+    GNUPATCH=${boot-patch}/bin/boot-patch \
+      PREPARE_SOURCE_PATCH=${../patches/gcc-4.6/prepare-source.patch} \
+      "$CONFIG_SHELL" ${../scripts/gcc-4.6/prepare-source.sh} "$headers"
+    jobs="''${NIX_BUILD_CORES:-1}"
+    case "$jobs" in 0) jobs=1 ;; esac
+    "$CONFIG_SHELL" ${../../scripts/build-gcc46.sh} "$out" "$headers" ${./fixtures} c "$jobs"
+  ''

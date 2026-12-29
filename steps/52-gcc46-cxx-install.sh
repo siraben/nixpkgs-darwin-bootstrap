@@ -12,7 +12,7 @@
 ##          filter); Apple sed/cp/chmod for wrapper templating; the
 ##          smoke test executes only chain-built binaries.
 ## Inputs:  cc1plus/cc1 from the step-51 build tree
-##          ($TARGET/work/gcc46-cxx-all-gcc/build/gcc);
+##          ($TARGET/gcc46-all-gcc/share/darwin-bootstrap/work/build/gcc);
 ##          sources/gcc46-scripts/phase36-bootstrap-as.c;
 ##          sources/gcc46-scripts/gxx-bootstrap-wrapper.sh (template
 ##          with @PLACEHOLDERS@).  The @LIBSTDCXX@ path
@@ -26,8 +26,8 @@
 ##          chain-built (cc1plus was compiled by chain tcc in step 51).
 set -eu
 
-build="$TARGET/work/gcc46-cxx-all-gcc/build/gcc"
-test -x "$build/cc1plus" || { echo "missing cc1plus (run step 51 first)" >&2; exit 1; }
+build="$TARGET/gcc46-all-gcc/share/darwin-bootstrap/work/build/gcc"
+test -x "$build/cc1plus" || { echo "missing cc1plus (run step 48 first)" >&2; exit 1; }
 
 out="$TARGET/gcc46-cxx"
 rm -rf "$out"
@@ -35,7 +35,7 @@ mkdir -p "$out/bin"
 
 ## 1. cc1plus (the C++ front-end)
 cp "$build/cc1plus" "$out/bin/cc1plus"
-cp "$build/cc1" "$out/bin/cc1" 2>/dev/null || true
+cp "$build/cc1" "$out/bin/cc1"
 
 ## 2. bootstrap-as filter, compiled by the chain's own tcc-darwin-cc
 "$TARGET/bin/tcc-darwin-cc" "$SOURCES/gcc46-scripts/phase36-bootstrap-as.c" \

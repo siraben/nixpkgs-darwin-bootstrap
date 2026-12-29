@@ -75,32 +75,9 @@
  #endif
  
  static const char dir_separator_str[] = { DIR_SEPARATOR, 0 };
---- a/gmp/gen-bases.c
-+++ b/gmp/gen-bases.c
-@@ -59,7 +59,7 @@
-       chars_per_limb++;
-     }
- 
--  chars_per_bit_exactly = 0.69314718055994530942 / log ((double) base);
-+  chars_per_bit_exactly = 1.0;
- 
-   mpz_ui_pow_ui (big_base, (long) base, (long) chars_per_limb);
- 
-@@ -122,13 +122,13 @@
-       printf ("  /* %3u */ { ", base);
-       if (POW2_P (base))
- 	{
--          printf ("%u, %.16f, 0x%x },\n",
--                  chars_per_limb, chars_per_bit_exactly, ulog2 (base) - 1);
-+          printf ("%u, 1.0000000000000000, 0x%x },\n",
-+                  chars_per_limb, ulog2 (base) - 1);
- 	}
-       else
- 	{
--          printf ("%u, %.16f, CNST_LIMB(0x",
--                  chars_per_limb, chars_per_bit_exactly);
-+          printf ("%u, 1.0000000000000000, CNST_LIMB(0x",
-+                  chars_per_limb);
- 	  mpz_out_str (stdout, 16, big_base);
-           printf ("), CNST_LIMB(0x");
- 	  mpz_out_str (stdout, 16, big_base_inverted);
+--- a/gcc/Makefile.in
++++ b/gcc/Makefile.in
+@@ -442,3 +442,2 @@
+ # Default native SYSTEM_HEADER_DIR, to be overridden by targets.
+-NATIVE_SYSTEM_HEADER_DIR = /usr/include
+ # Default cross SYSTEM_HEADER_DIR, to be overridden by targets.

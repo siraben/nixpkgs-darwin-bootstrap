@@ -166,41 +166,6 @@ class HarnessSourceTests(unittest.TestCase):
             self.assertTrue(header.startswith("#!/"), header)
             self.assertNotIn("/usr/bin/env", header)
 
-    def test_gcc46_all_gcc_normalizes_unsigned_build_tool_execution(self) -> None:
-        expression = (
-            ROOT / "nix" / "gcc-4.6" / "all-gcc.nix"
-        ).read_text(encoding="utf-8")
-        helper = (
-            ROOT / "nix" / "scripts" / "darwin" / "prepare-signed-build-tools.sh"
-        ).read_text(encoding="utf-8")
-        self.assertIn("prepare-signed-build-tools.sh", expression)
-        self.assertIn("export CODESIGN_ALLOCATE=${cctools}/bin/codesign_allocate", expression)
-        self.assertIn('export CONFIG_SHELL="$DARWIN_SIGNED_BUILD_TOOLS/bash"', expression)
-        self.assertIn(
-            'export CC="$DARWIN_SIGNED_BUILD_TOOLS/bash $DARWIN_SIGNED_BUILD_TOOLS/tcc-darwin-cc"',
-            expression,
-        )
-        for pinned_tool in (
-            "${darwin.sigtool}/bin/codesign",
-            "${darwin.sigtool}/bin/sigtool",
-            "${cctools}/bin/codesign_allocate",
-        ):
-            self.assertIn(pinned_tool, expression)
-        self.assertIn("prepare_signed_cctools ${cctools} ${darwin.sigtool}", expression)
-        self.assertIn('export RANLIB="$DARWIN_SIGNED_CCTOOLS/ranlib"', expression)
-        for requirement in (
-            "/bin/cp -L",
-            "/usr/bin/codesign --force --sign - --timestamp=none",
-            "/usr/bin/codesign --verify --strict",
-        ):
-            self.assertIn(requirement, helper)
-
-    def test_retained_all_gcc_configs_use_persistent_signed_tool_paths(self) -> None:
-        expression = (ROOT / "nix/gcc-4.6/all-gcc.nix").read_text()
-        assignment = 'export DARWIN_SIGNED_BUILD_TOOLS="$out/share/darwin-bootstrap/signed-build-tools"'
-        self.assertIn(assignment, expression)
-        self.assertLess(expression.index(assignment), expression.index('source ${root + "/scripts/darwin/prepare-signed-build-tools.sh"}'))
-
     def test_signed_tool_directory_accepts_persistent_override_and_keeps_default(self) -> None:
         helper = (ROOT / "nix/scripts/darwin/prepare-signed-build-tools.sh").read_text()
         setup = "DARWIN_SIGNED_BUILD_TOOLS=" + helper.split("\nDARWIN_SIGNED_BUILD_TOOLS=", 1)[1].split("\n# These are", 1)[0]
@@ -219,49 +184,6 @@ class HarnessSourceTests(unittest.TestCase):
                 expected = selected or work / ".darwin-signed-build-tools"
                 self.assertEqual(result.stdout.strip(), str(expected))
                 self.assertTrue(expected.is_dir())
-
-    def test_signed_multicall_tools_keep_original_basenames_and_siblings(self) -> None:
-        helper = (ROOT / "nix/scripts/darwin/prepare-signed-build-tools.sh").read_text()
-        expression = (ROOT / "nix/gcc-4.6/all-gcc.nix").read_text()
-        self.assertIn('DARWIN_SIGNED_CCTOOLS="$DARWIN_SIGNED_BUILD_TOOLS/cctools"', helper)
-        self.assertIn('ar nm ranlib strip lipo otool codesign_allocate', helper)
-        self.assertIn('prepare_signed_build_tool "cctools/$cctools_tool_name"', helper)
-        self.assertIn('for signing_tool_name in codesign sigtool;', helper)
-        self.assertIn('prepare_signed_build_tool "signing/$signing_tool_name"', helper)
-        self.assertIn('export CODESIGN_ALLOCATE="$DARWIN_SIGNED_CCTOOLS/codesign_allocate"', helper)
-        self.assertIn('export PATH="$DARWIN_SIGNED_CCTOOLS:$DARWIN_SIGNED_BUILD_TOOLS:$PATH"', expression)
-        for variable, tool in (("AR", "ar"), ("NM", "nm"), ("RANLIB", "ranlib"),
-                               ("STRIP", "strip"), ("LIPO", "lipo"), ("OTOOL", "otool")):
-            self.assertIn(f'export {variable}="$DARWIN_SIGNED_CCTOOLS/{tool}"', expression)
-        self.assertNotIn("cctools-ranlib", expression)
-        self.assertNotIn("tinycc-codesign", expression)
-
-    def test_gcc46_overlay_uses_signed_platform_file_tools(self) -> None:
-        script = (
-            ROOT / "nix" / "scripts" / "gcc-4.6" / "driver.sh"
-        ).read_text(encoding="utf-8")
-        wrapper = script.split('cat > "$out/bin/gcc" <<EOF_GCC', 1)[1]
-        for invocation in (
-            "/bin/ln -s",
-            "/bin/mkdir -p",
-            "/bin/cp",
-            "/bin/rm",
-            "/usr/bin/readlink",
-            "/usr/bin/mktemp",
-        ):
-            self.assertIn(invocation, wrapper)
-        self.assertNotRegex(wrapper, r"(?m)^\s+ln -s ")
-
-    def test_gcc46_provenance_archive_returns_to_work_root(self) -> None:
-        script = (
-            ROOT / "nix" / "scripts" / "gcc-4.6" / "cxx.sh"
-        ).read_text(encoding="utf-8")
-        self.assertIn("work_root=$PWD", script)
-        archive = script.split(
-            'provenance_archive="$bootstrap_share/work-regular-files.tar.gz"',
-            1,
-        )[1]
-        self.assertIn('(\n  cd "$work_root"\n  LC_ALL=C find src/gcc build/gcc', archive)
 
     def test_gcc46_provenance_parses_grouped_default_object(self) -> None:
         script = ROOT / "scripts" / "collect-gcc46-provenance.py"

@@ -1,0 +1,82 @@
+#!/bin/sh
+# Run in the retained work directory. The caller supplies CC, MAKE and
+# the archive tools. All tool paths must survive later libgcc builds.
+set -eu
+out=$1
+headers=$2
+fixtures=$3
+languages=$4
+jobs=$5
+share="$out/share/darwin-bootstrap"
+case "$jobs" in ''|0|*[!0-9]*) echo "invalid GCC build parallelism: $jobs" >&2; exit 2 ;; esac
+
+export LC_ALL=C LANG=C MACOSX_DEPLOYMENT_TARGET=10.6
+export CC_FOR_BUILD="$CC" CXX="$CC" CPP="$CC -E" CXXCPP="$CC -E"
+export CFLAGS=-g CFLAGS_FOR_BUILD=-g
+export ac_cv_have_decl_getrlimit=no ac_cv_have_decl_setrlimit=no
+export ac_cv_func_getrlimit=no ac_cv_func_setrlimit=no
+mkdir -p "$TCC_DARWIN_CACHE_DIR" build/gcc
+cd build
+
+# The initial headers deliberately expose only part of libc. Keep the
+# decisions about that interface identical in the two configurations.
+install -m644 "$fixtures/all-gcc-gcc-config.cache" gcc/config.cache
+for f in getenv atol asprintf sbrk abort atof getcwd getwd \
+    strsignal strstr strverscmp errno snprintf vsnprintf vasprintf \
+    malloc realloc calloc free basename getopt clock getpagesize \
+    clearerr_unlocked feof_unlocked ferror_unlocked fflush_unlocked \
+    fgetc_unlocked fgets_unlocked fileno_unlocked fprintf_unlocked \
+    fputc_unlocked fputs_unlocked fread_unlocked fwrite_unlocked \
+    getchar_unlocked getc_unlocked putchar_unlocked putc_unlocked; do
+    printf 'gcc_cv_have_decl_%s=${gcc_cv_have_decl_%s=no}\n' "$f" "$f" >> gcc/config.cache
+done
+for d in libiberty build-x86_64-apple-darwin/libiberty; do
+    mkdir -p "$d"
+    install -m644 "$fixtures/all-gcc-libiberty-config.cache" "$d/config.cache"
+done
+for d in mpfr mpc; do
+    mkdir -p "$d"
+    install -m644 "$fixtures/all-gcc-mpfr-config.cache" "$d/config.cache"
+done
+
+echo "== configuring GCC 4.6 ($languages) =="
+if ! ../src/configure \
+    --prefix="$out" \
+    --build=x86_64-apple-darwin \
+    --host=x86_64-apple-darwin \
+    --target=x86_64-apple-darwin \
+    --with-build-sysroot="$headers" \
+    --disable-bootstrap --disable-shared --disable-multilib --disable-nls \
+    --enable-languages="$languages" MAKEINFO=true \
+    > "$share/configure.stdout" 2> "$share/configure.stderr"; then
+    tail -n 30 "$share/configure.stdout" "$share/configure.stderr" >&2
+    exit 1
+fi
+
+# Reuse the released Flex output with the build configuration header.
+{
+    echo '#include "bconfig.h"'
+    cat ../src/gcc/gengtype-lex.c
+} > gcc/gengtype-lex.c
+
+echo "== building GCC 4.6 ($languages) =="
+if ! "$MAKE" -j"$jobs" all-gcc MAKEINFO=true \
+    CPP="$CPP" AR="$AR" NM="$NM" RANLIB="$RANLIB" STRIP="$STRIP" LIPO="$LIPO" OTOOL="$OTOOL" \
+    > "$share/make-all-gcc.stdout" 2> "$share/make-all-gcc.stderr"; then
+    tail -n 30 "$share/make-all-gcc.stdout" "$share/make-all-gcc.stderr" >&2
+    exit 1
+fi
+
+# GMP used to substitute 1.0 for every base. Require log(2)/log(4)
+# from the actual generator. Its input and output must both be present.
+test -x gmp/gen-psqr
+test -s gmp/mpn/perfsqr.h
+grep -Fq ' 4 */ { 32, 0.5000000000000000, 0x2 }' gmp/mpn/mp_bases.c
+test -x gcc/cc1
+case "$languages" in *c++*) test -x gcc/cc1plus ;; esac
+./gcc/xgcc -B"$PWD/gcc/" --version > "$share/xgcc-version.stdout"
+cp "$fixtures/all-gcc-xgcc-smoke.c" xgcc-smoke.c
+./gcc/xgcc -B"$PWD/gcc/" -nostdinc -S xgcc-smoke.c -o xgcc-smoke.s
+test -s xgcc-smoke.s
+cp gcc/xgcc "$out/bin/xgcc"
+cat "$share/xgcc-version.stdout"
