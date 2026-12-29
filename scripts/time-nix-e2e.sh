@@ -232,67 +232,42 @@ benchmark_require_disk_headroom "$LOGDIR/disk-headroom.tsv" /nix/store
 benchmark_wait_for_quiet "$LOGDIR/quiet-wait.tsv"
 BENCHMARK_EXPECTED_NIX_BUILD_CLIENTS=1
 benchmark_start_monitor "$LOGDIR/workload-monitor.tsv"
-trap benchmark_stop_monitor EXIT
-trap 'benchmark_stop_monitor; exit 130' HUP INT TERM
+# Keep the build in the foreground. Polling it from the timer used to
+# round even a subsecond stage up to a full five-second sleep.
+report_progress() {
+  start_epoch="$(date +%s)"
+  while :; do
+    sleep "$CHECK_INTERVAL_SECONDS" &
+    delay=$!
+    trap 'kill "$delay" 2>/dev/null || true; exit 0' HUP INT TERM
+    wait "$delay" || return 0
+    running=$(($(date +%s) - start_epoch))
+    echo "   still running: stage=$stage elapsed_seconds=$running log=$log"
+    echo "heartbeat=$(date -Iseconds) elapsed_seconds=$running" >> "$log"
+  done
+}
+
+stop_progress() {
+  if [ -n "${reporter:-}" ]; then
+    kill "$reporter" 2>/dev/null || true
+    wait "$reporter" 2>/dev/null || true
+    reporter=
+  fi
+}
+
+trap 'stop_progress; benchmark_stop_monitor' EXIT
+trap 'exit 130' HUP INT TERM
 
 index=0
 total_start_ns="$(date +%s%N)"
-run_logged_build() {
-  log="$1"
-  stage="$2"
-  ref="$3"
-  started="$4"
-  start_epoch="$5"
-  command="$6"
-  shift 6
-
-  set +e
-  {
-    echo "started=$started"
-    echo "stage=$stage"
-    echo "ref=$ref"
-    echo "command=$command"
-    /usr/bin/time -l "$@"
-  } > "$log" 2>&1 &
-  build_pid=$!
-  next_heartbeat=$((start_epoch + CHECK_INTERVAL_SECONDS))
-  while kill -0 "$build_pid" 2>/dev/null; do
-    now_epoch="$(date +%s)"
-    if [ "$now_epoch" -ge "$next_heartbeat" ]; then
-      now="$(date -Iseconds)"
-      running=$((now_epoch - start_epoch))
-      msg="still running: stage=$stage elapsed_seconds=$running log=$log"
-      echo "   $msg"
-      echo "heartbeat=$now elapsed_seconds=$running" >> "$log"
-      next_heartbeat=$((next_heartbeat + CHECK_INTERVAL_SECONDS))
-    fi
-    sleep_for=5
-    remaining=$((next_heartbeat - now_epoch))
-    if [ "$remaining" -lt "$sleep_for" ]; then
-      sleep_for="$remaining"
-    fi
-    if [ "$sleep_for" -lt 1 ]; then
-      sleep_for=1
-    fi
-    sleep "$sleep_for"
-  done
-  wait "$build_pid"
-  rc=$?
-  set -e
-  return "$rc"
-}
-
 while IFS= read -r stage; do
   [ -n "$stage" ] || continue
   index=$((index + 1))
   safe_stage="$(printf '%s' "$stage" | tr -c 'A-Za-z0-9._-' '_')"
   log="$LOGDIR/stages/$(printf '%02d' "$index")-$safe_stage.log"
   ref="${FLAKE_REF}#packages.${SYSTEM}.${stage}"
-  started="$(date -Iseconds)"
-  start_epoch="$(date +%s)"
   /bin/df -k /nix/store > "$log.disk-before.txt"
   benchmark_record_memory_state "$log.memory-before.txt"
-  start_ns="$(date +%s%N)"
 
   echo "== [$index] $stage =="
   echo "   log: $log"
@@ -302,11 +277,21 @@ while IFS= read -r stage; do
     --option max-jobs "$NIX_MAX_JOBS" --option cores "$NIX_CORES"
   if [ "$MODE" = rebuild ]; then set -- "$@" --rebuild; fi
   if [ -n "$NIX_LOG_ARGS" ]; then set -- "$@" "$NIX_LOG_ARGS"; fi
+  started="$(date -Iseconds)"
+  {
+    echo "started=$started"
+    echo "stage=$stage"
+    echo "ref=$ref"
+    echo "command=$*"
+  } > "$log"
+  report_progress &
+  reporter=$!
   rc=0
-  run_logged_build "$log" "$stage" "$ref" "$started" "$start_epoch" "$*" "$@" || rc=$?
-
-  ended="$(date -Iseconds)"
+  start_ns="$(date +%s%N)"
+  /usr/bin/time -l -o "$log.client" "$@" >> "$log" 2>&1 || rc=$?
   end_ns="$(date +%s%N)"
+  ended="$(date -Iseconds)"
+  stop_progress
   benchmark_record_memory_state "$log.memory-after.txt"
   /bin/df -k /nix/store > "$log.disk-after.txt"
   # Nix retains daemon-side builder logs.  Export the selected derivation's
@@ -317,15 +302,15 @@ while IFS= read -r stage; do
     nix log "$drv" > "$log.builder" 2>&1 || true
   fi
   elapsed="$(awk -v start="$start_ns" -v end="$end_ns" 'BEGIN { printf "%.9f", (end - start) / 1000000000 }')"
-  client_real="$(awk '/ real .* user .* sys/ { value=$1 } END { print value }' "$log")"
-  client_user="$(awk '/ real .* user .* sys/ { value=$3 } END { print value }' "$log")"
-  client_sys="$(awk '/ real .* user .* sys/ { value=$5 } END { print value }' "$log")"
-  client_rss="$(awk '/maximum resident set size/ { value=$1 } END { print value }' "$log")"
+  client_real="$(awk '/ real .* user .* sys/ { value=$1 } END { print value }' "$log.client")"
+  client_user="$(awk '/ real .* user .* sys/ { value=$3 } END { print value }' "$log.client")"
+  client_sys="$(awk '/ real .* user .* sys/ { value=$5 } END { print value }' "$log.client")"
+  client_rss="$(awk '/maximum resident set size/ { value=$1 } END { print value }' "$log.client")"
   output_paths=
   output_bytes=0
   nar_hashes=
   if [ "$rc" -eq 0 ]; then
-    drv="$(nix path-info --derivation "$ref")"
+    [ -n "$drv" ] || { echo "missing derivation for $stage" >&2; exit 1; }
     while IFS= read -r out_path; do
       [ -n "$out_path" ] || continue
       path_bytes="$(du -sk "$out_path" | awk '{ print $1 * 1024 }')"
