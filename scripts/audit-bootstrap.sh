@@ -66,7 +66,7 @@ fail() {
 git -C "$ROOT" status --short > "$OUTPUT_DIR/git-status.txt"
 
 printf 'path\tbytes\tsha256\tfile_type\n' > "$OUTPUT_DIR/seeds.tsv"
-for seed in "$ROOT"/seed/*; do
+for seed in "$ROOT"/seed/hex0-*-darwin; do
   [ -f "$seed" ] || continue
   bytes="$(/usr/bin/stat -f %z "$seed")"
   sha="$(shasum -a 256 "$seed" | awk '{ print $1 }')"
@@ -77,8 +77,12 @@ done
 amd64_seed="$ROOT/seed/hex0-amd64-darwin"
 amd64_source="$ROOT/nix/hex0/hex0-amd64-darwin.hex0"
 [ "$(/usr/bin/stat -f %z "$amd64_seed")" -eq 4096 ] || fail "amd64 seed is not exactly 4096 bytes"
-"$amd64_seed" "$amd64_source" "$tmp_dir/hex0-self" || fail "amd64 seed could not assemble its committed source"
-cmp "$amd64_seed" "$tmp_dir/hex0-self" || fail "amd64 seed is not byte-identical to its self-assembled source"
+if /bin/sh "$ROOT/scripts/verify-seed.sh" "$amd64_seed.sha256" "$amd64_seed"; then
+  "$amd64_seed" "$amd64_source" "$tmp_dir/hex0-self" || fail "amd64 seed could not assemble its committed source"
+  cmp "$amd64_seed" "$tmp_dir/hex0-self" || fail "amd64 seed is not byte-identical to its self-assembled source"
+else
+  fail "amd64 seed did not match its pin; skipped execution"
+fi
 otool -hv "$amd64_seed" > "$OUTPUT_DIR/seed-macho-header.txt"
 otool -l "$amd64_seed" > "$OUTPUT_DIR/seed-load-commands.txt"
 

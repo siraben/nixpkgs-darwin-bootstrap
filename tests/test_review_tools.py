@@ -35,11 +35,10 @@ def write_tsv(path: Path, fields: list[str], rows: list[list[object]]) -> None:
 
 class HarnessSourceTests(unittest.TestCase):
     def test_raw_seed_declares_only_its_platform_runtime_for_sandboxing(self) -> None:
-        expression = (ROOT / "nix/stage0-posix/hex0.nix").read_text(encoding="utf-8")
-        self.assertIn('seedRuntimeDeps = [ "/usr/lib/libSystem.B.dylib" ];', expression)
-        self.assertEqual(expression.count("__impureHostDeps = seedRuntimeDeps;"), 2)
-        self.assertIn('builder = root + "/../seed/hex0-amd64-darwin";', expression)
-        self.assertIn('builder = root + "/../seed/hex0-aarch64-darwin";', expression)
+        expression = (ROOT / "nix/stage0-posix/hex0-raw.nix").read_text()
+        self.assertIn('__impureHostDeps = [ "/usr/lib/libSystem.B.dylib" ];', expression)
+        self.assertIn('builder = ../../seed + "/${name}";', expression)
+        self.assertIn('builtins.hashFile "sha256" builder', expression)
         self.assertNotIn("__noChroot", expression)
 
     def test_elf64_to_m1_signs_at_its_declared_linkedit_boundary(self) -> None:

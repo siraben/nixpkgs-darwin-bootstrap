@@ -8,7 +8,7 @@
 ## steps, then feeds the seed its own fully-commented .hex0 source.
 ##
 ## Runs:     the seed itself (seed/hex0-amd64-darwin); Apple /bin/sh,
-##           cp, chmod, cmp for orchestration and the byte comparison.
+##           cp, chmod, shasum, cmp for orchestration and the byte comparison.
 ## Inputs:   seed/hex0-amd64-darwin, sources/hex0-amd64-darwin.hex0.
 ## Outputs:  target/bin/hex0, target/share/hex0-self,
 ##           target/share/hex0-amd64-darwin.hex0.
@@ -21,6 +21,7 @@
 set -eu
 
 cp "$SEED/hex0-amd64-darwin" "$TARGET/bin/hex0"
+/bin/sh "$ROOT/scripts/verify-seed.sh" "$SEED/hex0-amd64-darwin.sha256" "$TARGET/bin/hex0"
 chmod +x "$TARGET/bin/hex0"
 
 ## Self-host check: feed the seed its own .hex0 source, compare bytes.

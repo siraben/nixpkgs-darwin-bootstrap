@@ -74,3 +74,34 @@ class ArchiveTests(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("SHA256 mismatch", result.stderr)
                 self.assertFalse((self.root / "target").exists())
+
+
+class SeedTests(unittest.TestCase):
+    def test_commented_sources_describe_both_binaries(self):
+        # Independent decoder for review only. Never build with its output.
+        for arch, size in [("amd64", 4096), ("aarch64", 34656)]:
+            with self.subTest(arch=arch):
+                name = f"hex0-{arch}-darwin"
+                seed = (ROOT / "seed" / name).read_bytes()
+                source = (ROOT / "nix/hex0" / (name + ".hex0")).read_text()
+                decoded = bytes.fromhex(" ".join(line.split("#")[0].split(";")[0]
+                                                 for line in source.splitlines()))
+                self.assertEqual(len(seed), size)
+                self.assertEqual(seed, decoded)
+                self.assertEqual(hashlib.sha256(seed).hexdigest(),
+                                 (ROOT / "seed" / (name + ".sha256")).read_text().strip())
+
+    def test_unpinned_seed_is_rejected_before_execution(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "bin").mkdir()
+            name = "hex0-amd64-darwin"
+            (root / name).write_text('#!/bin/sh\ntouch "$TARGET/ran"\n')
+            shutil.copy(ROOT / "seed" / (name + ".sha256"), root)
+            result = subprocess.run(
+                ["/bin/sh", ROOT / "steps/01-hex0.sh"], capture_output=True, text=True,
+                env=dict(os.environ, ROOT=str(ROOT), TARGET=tmp, SEED=tmp, SOURCES=tmp),
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("SHA-256 mismatch", result.stderr)
+            self.assertFalse((root / "ran").exists())

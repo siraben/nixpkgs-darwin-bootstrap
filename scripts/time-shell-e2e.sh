@@ -78,6 +78,7 @@ benchmark_record_input_tree "$LOGDIR/shell-input-files.tsv" \
   "$ROOT/scripts/phase39-patch-job.sh" \
   "$ROOT/scripts/tarballs.txt" \
   "$ROOT/scripts/tarball-sha256s.sh" \
+  "$ROOT/scripts/verify-seed.sh" \
   "$ROOT/scripts/tcc-cpp"
 
 record_environment() {

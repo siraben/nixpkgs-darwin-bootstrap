@@ -1,19 +1,5 @@
-## hex0 — the Darwin-bootstrap seed assembler.
-##
-## The smallest tool in the chain.  Built by a 4 KB committed Mach-O
-## seed (`seed/hex0-amd64-darwin` at the repo root) acting as the Nix
-## `builder`.  No
-## stdenv, no clang, no bootstrap-tools is involved in producing the
-## hex0 binary itself.
-##
-## The seed is verified self-hosting: feeding the seed back its own
-## .hex0 source produces a byte-identical seed (outputHash pins this).
-##
-## We then wrap the raw-output hex0 derivation in a small stdenv layer
-## that installs the binary at $out/bin/hex0 and ships the source
-## under $out/share/darwin-bootstrap so existing downstream phases that
-## use `${hex0}/bin/hex0` and `${hex0}/share/...` keep resolving.  The
-## stdenv wrapper does NOT recompile hex0; it only copies bytes.
+# Package the raw seed output for consumers that already have stdenv.
+# The raw derivation alone is independent of the nixpkgs bootstrap tools.
 {
   hostPlatform,
   lib,
@@ -30,47 +16,7 @@ let
   seedArch = if hostPlatform.isx86_64 then "amd64" else "aarch64";
   otherArch = if hostPlatform.isx86_64 then "aarch64" else "amd64";
 
-  ## The raw builder bypasses stdenv's Darwin runtime dependency plumbing.
-  ## Both seeds load libSystem even though they translate through direct
-  ## syscalls. Declare that existing platform ABI boundary explicitly so dyld
-  ## can load it in a sandbox; this adds no compiler or shell to the builder.
-  seedRuntimeDeps = [ "/usr/lib/libSystem.B.dylib" ];
-
-  ## --- raw seed-as-builder hex0 (no stdenv) ---
-  hex0-raw =
-    if hostPlatform.isx86_64 then
-      derivation {
-        name = "hex0-raw";
-        system = "x86_64-darwin";
-        __impureHostDeps = seedRuntimeDeps;
-        builder = root + "/../seed/hex0-amd64-darwin";
-        args = [
-          (root + "/hex0/hex0-amd64-darwin.hex0")
-          (placeholder "out")
-        ];
-        outputHashMode = "recursive";
-        outputHashAlgo = "sha256";
-        outputHash = "sha256-mhpjdYIVBewf7qpZf3cyrJm6wmv2TRNYJ+e7oQ0eIZ0=";
-      }
-    else if hostPlatform.isAarch64 then
-      ## The aarch64 seed is 16 KB of Mach-O plus the mandatory ad-hoc
-      ## code signature; its .hex0 source describes the signed binary
-      ## byte-for-byte (the signature hashes only the pages before it).
-      derivation {
-        name = "hex0-raw";
-        system = "aarch64-darwin";
-        __impureHostDeps = seedRuntimeDeps;
-        builder = root + "/../seed/hex0-aarch64-darwin";
-        args = [
-          (root + "/hex0/hex0-aarch64-darwin.hex0")
-          (placeholder "out")
-        ];
-        outputHashMode = "recursive";
-        outputHashAlgo = "sha256";
-        outputHash = "sha256-4aelXMpdU64C1SDqat3FdqJd27h8e1vI3xpHsYNxx44=";
-      }
-    else
-      null;
+  hex0-raw = import ./hex0-raw.nix { inherit (hostPlatform) system; };
 in
 
 stdenv.mkDerivation {
@@ -110,7 +56,7 @@ stdenv.mkDerivation {
   '';
 
   meta = {
-    description = "Darwin hex0 assembler (seed-built, no stdenv in trust path)";
+    description = "Darwin hex0 assembler packaged from the self-assembled seed";
     teams = [ lib.teams.minimal-bootstrap ];
     platforms = supportedSystems;
   };
