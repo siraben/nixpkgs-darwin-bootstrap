@@ -39,7 +39,8 @@ class WrapperInstallTests(unittest.TestCase):
                 tool.write_text("#!/bin/sh\nexit 0\n")
                 tool.chmod(0o755)
             (target / "work/tinycc-tools").mkdir(parents=True)
-            (target / "work/tinycc-tools/libc.M1").touch()
+            for file in ("libc.o", "libc.M1"):
+                (target / "work/tinycc-tools" / file).touch()
             sources = root / "sources"
             for name in [
                 "tcc-darwin/headers/stdio.h",

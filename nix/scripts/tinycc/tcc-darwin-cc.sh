@@ -205,7 +205,7 @@ select_archives() {
     member_files=()
     member_prefixes=()
     member_stems=()
-    : > "$tmp/manifest"
+    printf 'O\t%s\n' "$share/runtime.tsv" > "$tmp/manifest"
     for object in "${objects[@]}"; do
         "$tools/elf64-to-m1" --symbols "$object" > "$tmp/obj-$index.tsv"
         printf 'O\t%s\n' "$tmp/obj-$index.tsv" >> "$tmp/manifest"

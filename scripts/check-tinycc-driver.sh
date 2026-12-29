@@ -33,8 +33,10 @@ printf '#define LOCAL 40\n' > 'src dir/local.h'
 printf '#include "other.h"\n' > include/value.h
 printf '#define OTHER 2\n' > include/other.h
 printf '#include "local.h"\n#include "value.h"\nint two(void) { return LOCAL+OTHER; }\n' > 'src dir/two.c'
-printf 'int two(void); int one(void) { return two(); }\n' > one.c
-printf 'int missing(void); int unused(void) { return missing(); }\n' > unused.c
+# The runtime already defines getpid. Pulling the archive's fallback
+# into the link would leave an unresolved reference to missing.
+printf 'int getpid(void), two(void); int one(void) { return getpid() > 0 ? two() : 1; }\n' > one.c
+printf 'int missing(void); int getpid(void) { return missing(); }\n' > unused.c
 printf 'int one(void); int main(void) { return one(); }\n' > main.c
 "$cc" -o two.o -c -I include -MD -MF two.d -MP -MT two.lo 'src dir/two.c'
 grep -q '^two.lo:' two.d
