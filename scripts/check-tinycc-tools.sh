@@ -45,12 +45,27 @@ printf '&_GLOBAL__sub_I_a\n!0x00 !0x00 !0x00 !0x00\n&p_GLOBAL__sub_I_b\n!0x00 !0
 cmp expected ct
 if "$bin/ctor-table" missing 2>/dev/null; then exit 1; fi
 
-printf ':mysym\n!0x01 !0x02\t!0x03\n&mysym_plus_2>base\n' > symbols.M1
-"$bin/synth-inject" symbols.M1 > injected
-printf ':mysym\n!0x01\n!0x02\n:mysym_plus_2\n!0x03\n&mysym_plus_2>base\n' > expected
-cmp expected injected
-"$bin/synth-inject" injected > again
-cmp expected again
+# A reference in one object can address a byte inside another. Both
+# forms of comment must disappear before they affect the layout.
+cat > symbols.M1 <<'M1'
+# discard :fake !0xff
+:table
+!0x01 !0x02 ; discard !0xfe
+!0x03
+&table_plus_2>table
+:ELF_data
+!0xab
+M1
+"$bin/m1-to-hex2" symbols.M1 > symbols.hex2 2> layout
+printf ':table\n01\n02\n:table_plus_2\n03\n&table_plus_2>table\n:ELF_data\nAB\n' > expected
+# The seven bytes of code start at 0x600400. Padding brings data to 0x610000.
+test "$(grep -c '^00$' symbols.hex2)" -eq $((0x610000 - 0x600400 - 7))
+grep -v '^00$' symbols.hex2 > code
+cmp expected code
+printf 'DATA_VMADDR=610000 DATA_END=610001\n' > expected
+cmp expected layout
+printf '!0xzz\n:ELF_data\n' > invalid.M1
+if "$bin/m1-to-hex2" invalid.M1 >/dev/null 2>&1; then exit 1; fi
 
 # A full template must round-trip. Reject bad alignment and negative sizes.
 size=$(printf 'DATA_VMADDR=E00000 DATA_END=2E00000\n' |

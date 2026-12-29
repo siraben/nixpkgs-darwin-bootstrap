@@ -291,7 +291,7 @@ void label(struct region* r, struct symbol* sym, int delta)
 
 /* Another object can point inside a global. TinyCC's assembler often
  * omits .size for data. Provide the common field offsets explicitly.
- * synth-inject handles other offsets requested at the final link. */
+ * m1-to-hex2 handles other offsets requested at the final link. */
 void field_labels(struct region* r, struct symbol* sym)
 {
     if (sym->local) return;

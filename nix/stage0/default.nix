@@ -186,8 +186,6 @@ let
         "sources/tinycc-fixtures"
         "nix/bootstrap/elf64-to-m1.c"
         "nix/bootstrap/hex2-data-relocs.c"
-        "nix/bootstrap/m1-to-hex2.c"
-        "nix/bootstrap/tinycc-sysv-libc.c"
         "nix/bootstrap/tinycc-sysv-syscalls-amd64-darwin.M1"
         "nix/tinycc/fixtures"
       ];

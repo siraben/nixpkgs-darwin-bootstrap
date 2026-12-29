@@ -32,7 +32,6 @@ class WrapperInstallTests(unittest.TestCase):
                 "select-members",
                 "ctor-table",
                 "macho-layout",
-                "synth-inject",
             ]:
                 if name == missing:
                     continue

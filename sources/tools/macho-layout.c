@@ -1,4 +1,4 @@
-/* Size the fixed Darwin header for m1-to-hex2 --auto-data-align. The
+/* Size the Darwin header using the report from m1-to-hex2. The
  * first byte of code follows a 1024-byte header at 0x600000. Read the
  * assembler report on stdin, write the new hex2 template and print the
  * file offset up to which the caller must zero-pad the unsigned image. */
@@ -6,9 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define BASE 0x600000UL
-#define HEADER 1024
-#define ALIGN 0x10000UL
+#include "macho-layout.h"
 static unsigned char image[HEADER];
 
 static void fail(const char *why)

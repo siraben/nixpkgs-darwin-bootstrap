@@ -1,5 +1,6 @@
-/* Small buffers for the TinyCC runtime, whose stdio performs a system
- * call for every character. A stream may be reused after stream_reset. */
+/* Process large objects in blocks. Reset the input cursor after a seek.
+ * Buffer stdout explicitly because the bootstrap runtime shares its
+ * standard descriptors with programs that also use read and write. */
 #ifndef BOOT_STREAM_H
 #define BOOT_STREAM_H
 #include <stdio.h>

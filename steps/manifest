@@ -55,17 +55,16 @@
 40-tinycc-boot2-link          tinycc           tcc-boot2
 41-tinycc-boot3-object        tinycc
 42-tinycc-boot3-link          tinycc           tcc-boot3
-43-m1-to-hex2                 tinycc           m1-to-hex2
 
 # Install the Darwin compiler driver. It signs its own links from here on.
-43b-tinycc-tools              cc               m1-split boot-ar select-members ctor-table macho-layout synth-inject
+43-tinycc-tools               cc               m1-split boot-ar select-members ctor-table macho-layout m1-to-hex2
 44-tinycc-darwin-cc           cc
 44b-boot-ar                   cc
 44c-m1-split                  cc
 44d-select-members            cc
 44e-ctor-table                cc
 44f-macho-layout              cc
-44g-synth-inject              cc
+44g-m1-to-hex2                cc
 
 # Build make, then the last GCC that can be built with a C compiler.
 45-gnumake                    make

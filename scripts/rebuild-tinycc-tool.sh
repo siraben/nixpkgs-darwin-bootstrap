@@ -4,7 +4,7 @@
 set -eu
 tool=$1
 case "$tool" in
-  boot-ar|m1-split|select-members|ctor-table|macho-layout|synth-inject) ;;
+  boot-ar|m1-split|select-members|ctor-table|macho-layout|m1-to-hex2) ;;
   *) exit 2 ;;
 esac
 src="$SOURCES/tools/$tool.c"

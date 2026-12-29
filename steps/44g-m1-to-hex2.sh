@@ -1,10 +1,10 @@
 #!/bin/sh
 set -eu
-/bin/sh "$ROOT/scripts/rebuild-tinycc-tool.sh" synth-inject
+/bin/sh "$ROOT/scripts/rebuild-tinycc-tool.sh" m1-to-hex2
 
 # Recheck after all fixed-layout helpers have been replaced.
-mkdir -p "$TARGET/work/hosted-synth-inject/check"
-cd "$TARGET/work/hosted-synth-inject/check"
+mkdir -p "$TARGET/work/hosted-m1-to-hex2/check"
+cd "$TARGET/work/hosted-m1-to-hex2/check"
 /bin/sh "$ROOT/scripts/check-m1-split.sh" "$TARGET/bin/m1-split"
 /bin/sh "$ROOT/scripts/check-tinycc-tools.sh" "$TARGET/bin" \
     "$SOURCES/stage0-posix/M2libc/amd64/MACHO-amd64-lowdata.hex2"

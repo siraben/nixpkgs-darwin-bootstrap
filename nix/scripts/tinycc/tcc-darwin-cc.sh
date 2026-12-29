@@ -371,10 +371,7 @@ done
   "$tools/ctor-table" "${code_files[@]}"
   echo ':__boot_init_end'
 } > "$tmp/combined.M1"
-"$tools/synth-inject" "$tmp/combined.M1" > "$tmp/injected.M1"
-if ! "$tools/m1-to-hex2" --architecture amd64 --little-endian \
-     --base-address 0x600400 --auto-data-align \
-     -f "$tmp/injected.M1" -o "$tmp/combined.hex2" 2> "$tmp/layout"; then
+if ! "$tools/m1-to-hex2" "$tmp/combined.M1" > "$tmp/combined.hex2" 2> "$tmp/layout"; then
   cat "$tmp/layout" >&2
   exit 1
 fi

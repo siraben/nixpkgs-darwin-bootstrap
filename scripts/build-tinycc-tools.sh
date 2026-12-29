@@ -11,7 +11,7 @@ link=$5
 mkdir bin
 "$cc" -c "$runtime" -o libc.o
 elf64-to-m1 --prefix tinycc_sysv_libc_ libc.o libc.M1
-for name in m1-split boot-ar select-members ctor-table macho-layout synth-inject; do
+for name in m1-split boot-ar select-members ctor-table macho-layout m1-to-hex2; do
     source="$tools/$name.c"
     if [ "$name" = m1-split ]; then source="$tools/m1-split-tcc.c"; fi
     "$cc" -c -I"$include" -I"$tools" "$source" -o "$name.o"
