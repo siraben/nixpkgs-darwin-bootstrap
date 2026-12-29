@@ -8,7 +8,6 @@
   gcc_latest,
   gnumake,
   lib,
-  perl,
   runCommand,
   stdenv,
   seedTag ? "",
@@ -31,7 +30,6 @@ let
       gnumake
       hostPlatform
       lib
-      perl
       root
       runCommand
       stdenv
@@ -47,6 +45,7 @@ let
     gccTools = call ./scripts/darwin/gcc-tools.nix;
   };
   modernCompiler = call ./gcc-modern;
+  libraries = call ./bootstrap-deps;
   gccSource = import ./gcc-source.nix;
   modernSource =
     version: tarball:
@@ -86,21 +85,16 @@ let
       source = packages.gcc-latest-source;
       compiler = packages.gcc10;
     };
-    bootstrap-gmp = call ./bootstrap-deps/gmp.nix;
-    bootstrap-mpfr = call ./bootstrap-deps/mpfr.nix;
-    bootstrap-mpc = call ./bootstrap-deps/mpc.nix;
-    bootstrap-isl = call ./bootstrap-deps/isl.nix;
+    bootstrap-gmp = libraries.gmp;
+    bootstrap-mpfr = libraries.mpfr;
+    bootstrap-mpc = libraries.mpc;
+    bootstrap-isl = libraries.isl;
     gcc-latest-strict = modernCompiler {
       label = "gcc-latest";
       version = sources.gccLatestVersion;
       source = packages.gcc-latest-source;
       compiler = packages.gcc-latest;
-      libraries = {
-        gmp = packages.bootstrap-gmp;
-        mpfr = packages.bootstrap-mpfr;
-        mpc = packages.bootstrap-mpc;
-        isl = packages.bootstrap-isl;
-      };
+      inherit libraries;
     };
     cctools-ar = call ./cctools/ar.nix;
   };
