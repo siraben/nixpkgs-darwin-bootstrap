@@ -94,16 +94,15 @@ bootstrap_link_flags="-nostartfiles -nodefaultlibs -L$gcc_lib_dir -L$compiler/li
 # Build tools and target sources use the previous compiler, including
 # generated sources and configure checks. GCC 4.6 needs the staged headers.
 build_flags=$bootstrap_link_flags
-build_cc=$cc
+export CC="$cc"
 if [ "$label" = gcc10 ]; then
-  # GCC 4.6 defaults to GNU C90. GMP 6.3 invokes CC_FOR_BUILD directly
-  # for gen-sieve.c, which declares its loop index in the for statement.
-  build_cc="$cc -std=gnu99"
+  # GMP 6.3 uses C99 in both gen-sieve.c and the library. GCC 4.6
+  # defaults to C90 and the generator rule omits CFLAGS_FOR_BUILD.
+  CC="$cc -std=gnu99"
   build_flags="-isystem $sysroot/include $build_flags"
 fi
-export CC="$cc"
 export CXX="$cxx"
-export CC_FOR_BUILD="$build_cc $build_flags"
+export CC_FOR_BUILD="$CC $build_flags"
 export CXX_FOR_BUILD="$cxx $build_flags"
 export CPP_FOR_BUILD="$CC_FOR_BUILD -E"
 export CPP="$CC -E"
@@ -608,7 +607,7 @@ backtrace_syminfo (struct backtrace_state *state, uintptr_t addr,
   return 0;
 }
 BACKTRACE_STUB_C
-  "$CC" -O2 -g0 -DHAVE_STDINT_H=1 \
+  "$cc" -O2 -g0 -DHAVE_STDINT_H=1 \
     -isystem "$sysroot/include" -I../src/libbacktrace \
     -c libbacktrace/darwin-bootstrap-backtrace-stub.c \
     -o libbacktrace/darwin-bootstrap-backtrace-stub.o
