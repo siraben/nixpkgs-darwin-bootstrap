@@ -2,16 +2,17 @@
 # Bash 3 treats empty arrays as unbound under nounset.
 set -eo pipefail
 export LC_ALL=C
-unset CPATH C_INCLUDE_PATH LIBRARY_PATH
+unset CDPATH CPATH C_INCLUDE_PATH LIBRARY_PATH
 self=${BASH_SOURCE[0]}
+case "$self" in */*) ;; *) self=./$self ;; esac
 while [ -L "$self" ]; do
     link=$(readlink "$self")
     case "$link" in
         /*) self=$link ;;
-        *) self="$(dirname "$self")/$link" ;;
+        *) self="${self%/*}/$link" ;;
     esac
 done
-prefix=$(cd -P "$(dirname "$self")/.." && pwd)
+prefix=$(cd -P "${self%/*}/.." && pwd)
 tools=$prefix/libexec
 share=$prefix/share/darwin-bootstrap
 include=$prefix/include/tcc-darwin-bootstrap
@@ -265,12 +266,9 @@ for object in "${objects[@]}"; do
 done
 
 {
-    cat "$share/crt1-tcc-sysv.M1" "$share/syscalls.M1"
-    if ((${#code_files[@]})); then cat "${code_files[@]}"; fi
-    "$tools/m1-split" --code < "$share/tinycc-sysv-libc.M1"
+    cat "$share/crt1-tcc-sysv.M1" "$share/syscalls.M1" "${code_files[@]}" "$share/libc.code"
     printf ':ELF_data\n:HEX2_data\n'
-    if ((${#data_files[@]})); then cat "${data_files[@]}"; fi
-    "$tools/m1-split" --data < "$share/tinycc-sysv-libc.M1"
+    cat "${data_files[@]}" "$share/libc.data"
     echo ':__boot_init_start'
     "$tools/ctor-table" "${code_files[@]}"
     echo ':__boot_init_end'

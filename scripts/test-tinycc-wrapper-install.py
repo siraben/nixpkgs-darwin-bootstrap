@@ -28,7 +28,6 @@ class WrapperInstallTests(unittest.TestCase):
                 "m1-to-hex2",
                 "hex2",
                 "boot-ar",
-                "m1-split",
                 "select-members",
                 "ctor-table",
                 "macho-layout",
@@ -39,8 +38,7 @@ class WrapperInstallTests(unittest.TestCase):
                 tool.write_text("#!/bin/sh\nexit 0\n")
                 tool.chmod(0o755)
             (target / "work/tinycc-tools").mkdir(parents=True)
-            for file in ("libc.o", "libc.M1"):
-                (target / "work/tinycc-tools" / file).touch()
+            (target / "work/tinycc-tools/libc.o").touch()
             sources = root / "sources"
             for name in [
                 "tcc-darwin/headers/stdio.h",
