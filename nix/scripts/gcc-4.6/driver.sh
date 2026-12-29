@@ -9,6 +9,10 @@ elf_to_m1=$5
 out=$6
 gcc_version=$7
 
+# Use the same file utilities throughout a generated wrapper. Nix binds
+# them to its verified copies. The shell bootstrap uses the system tools.
+files=${DARWIN_SIGNED_BUILD_TOOLS:-/bin}
+utilities=${DARWIN_SIGNED_BUILD_TOOLS:-/usr/bin}
 target=x86_64-apple-darwin
 gcc_lib="$out/lib/gcc/$target/$gcc_version"
 gcc_exec="$out/libexec/gcc/$target/$gcc_version"
@@ -66,8 +70,8 @@ if [ -z "\$out" ]; then
   exit 1
 fi
 
-tmpdir="\$(mktemp -d "\${TMPDIR:-/tmp}/gcc46-bootstrap-as.XXXXXX")"
-trap 'rm -rf "\$tmpdir"' EXIT HUP INT TERM
+tmpdir="\$("$utilities/mktemp" -d "\${TMPDIR:-/tmp}/gcc46-bootstrap-as.XXXXXX")"
+trap '"$files/rm" -rf "\$tmpdir"' EXIT HUP INT TERM
 if [ -z "\$input" ] || [ "\$input" = - ]; then
   cat > "\$tmpdir/input.s"
   input="\$tmpdir/input.s"
@@ -181,12 +185,12 @@ while [ "\$#" -gt 0 ]; do
   esac
 done
 
-tmpdir="\$(/usr/bin/mktemp -d "\${TMPDIR:-/tmp}/gcc46-bootstrap.XXXXXX")"
+tmpdir="\$("$utilities/mktemp" -d "\${TMPDIR:-/tmp}/gcc46-bootstrap.XXXXXX")"
 if [ "\${GCC46_BOOTSTRAP_KEEP_TEMPS:-0}" = 1 ]; then
   echo "gcc: keeping temporary directory \$tmpdir" >&2
   trap 'echo "gcc: kept temporary directory '\$tmpdir'" >&2' EXIT HUP INT TERM
 else
-  trap '/bin/rm -rf "\$tmpdir"' EXIT HUP INT TERM
+  trap '"$files/rm" -rf "\$tmpdir"' EXIT HUP INT TERM
 fi
 
 ensure_symlink() {
@@ -195,28 +199,22 @@ ensure_symlink() {
   if [ -e "\$link" ] || [ -L "\$link" ]; then
     return 0
   fi
-  # Keep the high-fanout file-orchestration boundary on Apple's fully signed
-  # utility.  Resolving ln through the Nix build PATH caused taskgated to check
-  # an unsigned/ad-hoc tool once per link; parallel GCC overlays sustained
-  # roughly 150 detached-signature lookups per second and precipitated an XNU
-  # IPC-voucher exhaustion panic.  /bin/ln creates the same symlink graph and
-  # is already within the disclosed host file-moving/orchestration boundary.
-  /bin/ln -s "\$target" "\$link" 2>/dev/null || [ -e "\$link" ] || [ -L "\$link" ]
+  "$files/ln" -s "\$target" "\$link" 2>/dev/null || [ -e "\$link" ] || [ -L "\$link" ]
 }
 
 expand_config_overlay() {
   local config_link="\$tmpdir/config"
   local config_target config_entry config_name sub_entry sub_name
   [ -L "\$config_link" ] || return 0
-  config_target="\$(/usr/bin/readlink "\$config_link")"
+  config_target="\$("$utilities/readlink" "\$config_link")"
   [ -d "\$config_target" ] || return 0
-  /bin/rm -f "\$config_link"
-  /bin/mkdir -p "\$config_link"
+  "$files/rm" -f "\$config_link"
+  "$files/mkdir" -p "\$config_link"
   for config_entry in "\$config_target"/*; do
     [ -e "\$config_entry" ] || continue
     config_name="\${config_entry##*/}"
     if [ -d "\$config_entry" ]; then
-      /bin/mkdir -p "\$config_link/\$config_name"
+      "$files/mkdir" -p "\$config_link/\$config_name"
       ensure_symlink .. "\$config_link/\$config_name/config"
       for sub_entry in "\$config_entry"/*; do
         [ -e "\$sub_entry" ] || continue
@@ -234,12 +232,12 @@ overlay_dir_contents() {
   local overlay_dir="\$2"
   local entry entry_name sub_entry sub_name overlay_name
   overlay_name="\${overlay_dir##*/}"
-  /bin/mkdir -p "\$overlay_dir"
+  "$files/mkdir" -p "\$overlay_dir"
   for entry in "\$source_dir"/*; do
     [ -e "\$entry" ] || continue
     entry_name="\${entry##*/}"
     if [ -d "\$entry" ]; then
-      /bin/mkdir -p "\$overlay_dir/\$entry_name"
+      "$files/mkdir" -p "\$overlay_dir/\$entry_name"
       if [ "\$overlay_name" = config ]; then
         ensure_symlink .. "\$overlay_dir/\$entry_name/config"
       fi
@@ -303,7 +301,7 @@ compile_to_asm() {
       input_dir="\${input%/*}"
       input_dir_args=(-I"\$input_dir")
       compile_input="\$tmpdir/\${input##*/}"
-      /bin/cp "\$input" "\$compile_input"
+      "$files/cp" "\$input" "\$compile_input"
       source_dir="\$input_dir"
       source_dir_name="\${source_dir##*/}"
       case "\$source_dir" in
@@ -345,7 +343,7 @@ compile_to_asm() {
       if [ "\${input##*/}" != conftest.c ] && [ -f "\$input" ] && { [ -d config ] || [ -f config.h ]; }; then
         staged_source=1
         compile_input="\$tmpdir/\${input##*/}"
-        /bin/cp "\$input" "\$compile_input"
+        "$files/cp" "\$input" "\$compile_input"
         input_dir_args=(-I"\$tmpdir")
       fi
       ;;
@@ -367,11 +365,11 @@ compile_to_asm() {
         esac
         if [ -d "\$include_entry" ] && is_known_source_dir "\$include_name"; then
           if [ "\$include_target" != "\$tmpdir/\$include_name" ]; then
-            [ -L "\$tmpdir/\$include_name" ] && /bin/rm -f "\$tmpdir/\$include_name" 2>/dev/null || true
+            [ -L "\$tmpdir/\$include_name" ] && "$files/rm" -f "\$tmpdir/\$include_name" 2>/dev/null || true
             overlay_dir_contents "\$include_target" "\$tmpdir/\$include_name"
           fi
           if is_known_source_dir "\$source_dir_name" && [ -d "\$tmpdir/\$source_dir_name" ]; then
-            [ -L "\$tmpdir/\$source_dir_name/\$include_name" ] && /bin/rm -f "\$tmpdir/\$source_dir_name/\$include_name"
+            [ -L "\$tmpdir/\$source_dir_name/\$include_name" ] && "$files/rm" -f "\$tmpdir/\$source_dir_name/\$include_name"
             if [ "\$include_name" = "\$source_dir_name" ]; then
               ensure_symlink . "\$tmpdir/\$source_dir_name/\$include_name"
             else
@@ -390,7 +388,7 @@ compile_to_asm() {
       source_overlay="\$tmpdir/\$source_dir_name"
       for related_source_subdir in config c-family cp ada java objc go fortran lto libcpp include libdecnumber; do
         [ -e "\$tmpdir/\$related_source_subdir" ] || [ -L "\$tmpdir/\$related_source_subdir" ] || continue
-        [ -L "\$source_overlay/\$related_source_subdir" ] && /bin/rm -f "\$source_overlay/\$related_source_subdir" 2>/dev/null || true
+        [ -L "\$source_overlay/\$related_source_subdir" ] && "$files/rm" -f "\$source_overlay/\$related_source_subdir" 2>/dev/null || true
         if [ "\$related_source_subdir" = "\$source_dir_name" ]; then
           ensure_symlink . "\$source_overlay/\$related_source_subdir"
         else
@@ -404,7 +402,7 @@ compile_to_asm() {
       source_dir_name="\${source_overlay##*/}"
       for related_source_subdir in config c-family cp ada java objc go fortran lto libcpp include libdecnumber; do
         [ -e "\$tmpdir/\$related_source_subdir" ] || [ -L "\$tmpdir/\$related_source_subdir" ] || continue
-        [ -L "\$source_overlay/\$related_source_subdir" ] && /bin/rm -f "\$source_overlay/\$related_source_subdir" 2>/dev/null || true
+        [ -L "\$source_overlay/\$related_source_subdir" ] && "$files/rm" -f "\$source_overlay/\$related_source_subdir" 2>/dev/null || true
         if [ "\$related_source_subdir" = "\$source_dir_name" ]; then
           ensure_symlink . "\$source_overlay/\$related_source_subdir"
         else
@@ -420,13 +418,13 @@ compile_to_asm() {
     done
     for core_header in stdarg.h stddef.h stdbool.h float.h; do
       if [ -e "\$merged_include/\$core_header" ]; then
-        [ -L "\$tmpdir/\$core_header" ] && /bin/rm -f "\$tmpdir/\$core_header"
-        [ -e "\$tmpdir/\$core_header" ] || /bin/cp "\$merged_include/\$core_header" "\$tmpdir/\$core_header"
+        [ -L "\$tmpdir/\$core_header" ] && "$files/rm" -f "\$tmpdir/\$core_header"
+        [ -e "\$tmpdir/\$core_header" ] || "$files/cp" "\$merged_include/\$core_header" "\$tmpdir/\$core_header"
       fi
       if is_known_source_dir "\$source_dir_name" && [ -d "\$tmpdir/\$source_dir_name" ]; then
         if [ -e "\$merged_include/\$core_header" ]; then
-          [ -L "\$tmpdir/\$source_dir_name/\$core_header" ] && /bin/rm -f "\$tmpdir/\$source_dir_name/\$core_header"
-          [ -e "\$tmpdir/\$source_dir_name/\$core_header" ] || /bin/cp "\$merged_include/\$core_header" "\$tmpdir/\$source_dir_name/\$core_header"
+          [ -L "\$tmpdir/\$source_dir_name/\$core_header" ] && "$files/rm" -f "\$tmpdir/\$source_dir_name/\$core_header"
+          [ -e "\$tmpdir/\$source_dir_name/\$core_header" ] || "$files/cp" "\$merged_include/\$core_header" "\$tmpdir/\$source_dir_name/\$core_header"
         fi
       fi
     done

@@ -3,11 +3,10 @@ set -euo pipefail
 
 all_gcc=$1
 gcc46=$2
-make=$3
-tcc=$4
-cctools=$5
-out=$6
-gcc_version=$7
+tcc=$3
+cctools_bin=$4
+out=$5
+gcc_version=$6
 
 target=x86_64-apple-darwin
 bootstrap_share="$out/share/darwin-bootstrap"
@@ -98,13 +97,13 @@ unset CPATH C_INCLUDE_PATH CPLUS_INCLUDE_PATH OBJC_INCLUDE_PATH
 export CC="$gcc46/bin/gcc"
 export CPP="$CC -E"
 export CC_FOR_BUILD="$CC"
-export AR="$cctools/bin/ar"
-export NM="$cctools/bin/nm"
-export RANLIB="$cctools/bin/ranlib"
-export STRIP="$cctools/bin/strip"
-export LIPO="$cctools/bin/lipo"
-export OTOOL="$cctools/bin/otool"
-export PATH="$cctools/bin:$PATH"
+export AR="$cctools_bin/ar"
+export NM="$cctools_bin/nm"
+export RANLIB="$cctools_bin/ranlib"
+export STRIP="$cctools_bin/strip"
+export LIPO="$cctools_bin/lipo"
+export OTOOL="$cctools_bin/otool"
+export PATH="$cctools_bin:$PATH"
 export MACOSX_DEPLOYMENT_TARGET=10.8
 cxx_cflags="${GCC46_CXX_CFLAGS:--g0}"
 cxx_cflags_for_build="${GCC46_CXX_CFLAGS_FOR_BUILD:-$cxx_cflags}"
@@ -775,7 +774,7 @@ configure-libdecnumber maybe-configure-libdecnumber all-libdecnumber maybe-all-l
 MAKE
 }
 
-make_tool=${BOOTSTRAP_MAKE:-"$make/bin/make"}
+make_tool=${BOOTSTRAP_MAKE:?provide the bootstrap Make executable}
 build_cores=${BOOTSTRAP_JOBS:-${NIX_BUILD_CORES:-1}}
 if [ -z "$build_cores" ] || [ "$build_cores" = 0 ]; then
   build_cores="$(sysctl -n hw.ncpu 2>/dev/null || echo 1)"

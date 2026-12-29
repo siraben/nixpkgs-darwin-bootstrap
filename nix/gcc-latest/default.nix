@@ -1,11 +1,10 @@
 {
   apple-sdk,
-  cctools,
+  gcc46-all-gcc,
   darwin,
   gccLatestVersion,
   perl,
   gnupatch,
-  bootstrap-gnumake,
   gcc-latest-source,
   gcc10,
   root,
@@ -16,6 +15,7 @@ runCommand "gcc-${gccLatestVersion}" {
   nativeBuildInputs = [ perl ];
   __impureHostDeps = import ../scripts/darwin/orchestration-host-deps.nix;
 } ''
+  ${import ../scripts/darwin/gcc-tools.nix gcc46-all-gcc}
   export GCC_MODERN_SDK_PATH=${apple-sdk}/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk
   export GCC_MODERN_PREPARED_SYSROOT=${root + "/bootstrap/headers/gcc-modern-sysroot"}
   export GCC_MODERN_SOURCE_PATCHES=${root + "/patches/gcc-modern"}
@@ -31,13 +31,11 @@ runCommand "gcc-${gccLatestVersion}" {
   # Supply this compiler's C++ headers and runtime to the next stage.
   export GCC_MODERN_BUILD_TARGET_LIBS=1
   export BOOTSTRAP_JOBS=$NIX_BUILD_CORES
-  export BOOTSTRAP_MAKE=${bootstrap-gnumake}/bin/make
-  "$BASH" ${root + "/scripts/gcc-modern/bootstrap-gcc.sh"} \
+  "$tools/bash" ${root + "/scripts/gcc-modern/bootstrap-gcc.sh"} \
     ${gcc-latest-source} \
     ${gcc10} \
-    ${bootstrap-gnumake} \
     ${root + "/scripts/gcc-modern/driver.sh"} \
-    ${cctools} \
+    "$tools/cctools" \
     "$out" \
     ${gccLatestVersion} \
     gcc-latest

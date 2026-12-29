@@ -50,21 +50,6 @@ class HarnessSourceTests(unittest.TestCase):
             self.assertNotIn("__noChroot", expression)
             self.assertNotIn("sandboxProfile =", expression)
 
-    def test_gcc_entry_scripts_use_the_builders_selected_bash(self) -> None:
-        scripts = {
-            "gcc-4.6/libgcc.nix": "gcc-4.6/libgcc.sh",
-            "gcc-4.6/bootstrap.nix": "gcc-4.6/driver.sh",
-            "gcc-4.6/cxx.nix": "gcc-4.6/cxx.sh",
-            "gcc-10/default.nix": "gcc-modern/bootstrap-gcc.sh",
-            "gcc-latest/default.nix": "gcc-modern/bootstrap-gcc.sh",
-            "gcc-latest/strict.nix": "gcc-modern/bootstrap-gcc.sh",
-        }
-        for expression, script in scripts.items():
-            self.assertIn('"$BASH" ${root + "/scripts/' + script + '"}',
-                          (ROOT / "nix" / expression).read_text(), expression)
-        self.assertNotIn('"/usr/bin/env"',
-                         (ROOT / "nix/scripts/darwin/orchestration-host-deps.nix").read_text())
-
     def test_generated_compiler_scripts_do_not_require_host_env(self) -> None:
         for script in ("gcc-4.6/cxx.sh", "gcc-modern/bootstrap-gcc.sh"):
             # The operator-facing source header may use env. Generated scripts

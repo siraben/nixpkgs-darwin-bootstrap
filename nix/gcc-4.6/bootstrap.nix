@@ -11,7 +11,8 @@
 runCommand "gcc-${gcc46Version}-bootstrap" {
   __impureHostDeps = import ../scripts/darwin/orchestration-host-deps.nix;
 } ''
-  "$BASH" ${root + "/scripts/gcc-4.6/driver.sh"} \
+  ${import ../scripts/darwin/gcc-tools.nix gcc46-all-gcc}
+  "$tools/bash" ${root + "/scripts/gcc-4.6/driver.sh"} \
     ${gcc46-all-gcc} \
     ${gcc46-libgcc} \
     ${tinycc-darwin-cc} \

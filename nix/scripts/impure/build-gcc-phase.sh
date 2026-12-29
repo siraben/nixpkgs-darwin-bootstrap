@@ -105,9 +105,8 @@ case "$phase" in
     "$nix_root/scripts/gcc-4.6/cxx.sh" \
       "$phase35" \
       "$phase37" \
-      "$phase39" \
       "$phase34" \
-      "$cctools" \
+      "$cctools/bin" \
       "$out" \
       4.6.4
     ;;
@@ -121,9 +120,8 @@ case "$phase" in
     "$nix_root/scripts/gcc-modern/bootstrap-gcc.sh" \
       "$phase42" \
       "$phase44_out" \
-      "$phase39" \
       "$nix_root/scripts/gcc-modern/driver.sh" \
-      "$cctools" \
+      "$cctools/bin" \
       "$out" \
       10.4.0 \
       gcc10
@@ -139,9 +137,8 @@ case "$phase" in
     "$nix_root/scripts/gcc-modern/bootstrap-gcc.sh" \
       "$phase43" \
       "$phase45_out" \
-      "$phase39" \
       "$nix_root/scripts/gcc-modern/driver.sh" \
-      "$cctools" \
+      "$cctools/bin" \
       "$out" \
       "${GCC_LATEST_VERSION:-15.2.0}" \
       gcc-latest

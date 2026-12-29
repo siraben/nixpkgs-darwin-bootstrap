@@ -3,12 +3,11 @@ set -euo pipefail
 
 source_dir=$1
 compiler=$2
-make_in=$3
-driver_body=$4
-cctools=$5
-out=$6
-version=$7
-label=$8
+driver_body=$3
+cctools_bin=$4
+out=$5
+version=$6
+label=$7
 
 target=x86_64-apple-darwin
 bootstrap_share="$out/share/darwin-bootstrap"
@@ -108,15 +107,15 @@ export CXX_FOR_BUILD="$cxx $build_flags"
 export CPP_FOR_BUILD="$CC_FOR_BUILD -E"
 export CPP="$CC -E"
 export CXXCPP="$CXX -E"
-export AR="$cctools/bin/ar"
+export AR="$cctools_bin/ar"
 export AS="${GCC_MODERN_AS:?provide the target assembler}"
 export LD="${GCC_MODERN_LD:?provide the target linker}"
-export NM="$cctools/bin/nm"
-export RANLIB="$cctools/bin/ranlib"
-export STRIP="$cctools/bin/strip"
-export LIPO="$cctools/bin/lipo"
-export OTOOL="$cctools/bin/otool"
-export PATH="$compiler/bin:${AS%/*}:${LD%/*}:$cctools/bin:$PATH"
+export NM="$cctools_bin/nm"
+export RANLIB="$cctools_bin/ranlib"
+export STRIP="$cctools_bin/strip"
+export LIPO="$cctools_bin/lipo"
+export OTOOL="$cctools_bin/otool"
+export PATH="$compiler/bin:${AS%/*}:${LD%/*}:$cctools_bin:$PATH"
 export MACOSX_DEPLOYMENT_TARGET=10.8
 bootstrap_include_flags="-isystem $sysroot/include"
 default_cxx_standard=
@@ -353,7 +352,7 @@ else
   printf 'Reusing existing %s configure state in %s\n' "$label" "$PWD" > "$bootstrap_share/configure.resume"
 fi
 
-make_tool=${BOOTSTRAP_MAKE:-"$make_in/bin/make"}
+make_tool=${BOOTSTRAP_MAKE:?provide the bootstrap Make executable}
 build_cores=${BOOTSTRAP_JOBS:-1}
 make_dir=${GCC_MODERN_MAKE_DIR:-.}
 make_targets=${GCC_MODERN_TARGETS:-all}
