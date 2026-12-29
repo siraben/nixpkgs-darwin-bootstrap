@@ -18,14 +18,8 @@ done
     m1-split --merge main.M1 strlen.M1
 } > hello.M1
 M1 --architecture amd64 --little-endian -f hello.M1 -o hello.hex2
-hex2 --architecture amd64 --little-endian --base-address 0x600000 \
-    -f "$SOURCES/stage0-posix/M2libc/amd64/MACHO-amd64-lowdata.hex2" \
-    -f hello.hex2 -o hello
-macho-patcher m2-segments hello.hex2 hello
-/bin/sh "$ROOT/scripts/pad-macho.sh" hello 41943040
-chmod +x hello
+/bin/sh "$ROOT/scripts/link-hex2.sh" hex2 hello.hex2 hello
 
-# main returns strlen("bootstrap").
 result=0
 ./hello || result=$?
 if [ "$result" != 9 ]; then

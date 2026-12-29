@@ -82,6 +82,7 @@ let
     "sources/stage0-posix"
     "nix/M2libc/amd64"
     "scripts/pad-macho.sh"
+    "scripts/link-hex2.sh"
   ];
   libcFiles = [
     "scripts/mescc-objects.sh"
@@ -113,7 +114,6 @@ let
         "sources/hex1_AMD64_darwin.hex0"
         "sources/hex2_AMD64_darwin.hex1"
         "sources/M0_AMD64_darwin_body.hex2"
-        "sources/MACHO-amd64-lowdata.hex2"
         "sources/MACHO-amd64.hex2"
         "sources/amd64_defs.M1"
         "sources/catm_AMD64_darwin.hex2"
@@ -124,7 +124,6 @@ let
         "nix/hex0/sources/hex1_AMD64_darwin.hex0"
         "nix/hex0/sources/hex2_AMD64_darwin.hex1"
         "nix/bootstrap/m1-split.c"
-        "nix/tools/templates/MACHO-amd64-lowdata.hex2"
         "nix/tools/macho-patcher.M1"
       ];
     };
@@ -152,7 +151,7 @@ let
       tools = host.mescc;
       steps = stepsFor "libc";
       files = libcFiles ++ [
-        "scripts/build-libc-mini.sh"
+        "scripts/link-hex2.sh"
         "scripts/build-libmescc.sh"
         "scripts/pad-macho.sh"
         "sources/stage0-posix/M2libc/amd64/MACHO-amd64-lowdata.hex2"
@@ -262,6 +261,7 @@ let
       steps = stepsFor "cc";
       files = tinyccRuntime ++ [
         "scripts/build-tinycc-tools.sh"
+        "scripts/link-hex2.sh"
         "scripts/check-m1-split.sh"
         "scripts/check-tinycc-driver.sh"
         "scripts/check-tinycc-tools.sh"

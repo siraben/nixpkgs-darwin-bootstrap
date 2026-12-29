@@ -70,19 +70,7 @@ m2_assemble() {
 }
 
 m2_link() {
-    header="$amd64/MACHO-amd64-lowdata.hex2"
-    if [ "$1" = hex2-darwin ]; then
-        catm-darwin combined.hex2 "$header" "$tool.hex2"
-        hex2-darwin combined.hex2 "$tool"
-    else
-        "$1" --architecture amd64 --little-endian --base-address 0x600000 \
-            -f "$header" -f "$tool.hex2" -o "$tool"
-    fi
-
-    # The header reserves space through __LINKEDIT at 0x2800000. Find the
-    # text/data boundary from labels in the body before extending the file.
-    macho-patcher m2-segments "$tool.hex2" "$tool"
-    /bin/sh "$ROOT/scripts/pad-macho.sh" "$tool" 41943040
+    /bin/sh "$ROOT/scripts/link-hex2.sh" "$1" "$tool.hex2" "$tool"
     install -m 755 "$tool" "$TARGET/bin/$tool"
 }
 

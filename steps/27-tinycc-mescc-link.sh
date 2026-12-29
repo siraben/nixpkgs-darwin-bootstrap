@@ -22,22 +22,7 @@ M1 \
     -f tcc-combined.M1 \
     -o tcc.hex2
 
-hex2 \
-    --architecture amd64 \
-    --little-endian \
-    --base-address 0x600000 \
-    -f "$SOURCES/stage0-posix/M2libc/amd64/MACHO-amd64-lowdata.hex2" \
-    -f tcc.hex2 \
-    -o tcc
-
-## Darwin's loader maps __TEXT and __DATA as separate segments;
-# Move static data into __DATA and adjust RIP-relative displacements.
-macho-patcher m2-segments tcc.hex2 tcc
-
-## Pad the file to 0x2800000 (40 MiB) so it covers the segment
-## extents declared by the fixed Mach-O template's load commands.
-/bin/sh "$ROOT/scripts/pad-macho.sh" tcc 41943040
-chmod +x tcc
+/bin/sh "$ROOT/scripts/link-hex2.sh" hex2 tcc.hex2 tcc
 install tcc "$TARGET/bin/tcc"
 
 ## Smoke test

@@ -11,11 +11,7 @@ M1 --architecture amd64 --little-endian \
     -f "$mes/lib/x86_64-mes/x86_64.M1" \
     -f "$mes/lib/darwin/x86_64-mes-m2/crt1.M1" \
     -f "$TARGET/share/mes-m2-probe/mes.M1" -o mes.hex2
-hex2 --architecture amd64 --little-endian --base-address 0x600000 \
-    -f "$SOURCES/stage0-posix/M2libc/amd64/MACHO-amd64-lowdata.hex2" \
-    -f mes.hex2 -o mes-m2
-macho-patcher m2-segments mes.hex2 mes-m2
-/bin/sh "$ROOT/scripts/pad-macho.sh" mes-m2 41943040
+/bin/sh "$ROOT/scripts/link-hex2.sh" hex2 mes.hex2 mes-m2
 install -m 755 mes-m2 "$TARGET/bin/mes-m2"
 
 MES_PREFIX="$mes" GUILE_LOAD_PATH="$mes/module:$mes/mes/module" \

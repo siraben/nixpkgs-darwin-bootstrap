@@ -4,7 +4,7 @@
 set -eu
 image=$1
 size=$2
-case "$size" in ''|*[!0-9]*) exit 2 ;; esac
+case "$size" in '' | *[!0-9]*) exit 2 ;; esac
 test -s "$image"
 current=$(wc -c < "$image")
 if [ "$current" -gt "$size" ]; then
@@ -12,6 +12,6 @@ if [ "$current" -gt "$size" ]; then
     exit 1
 fi
 if [ "$current" -lt "$size" ]; then
-    dd if=/dev/zero of="$image" bs=1 count=1 seek=$((size - 1)) conv=notrunc
+    dd if=/dev/zero of="$image" bs=1 count=1 seek=$((size - 1)) conv=notrunc status=none
 fi
 test "$(wc -c < "$image")" -eq "$size"

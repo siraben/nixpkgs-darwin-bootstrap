@@ -13,9 +13,4 @@ test "$#" -gt 0
 
 M1 --architecture amd64 --little-endian \
     -f "$program-combined.M1" -o "$program.hex2"
-hex2 --architecture amd64 --little-endian --base-address 0x600000 \
-    -f "$SOURCES/stage0-posix/M2libc/amd64/MACHO-amd64-lowdata.hex2" \
-    -f "$program.hex2" -o "$program"
-macho-patcher m2-segments "$program.hex2" "$program"
-/bin/sh "$ROOT/scripts/pad-macho.sh" "$program" 41943040
-chmod +x "$program"
+/bin/sh "$ROOT/scripts/link-hex2.sh" hex2 "$program.hex2" "$program"
