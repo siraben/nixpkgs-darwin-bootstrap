@@ -1,3 +1,4 @@
+# shellcheck shell=sh
 # Shared host and build tools for GCC 10. The libgcc recipe selects
 # Darwin binary tools separately for the target archive.
 ROOT="${ROOT:?gcc10-env.sh: ROOT must be set}"
@@ -52,14 +53,15 @@ export STRIP=/usr/bin/strip
 export LIPO=/usr/bin/lipo
 export OTOOL=/usr/bin/otool
 
-# Use the compiler's own make targets. GCC_PASSES keeps the driver's
-# built-in specs, and STMP_FIXINC leaves the bootstrap headers untouched.
+# GCC clears MAKEOVERRIDES at the top level. Pass the two local settings
+# as part of the recursive make invocation in gcc/. Use the built-in specs
+# and install the internal headers without rewriting the bootstrap headers.
 gcc10_build_make() (
-    cd "$GCC10_BUILD"
+    cd "$GCC10_BUILD" || exit 1
     jobs=${BOOT_GCC10_JOBS:-1}
     case "$jobs" in ''|0|*[!0-9]*) echo "invalid GCC 10 parallelism: $jobs" >&2; exit 2 ;; esac
     exec "$MAKE" "$@" -j"$jobs" MAKEINFO=true \
-        "TARGET-gcc=cc1 xgcc libgcc-support" GCC_PASSES=xgcc STMP_FIXINC= \
+        "TARGET-gcc=cc1 xgcc libgcc-support GCC_PASSES=xgcc STMP_FIXINC=" \
         NATIVE_SYSTEM_HEADER_DIR="$GCC10_SYS" \
         CPP="$CPP" CXXCPP="$CXXCPP" AR="$AR" RANLIB="$RANLIB" NM="$NM" \
         AR_FOR_BUILD="$AR_FOR_BUILD" RANLIB_FOR_BUILD="$RANLIB_FOR_BUILD" \

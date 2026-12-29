@@ -1,5 +1,5 @@
-#!/usr/bin/env python3
 """Maintainer-only tests for the GCC 10 resume tool's environment contract."""
+
 import os
 import pathlib
 import shutil
@@ -26,32 +26,57 @@ class ResumeTests(unittest.TestCase):
             (target / "bin").mkdir()
             make = target / "bin/make"
             make.write_text(
-                '#!/bin/sh\npwd > cwd.txt\nenv > env.txt\n'
+                "#!/bin/sh\npwd > cwd.txt\nenv > env.txt\n"
                 'printf "%s\\n" "$@" > args.txt\nexit 23\n'
             )
             make.chmod(0o755)
-            env = {k: v for k, v in os.environ.items()
-                   if k not in {"ROOT", "TARGET", "MAKE", "TCC_DARWIN_CACHE_DIR"}}
+            env = {
+                k: v
+                for k, v in os.environ.items()
+                if k not in {"ROOT", "TARGET", "MAKE", "TCC_DARWIN_CACHE_DIR"}
+            }
             if custom_target:
                 env["TARGET"] = str(target)
             result = subprocess.run(
                 ["/bin/sh", str(root / "scripts/gcc10-resume-make.sh")],
-                env=env, capture_output=True, text=True,
+                env=env,
+                check=False,
+                capture_output=True,
+                text=True,
             )
             self.assertEqual(result.returncode, 23, result.stderr)
-            self.assertEqual(pathlib.Path((build / "cwd.txt").read_text().strip()).resolve(), build.resolve())
-            actual = dict(line.split("=", 1) for line in (build / "env.txt").read_text().splitlines())
+            self.assertEqual(
+                pathlib.Path((build / "cwd.txt").read_text().strip()).resolve(),
+                build.resolve(),
+            )
+            actual = dict(
+                line.split("=", 1)
+                for line in (build / "env.txt").read_text().splitlines()
+            )
             self.assertEqual(actual["CC"], str(target / "bin/tcc-darwin-cc"))
             self.assertEqual(actual["CXX"], str(target / "gcc46-cxx/bin/g++"))
             self.assertEqual(actual["AR_FOR_BUILD"], str(target / "bin/boot-ar"))
-            self.assertEqual(actual["TCC_DARWIN_CACHE_DIR"], str(target / "work/.tcc-darwin-archive-cache"))
+            self.assertEqual(
+                actual["TCC_DARWIN_CACHE_DIR"],
+                str(target / "work/.tcc-darwin-archive-cache"),
+            )
             self.assertEqual(actual["GCC10_BUILD"], str(build))
             self.assertEqual(actual["MACOSX_DEPLOYMENT_TARGET"], "10.6")
             arguments = (build / "args.txt").read_text().splitlines()
             self.assertEqual(arguments[:3], ["all-gcc", "-j1", "MAKEINFO=true"])
             self.assertIn("CXXFLAGS=" + actual["CXXFLAGS"], arguments)
             self.assertIn("NATIVE_SYSTEM_HEADER_DIR=" + actual["GCC10_SYS"], arguments)
-            self.assertIn("TARGET-gcc=cc1 xgcc libgcc-support", arguments)
+            # The top makefile resets MAKEOVERRIDES. Only the actual words
+            # forwarded to gcc/ can disable specs and header regeneration.
+            [targets] = [
+                arg.split("=", 1)[1]
+                for arg in arguments
+                if arg.startswith("TARGET-gcc=")
+            ]
+            self.assertEqual(
+                targets.split(),
+                ["cc1", "xgcc", "libgcc-support", "GCC_PASSES=xgcc", "STMP_FIXINC="],
+            )
             self.assertEqual(makefile.read_text(), "AR = ar\n")
             self.assertFalse((build / "gcc/gcov-tool").exists())
 
