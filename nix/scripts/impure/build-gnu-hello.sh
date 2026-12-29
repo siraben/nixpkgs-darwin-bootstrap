@@ -3,7 +3,7 @@ set -euo pipefail
 
 repo_root=$(cd "$(dirname "$0")/../.." && pwd)
 gcc_prefix=${GCC_PREFIX:-"$repo_root/work/impure/phase47-gcc16-strict/out"}
-hello_src=${HELLO_SRC:-"$repo_root/work/gnu/hello-2.12.2"}
+hello_src=${HELLO_SRC:-"$repo_root/work/gnu/hello-2.12.3"}
 build_dir=${HELLO_BUILD_DIR:-"$repo_root/work/validation/hello-strict-o2"}
 
 if [ ! -x "$gcc_prefix/bin/gcc" ]; then

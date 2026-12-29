@@ -27,11 +27,11 @@ rec {
     hash = "sha256-5nOOKVl/czJwcxqpBgDzf/3ARQed/CfsfoGSzIEIXD4=";
   };
 
-  gnuHelloVersion = "2.12.2";
+  gnuHelloVersion = "2.12.3";
 
   gnuHelloTarball = fetchurl {
     url = "mirror://gnu/hello/hello-${gnuHelloVersion}.tar.gz";
-    hash = "sha256-WpqZbcKSzCTc9BHO6H6S9qrluNE72caBm0x6nc4IGKs=";
+    hash = "sha256-DV9gFUOC/uELEUocNOeF2LH0kgc64tOm97FHaHs2aqA=";
   };
 
   gccModernGmpVersion = "6.3.0";
