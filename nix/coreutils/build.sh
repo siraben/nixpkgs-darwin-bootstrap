@@ -76,7 +76,10 @@ test "$(stat -f %m moved)" = 951827696
 if "$bin/touch" -d tomorrow moved 2> touch-error; then
     exit 1
 fi
-grep -Fq 'use -t' touch-error
+case $(cat touch-error) in
+    *'use -t'*) ;;
+    *) exit 1 ;;
+esac
 test "$(stat -f %m moved)" = 951827696
 
 # These RFC 1321 vectors also catch lost leading zeroes in the formatter.

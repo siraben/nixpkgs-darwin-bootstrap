@@ -9,7 +9,7 @@ derivation {
   inherit system;
   builder = "/bin/sh";
   args = [ ./build.sh ];
-  __impureHostDeps = host.files ++ host.checks ++ host.archives ++ host.driver ++ host.coreutils;
+  __impureHostDeps = host.files ++ host.archives ++ host.driver ++ host.coreutils;
   tools = make;
   src = sources.coreutilsTarball;
   makefile = sources.coreutilsMakefile;
