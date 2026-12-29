@@ -8,7 +8,12 @@ fixtures=$3
 languages=$4
 jobs=$5
 share="$out/share/darwin-bootstrap"
-case "$jobs" in ''|0|*[!0-9]*) echo "invalid GCC build parallelism: $jobs" >&2; exit 2 ;; esac
+case "$jobs" in
+    '' | 0 | *[!0-9]*)
+        echo "invalid GCC build parallelism: $jobs" >&2
+        exit 2
+        ;;
+esac
 
 export LC_ALL=C LANG=C MACOSX_DEPLOYMENT_TARGET=10.6
 export CC_FOR_BUILD="$CC" CXX="$CC" CPP="$CC -E" CXXCPP="$CC -E"
@@ -28,7 +33,9 @@ for f in getenv atol asprintf sbrk abort atof getcwd getwd \
     fgetc_unlocked fgets_unlocked fileno_unlocked fprintf_unlocked \
     fputc_unlocked fputs_unlocked fread_unlocked fwrite_unlocked \
     getchar_unlocked getc_unlocked putchar_unlocked putc_unlocked; do
-    printf 'gcc_cv_have_decl_%s=${gcc_cv_have_decl_%s=no}\n' "$f" "$f" >> gcc/config.cache
+    # configure expands the default in its own shell.
+    # shellcheck disable=SC2016
+    printf 'gcc_cv_have_decl_%s=${gcc_cv_have_decl_%s=no}\n' "$f" "$f" >>gcc/config.cache
 done
 for d in libiberty build-x86_64-apple-darwin/libiberty; do
     mkdir -p "$d"
@@ -48,7 +55,7 @@ if ! ../src/configure \
     --with-build-sysroot="$headers" \
     --disable-bootstrap --disable-shared --disable-multilib --disable-nls \
     --enable-languages="$languages" MAKEINFO=true \
-    > "$share/configure.stdout" 2> "$share/configure.stderr"; then
+    >"$share/configure.stdout" 2>"$share/configure.stderr"; then
     tail -n 30 "$share/configure.stdout" "$share/configure.stderr" >&2
     exit 1
 fi
@@ -57,12 +64,15 @@ fi
 {
     echo '#include "bconfig.h"'
     cat ../src/gcc/gengtype-lex.c
-} > gcc/gengtype-lex.c
+} >gcc/gengtype-lex.c
 
 echo "== building GCC 4.6 ($languages) =="
-if ! "$MAKE" -j"$jobs" all-gcc MAKEINFO=true \
+# Autoconf uses ":" when no lex is available. GMP only needs a scanner
+# for its optional calculator. Keep configure away from host flex and
+# fail if a GCC rule tries to regenerate a scanner from the release.
+if ! "$MAKE" -j"$jobs" all-gcc MAKEINFO=true LEX=: FLEX=false \
     CPP="$CPP" AR="$AR" NM="$NM" RANLIB="$RANLIB" STRIP="$STRIP" LIPO="$LIPO" OTOOL="$OTOOL" \
-    > "$share/make-all-gcc.stdout" 2> "$share/make-all-gcc.stderr"; then
+    >"$share/make-all-gcc.stdout" 2>"$share/make-all-gcc.stderr"; then
     tail -n 30 "$share/make-all-gcc.stdout" "$share/make-all-gcc.stderr" >&2
     exit 1
 fi
@@ -74,10 +84,12 @@ test -s gmp/mpn/perfsqr.h
 grep -Fq ' 4 */ { 32, 0.5000000000000000, 0x2 }' gmp/mpn/mp_bases.c
 test -x gcc/cc1
 case "$languages" in *c++*) test -x gcc/cc1plus ;; esac
-./gcc/xgcc -B"$PWD/gcc/" --version > "$share/xgcc-version.stdout"
+./gcc/xgcc -B"$PWD/gcc/" --version >"$share/xgcc-version.stdout"
 # The installed driver must also work outside the build environment.
-(unset MACOSX_DEPLOYMENT_TARGET
- ./gcc/xgcc -B"$PWD/gcc/" --version > xgcc-default-version.stdout)
+(
+    unset MACOSX_DEPLOYMENT_TARGET
+    ./gcc/xgcc -B"$PWD/gcc/" --version >xgcc-default-version.stdout
+)
 cmp "$share/xgcc-version.stdout" xgcc-default-version.stdout
 cp "$fixtures/all-gcc-xgcc-smoke.c" xgcc-smoke.c
 ./gcc/xgcc -B"$PWD/gcc/" -nostdinc -S xgcc-smoke.c -o xgcc-smoke.s
