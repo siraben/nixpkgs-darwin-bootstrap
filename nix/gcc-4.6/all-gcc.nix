@@ -47,5 +47,5 @@ runCommand "gcc-${gcc46Version}-all-gcc"
       "$CONFIG_SHELL" ${../scripts/gcc-4.6/prepare-source.sh} "$headers"
     jobs="''${NIX_BUILD_CORES:-1}"
     case "$jobs" in 0) jobs=1 ;; esac
-    "$CONFIG_SHELL" ${../../scripts/build-gcc46.sh} "$out" "$headers" ${./fixtures} c "$jobs"
+    "$CONFIG_SHELL" ${../../scripts/build-gcc46.sh} "$out" "$headers" ${./fixtures} "$jobs"
   ''

@@ -5,8 +5,7 @@ set -eu
 out=$1
 headers=$2
 fixtures=$3
-languages=$4
-jobs=$5
+jobs=$4
 share="$out/share/darwin-bootstrap"
 case "$jobs" in
     '' | 0 | *[!0-9]*)
@@ -24,7 +23,7 @@ mkdir -p "$TCC_DARWIN_CACHE_DIR" build/gcc
 cd build
 
 # The initial headers deliberately expose only part of libc. Keep the
-# decisions about that interface identical in the two configurations.
+# decisions about that interface identical for both build paths.
 install -m644 "$fixtures/all-gcc-gcc-config.cache" gcc/config.cache
 for f in getenv atol asprintf sbrk abort atof getcwd getwd \
     strsignal strstr strverscmp errno snprintf vsnprintf vasprintf \
@@ -46,7 +45,9 @@ for d in mpfr mpc; do
     install -m644 "$fixtures/all-gcc-mpfr-config.cache" "$d/config.cache"
 done
 
-echo "== configuring GCC 4.6 ($languages) =="
+# GCC 4.6 still implements both front ends in C. Building them together
+# gives them the same backend, generated tables and configuration.
+echo "== configuring GCC 4.6 (C and C++) =="
 if ! ../src/configure \
     --prefix="$out" \
     --build=x86_64-apple-darwin \
@@ -54,7 +55,7 @@ if ! ../src/configure \
     --target=x86_64-apple-darwin \
     --with-build-sysroot="$headers" \
     --disable-bootstrap --disable-shared --disable-multilib --disable-nls \
-    --enable-languages="$languages" MAKEINFO=true \
+    --enable-languages=c,c++ MAKEINFO=true \
     >"$share/configure.stdout" 2>"$share/configure.stderr"; then
     tail -n 30 "$share/configure.stdout" "$share/configure.stderr" >&2
     exit 1
@@ -66,7 +67,7 @@ fi
     cat ../src/gcc/gengtype-lex.c
 } >gcc/gengtype-lex.c
 
-echo "== building GCC 4.6 ($languages) =="
+echo "== building GCC 4.6 (C and C++) =="
 # Autoconf uses ":" when no lex is available. GMP only needs a scanner
 # for its optional calculator. Keep configure away from host flex and
 # fail if a GCC rule tries to regenerate a scanner from the release.
@@ -83,7 +84,8 @@ test -x gmp/gen-psqr
 test -s gmp/mpn/perfsqr.h
 grep -Fq ' 4 */ { 32, 0.5000000000000000, 0x2 }' gmp/mpn/mp_bases.c
 test -x gcc/cc1
-case "$languages" in *c++*) test -x gcc/cc1plus ;; esac
+test -x gcc/cc1plus
+test -x gcc/g++
 ./gcc/xgcc -B"$PWD/gcc/" --version >"$share/xgcc-version.stdout"
 # The installed driver must also work outside the build environment.
 (
@@ -94,5 +96,7 @@ cmp "$share/xgcc-version.stdout" xgcc-default-version.stdout
 cp "$fixtures/all-gcc-xgcc-smoke.c" xgcc-smoke.c
 ./gcc/xgcc -B"$PWD/gcc/" -nostdinc -S xgcc-smoke.c -o xgcc-smoke.s
 test -s xgcc-smoke.s
+./gcc/g++ -B"$PWD/gcc/" -nostdinc -x c++ -S xgcc-smoke.c -o gxx-smoke.s
+test -s gxx-smoke.s
 cp gcc/xgcc "$out/bin/xgcc"
 cat "$share/xgcc-version.stdout"
