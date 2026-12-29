@@ -144,6 +144,14 @@ let
   utils = import ./utils.nix { inherit stdenv lib; };
 
   phaseContext = {
+    # Conventional Nix only. The raw and standalone builders use their
+    # own execution paths and never invoke the Nixpkgs signing tools.
+    padAndSign = name: linkedit: ''
+      sh ${../scripts/pad-macho.sh} ${name} ${toString linkedit}
+      chmod +x ${name}
+      source ${darwin.signingUtils}
+      sign ${name}
+    '';
     inherit root;
     inherit (utils) mkDarwin;
     inherit apple-sdk darwin cctools fetchurl findutils gnutar gnumake gzip lib minimal-bootstrap-sources perl;

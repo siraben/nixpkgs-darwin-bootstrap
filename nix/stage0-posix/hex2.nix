@@ -1,11 +1,6 @@
-## hex2 — Darwin Mach-O hex2 linker, assembled live from source.
-##
-## nix/hex0/sources/hex2_AMD64_darwin.hex0 is the genuine hand-documented hex0
-## source for hex2 (Mach-O header + hex2 machine code) — no committed
-## binary/padding blob.  The hex0 seed assembles it and dd pads to the
-## LINKEDIT vmaddr (0x1800000) at build time.  Output runs unsigned in the
-## Nix sandbox on x86_64.
+# The seed assembles the annotated hex2 linker.
 {
+  padAndSign,
   hex0,
   hostPlatform,
   mkDarwin,
@@ -22,8 +17,7 @@ if hostPlatform.isx86_64 then
     buildPhase = ''
       runHook preBuild
       ${hex0}/bin/hex0 ${root + "/hex0/sources/hex2_AMD64_darwin.hex0"} hex2-darwin
-      dd if=/dev/zero of=hex2-darwin bs=1 count=1 seek="$((0x1800000 - 1))" conv=notrunc
-      chmod +x hex2-darwin
+      ${padAndSign "hex2-darwin" 25165824}
       runHook postBuild
     '';
 

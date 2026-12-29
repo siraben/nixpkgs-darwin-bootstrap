@@ -1,19 +1,7 @@
-## macho-patcher-early — Darwin macho-patcher, built live from source.
-##
-## The cycle-breaker: builds the macho-patcher (m2-segments mode) using ONLY
-## M0 + the seed-built hex2, no M2-Planet, so it exists before cc-arch/M2.
-##   1. catm concatenates the committed M1 sources amd64_defs.M1 +
-##      amd64_byte_defs.M1 + the M0-friendly nix/tools/macho-patcher-m0.M1.
-##   2. M0 expands them into a hex2 token stream.
-##   3. catm prepends the committed MACHO-amd64.hex2 template; the seed-built
-##      hex2 links it; dd pads to the LINKEDIT offset.  Runs unsigned.
-## All translation is done by chain-built tools (catm, M0, hex2); stdenv only
-## orchestrates.  No committed binary dump.
-##
-## The M0-form of macho-patcher is regenerated from nix/tools/macho-patcher.M1 by
-## the maintainer via nix/scripts/stage0/regen-preported.sh; build-time
-## has no awk/perl/python.
+# Build the patcher with M0 before cc_arch and M2 are available.
+# The maintainer can regenerate the inputs with nix/scripts/stage0/regen-preported.sh.
 {
+  padAndSign,
   mkDarwin,
   catm,
   m0,
@@ -44,8 +32,7 @@ mkDarwin {
 
     ${hex2-0}/bin/hex2-darwin final.hex2 macho-patcher
 
-    dd if=/dev/zero of=macho-patcher bs=1 count=1 seek="$((0x2800000 - 1))" conv=notrunc
-    chmod +x macho-patcher
+    ${padAndSign "macho-patcher" 16777216}
 
     runHook postBuild
   '';

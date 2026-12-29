@@ -1,6 +1,6 @@
 {
+  padAndSign,
   hex2,
-  elf64-to-m1,
   m1,
   root,
   runCommand,
@@ -31,12 +31,7 @@ runCommand "macho-patcher" { } ''
     > hex2.stdout \
     2> hex2.stderr
 
-  ## No codesign: same reasoning as elf64-to-m1 — the Darwin nix-sandbox
-  ## loader runs unsigned native code.
-  linkeditOffset="$((0x800000 + 0x2000000))"
-  dd if=/dev/zero of=macho-patcher bs=1 count=1 seek="$((linkeditOffset - 1))" conv=notrunc \
-    > dd.stdout 2> dd.stderr
-  chmod +x macho-patcher
+  ${padAndSign "macho-patcher" 16777216}
 
   install -Dm755 macho-patcher $out/bin/macho-patcher
   cp macho-patcher.hex2 m1.stdout m1.stderr hex2.stdout hex2.stderr \

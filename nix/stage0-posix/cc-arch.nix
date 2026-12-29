@@ -1,17 +1,7 @@
-## cc-arch — Darwin Mach-O cc_arch, built live from source.
-##
-## catm prepends the committed MACHO header template (shipped in m0's share)
-## to the committed cc_arch body (nix/M2libc/amd64/cc_arch-0-darwin.hex2), the
-## seed-built hex2 assembles it, macho-patcher-early applies the m2-segments
-## vmsize fixup in place, then dd pads to the LINKEDIT offset.  Runs unsigned
-## in the Nix sandbox on x86_64.  All translation is done by chain-built
-## tools (catm, hex2, macho-patcher-early); stdenv only orchestrates.  No
-## committed binary dump.
-##
-## The cc_arch body is regenerated from upstream stage0Sources by the
-## maintainer via nix/scripts/stage0/regen-preported.sh; build-time has no
-## awk/perl/python.
+# Patch the segment sizes after hex2 assembles cc_arch.
+# The maintainer can regenerate the inputs with nix/scripts/stage0/regen-preported.sh.
 {
+  padAndSign,
   mkDarwin,
   catm,
   hex2-0,
@@ -37,9 +27,7 @@ mkDarwin {
     ${macho-patcher-early}/bin/macho-patcher m2-segments \
       cc_arch-0.hex2 cc_arch-darwin
 
-    ## linkedit offset = text_size + data_size = 0x800000 + 0x2000000 = 0x2800000.
-    dd if=/dev/zero of=cc_arch-darwin bs=1 count=1 seek="$((0x2800000 - 1))" conv=notrunc
-    chmod +x cc_arch-darwin
+    ${padAndSign "cc_arch-darwin" 41943040}
     sh ${../../scripts/check-cc-arch.sh} "$PWD/cc_arch-darwin"
 
     runHook postBuild
