@@ -32,13 +32,9 @@ mkDarwin {
     ${hex2-0}/bin/hex2-darwin catm_AMD64_darwin_body.hex2 body.bin
     cat header.bin body.bin > catm-darwin
 
-    ## Pad to data_end = text_size + data_size = 0x800000 + 0x100000 = 0x900000.
-    dataEnd=$((0x900000))
-    currentSize=$(stat -f%z catm-darwin 2>/dev/null || stat -c%s catm-darwin)
-    if [ "$currentSize" -lt "$dataEnd" ]; then
-      dd if=/dev/zero of=catm-darwin bs=1 count="$((dataEnd - currentSize))" \
-        seek="$currentSize" conv=notrunc 2>/dev/null
-    fi
+    # Seek to the __LINKEDIT boundary. A byte-at-a-time copy here causes
+    # more than 18 million system calls under the Darwin sandbox.
+    sh ${../../scripts/pad-macho.sh} catm-darwin 9437184
     chmod +x catm-darwin
 
     runHook postBuild
