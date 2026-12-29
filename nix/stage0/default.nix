@@ -1,36 +1,46 @@
 # Evaluate this file directly, even in a checkout without a Nixpkgs input.
 # The Intel recipes can run on Apple silicon only with x86_64-darwin support.
-{ system ? "x86_64-darwin" }:
+{
+  system ? "x86_64-darwin",
+}:
 let
   host = import ./host-tools.nix;
   upstream = import ./archives.nix;
   raw = import ../stage0-posix/hex0-raw.nix { inherit system; };
   root = ../..;
-  startsWith = prefix: string:
-    builtins.substring 0 (builtins.stringLength prefix) string == prefix;
-  source = name: paths:
+  startsWith = prefix: string: builtins.substring 0 (builtins.stringLength prefix) string == prefix;
+  source =
+    name: paths:
     builtins.path {
       inherit name;
       path = root;
-      filter = path: kind:
+      filter =
+        path: kind:
         let
           file = builtins.substring (builtins.stringLength (toString root) + 1) (-1) path;
         in
-        builtins.any (p:
-          p == file || startsWith (p + "/") file ||
-          (kind == "directory" && startsWith (file + "/") p)
+        builtins.any (
+          p: p == file || startsWith (p + "/") file || (kind == "directory" && startsWith (file + "/") p)
         ) paths;
     };
-  stage = name: {
-    steps,
-    files,
-    parents ? [],
-    tools ? [],
-    seed ? "",
-    archives ? [],
-  }:
+  stage =
+    name:
+    {
+      steps,
+      files,
+      parents ? [ ],
+      tools ? [ ],
+      seed ? "",
+      archives ? [ ],
+    }:
     derivation {
-      inherit name system steps seed parents;
+      inherit
+        name
+        system
+        steps
+        seed
+        parents
+        ;
       inputs = source "${name}-inputs" (files ++ (map (s: "steps/" + s) steps));
       builder = "/bin/sh";
       args = [ ./builder.sh ];
@@ -98,7 +108,10 @@ let
     mes = stage "darwin-stage0-mes" {
       parents = [ tools ];
       tools = host.archives;
-      archives = [ "mes-0.27.1.tar.gz" "nyacc-1.09.1.tar.gz" ];
+      archives = [
+        "mes-0.27.1.tar.gz"
+        "nyacc-1.09.1.tar.gz"
+      ];
       steps = [
         "15-mes-source.sh"
         "16-m2-planet.sh"
@@ -121,7 +134,11 @@ let
     libc = stage "darwin-stage0-libc" {
       parents = [ mes ];
       tools = host.mescc;
-      steps = [ "21-libc-mini.sh" "24-libmescc.sh" "25-libc.sh" ];
+      steps = [
+        "21-libc-mini.sh"
+        "24-libmescc.sh"
+        "25-libc.sh"
+      ];
       files = libcFiles ++ [
         "scripts/pad-macho.sh"
         "sources/stage0-posix/M2libc/amd64/MACHO-amd64-lowdata.hex2"
@@ -136,7 +153,10 @@ let
     tinycc-m1 = stage "darwin-stage0-tinycc-m1" {
       parents = [ mes ];
       tools = host.mescc;
-      steps = [ "22-tinycc-source.sh" "23-tinycc-mescc-m1.sh" ];
+      steps = [
+        "22-tinycc-source.sh"
+        "23-tinycc-mescc-m1.sh"
+      ];
       files = [
         "sources/tinycc"
         "nix/vendor/tinycc-bootstrappable"
@@ -144,7 +164,10 @@ let
       ];
     };
     tinycc = stage "darwin-stage0-tinycc" {
-      parents = [ tinycc-m1 libc-tcc ];
+      parents = [
+        tinycc-m1
+        libc-tcc
+      ];
       tools = host.objects;
       steps = [
         "27-tinycc-mescc-link.sh"
@@ -166,6 +189,9 @@ let
         "43-m1-to-hex2.sh"
       ];
       files = m2 ++ [
+        "scripts/compile-tinycc.sh"
+        "scripts/link-tinycc-m1.sh"
+        "scripts/tinycc-generation.sh"
         "sources/bootstrap-c"
         "sources/tools/elf64-to-m1.M1"
         "sources/tinycc-fixtures"
@@ -179,4 +205,4 @@ let
     };
   };
 in
-{ inherit raw; } // (if system == "x86_64-darwin" then full else {})
+{ inherit raw; } // (if system == "x86_64-darwin" then full else { })

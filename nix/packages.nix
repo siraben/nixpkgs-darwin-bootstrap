@@ -169,6 +169,8 @@ let
   ## `import <path> (phaseContext // phaseDefs)`.
   callPhase = path: import path (phaseContext // phaseDefs);
 
+  generations = callPhase ./tinycc/generations.nix;
+
   phaseDefs = {
     ## stage0-posix — hex0 through kaem
     hex1                  = callPhase ./stage0-posix/hex1.nix;
@@ -214,21 +216,22 @@ let
     ## tinycc — Mescc-built TCC through full self-hosting
     tinycc-mescc-link-probe     = callPhase ./tinycc/mescc-link.nix;
     tinycc-compile-probe        = callPhase ./tinycc/compile.nix;
-    tinycc-self-object-probe    = callPhase ./tinycc/self-object.nix;
     tinycc-elf-to-macho-probe   = callPhase ./tinycc/elf-to-macho.nix;
     tinycc-self-m1-probe        = callPhase ./tinycc/self-m1.nix;
     tinycc-sysv-libc-probe      = callPhase ./tinycc/sysv-libc.nix;
-    tinycc-self-link-candidate  = callPhase ./tinycc/self-link.nix;
     tinycc-self-compile-probe   = callPhase ./tinycc/self-compile.nix;
-    tinycc-boot1-object-probe   = callPhase ./tinycc/boot1-object.nix;
-    tinycc-boot1-link-candidate = callPhase ./tinycc/boot1-link.nix;
     tinycc-darwin-cc            = callPhase ./tinycc/darwin-cc.nix;
-    tinycc-boot2-object-probe   = callPhase ./tinycc/boot2-object.nix;
-    tinycc-boot2-link-candidate = callPhase ./tinycc/boot2-link.nix;
-    tinycc-boot3-object-probe   = callPhase ./tinycc/boot3-object.nix;
-    tinycc-boot3-link-candidate = callPhase ./tinycc/boot3-link.nix;
-    tinyccSelfObjectProbe               = callPhase ./tinycc/self-object-helper.nix;
-    tinyccSelfLinkCandidate             = callPhase ./tinycc/self-link-candidate.nix;
+
+    inherit (generations)
+      tinycc-self-object-probe
+      tinycc-self-link-candidate
+      tinycc-boot1-object-probe
+      tinycc-boot1-link-candidate
+      tinycc-boot2-object-probe
+      tinycc-boot2-link-candidate
+      tinycc-boot3-object-probe
+      tinycc-boot3-link-candidate
+    ;
 
     ## gnumake / gnupatch / coreutils
     bootstrap-gnumake   = callPhase ./gnumake;

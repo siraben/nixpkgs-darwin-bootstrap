@@ -71,6 +71,9 @@ benchmark_record_input_tree "$LOGDIR/shell-input-files.tsv" \
   "$ROOT/scripts/build-m2-tool.sh" \
   "$ROOT/scripts/boot-ar" \
   "$ROOT/scripts/boot-ranlib" \
+  "$ROOT/scripts/compile-tinycc.sh" \
+  "$ROOT/scripts/link-tinycc-m1.sh" \
+  "$ROOT/scripts/tinycc-generation.sh" \
   "$ROOT/scripts/pad-macho.sh" \
   "$ROOT/scripts/prepare-target.sh" \
   "$ROOT/scripts/run-bootstrap-step.sh" \

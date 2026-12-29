@@ -129,8 +129,6 @@
           "mesNyacc"
           "tinyccBootstrappableSrc"
           "tinyccMesSrc"
-          "tinyccSelfObjectProbe"
-          "tinyccSelfLinkCandidate"
         ] // semantic // {
           default =
             if b.gcc-latest-strict != null then
