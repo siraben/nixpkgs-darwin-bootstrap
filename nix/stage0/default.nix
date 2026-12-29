@@ -214,6 +214,14 @@ let
     };
     coreutils = import ../coreutils { inherit system make; };
     byacc = import ../byacc { inherit system text-tools; };
+    bash = import ../bash {
+      inherit
+        system
+        text-tools
+        byacc
+        coreutils
+        ;
+    };
     text-tools = stage "darwin-stage0-text-tools" {
       parents = [ make ];
       tools = host.driver ++ host.archives;

@@ -14,6 +14,7 @@ SEEDS = {"x86_64-darwin": "amd64", "aarch64-darwin": "aarch64"}
 MES = "mes-0.28.tar.gz"
 MAKE = "make-4.4.1.tar.gz"
 EXPAND = "darwin-stage0-expand-response-params"
+BASH = "darwin-stage0-bash"
 BYACC = "darwin-stage0-byacc"
 BYACC_SRC = "byacc-20260126.tgz"
 COREUTILS = "darwin-stage0-coreutils"
@@ -26,7 +27,45 @@ COREUTILS_PATCHES = (
     "sort-locale.patch",
     "uniq-fopen.patch",
 )
-COREUTILS_FILES = {"coreutils-5.0.tar.gz", "main.mk", *COREUTILS_PATCHES}
+BASH_PATCHES = tuple(f"bash53-{n:03d}" for n in range(1, 21))
+# These packages have individual builders outside the step manifest.
+# Preserve order for patch sets, even when the graph has the right edges.
+PACKAGE_INPUTS = {
+    COREUTILS: {
+        "tools": ("darwin-stage0-make",),
+        "src": ("coreutils-5.0.tar.gz",),
+        "makefile": ("main.mk",),
+        "patches": COREUTILS_PATCHES,
+    },
+    BYACC: {
+        "tools": ("darwin-stage0-text-tools",),
+        "src": (BYACC_SRC,),
+    },
+    BASH: {
+        "tools": ("darwin-stage0-text-tools",),
+        "byacc": (BYACC,),
+        "coreutils": (COREUTILS,),
+        "src": ("bash-5.3.tar.gz",),
+        "releases": BASH_PATCHES,
+    },
+}
+PACKAGE_FILES = {
+    COREUTILS: {
+        "script": ("nix/coreutils/build.sh",),
+        "darwinPatches": (
+            "nix/patches/coreutils-touch.patch",
+            "nix/patches/coreutils-hash-no-float.patch",
+        ),
+    },
+    BYACC: {"script": ("nix/byacc/build.sh",)},
+    BASH: {
+        "script": ("nix/bash/build.sh",),
+        "converter": ("nix/bash/context.awk",),
+        "grammar": ("nix/bash/byacc.patch",),
+        "compat": ("nix/bash/bootstrap.patch",),
+        "ranlib": ("scripts/boot-ranlib",),
+    },
+}
 NYACC = "nyacc-4.0.0.tar.gz"
 TEXT_SOURCES = {"sed-4.0.9.tar.gz", "grep-2.4.tar.gz", "oyacc-6.6.tar.gz", "gawk-3.0.4.tar.gz"}
 GCC46_SOURCES = {"gcc-4.6.4.tar.bz2", "gmp-4.3.2.tar.bz2", "mpfr-2.4.2.tar.bz2", "mpc-0.8.1.tar.gz"}
@@ -128,10 +167,7 @@ EDGES = {
     "hex0-raw": set(),
     MES: set(),
     MAKE: set(),
-    **{src: set() for src in COREUTILS_FILES},
-    COREUTILS: {"darwin-stage0-make", *COREUTILS_FILES},
-    BYACC_SRC: set(),
-    BYACC: {"darwin-stage0-text-tools", BYACC_SRC},
+    **{name: set().union(*fields.values()) for name, fields in PACKAGE_INPUTS.items()},
     EXPAND: {"darwin-stage0-tools"},
     "darwin-stage0-make": {"darwin-stage0-cc", MAKE},
     **{src: set() for src in TEXT_SOURCES | GCC46_SOURCES},
@@ -147,6 +183,10 @@ EDGES = {
     "darwin-stage0-tinycc-m1": {"darwin-stage0-mes"},
     "darwin-stage0-tinycc": {"darwin-stage0-tinycc-m1", "darwin-stage0-libc-tcc"},
 }
+for package in PACKAGE_INPUTS:
+    for dependency in EDGES[package]:
+        EDGES.setdefault(dependency, set())
+
 HOST = {
     "/bin/bash",
     "/bin/cat",
@@ -276,31 +316,19 @@ def native_command(drv, parents, sources):
     return len(files)
 
 
-def coreutils_inputs(script, sources, env, outputs):
-    """Check the separate Coreutils builder and patch order."""
-    check(
-        env["tools"] == outputs["darwin-stage0-make"]
-        and env["src"] == outputs["coreutils-5.0.tar.gz"]
-        and env["makefile"] == outputs["main.mk"],
-        "wrong Coreutils inputs",
-    )
-    check(
-        env["patches"].split() == [outputs[p] for p in COREUTILS_PATCHES],
-        "wrong Coreutils patch sequence",
-    )
-    patches = [store_path(path) for path in env["darwinPatches"].split()]
-    check(sources == {script, *patches}, "unexpected Coreutils source inputs")
-    expected = (
-        "coreutils/build.sh",
-        "patches/coreutils-touch.patch",
-        "patches/coreutils-hash-no-float.patch",
-    )
-    for path, local in zip([script, *patches], expected, strict=True):
-        check(
-            path.read_bytes() == (ROOT / "nix" / local).read_bytes(),
-            f"unexpected content for {local}",
-        )
-    return len(expected)
+def package_inputs(name, script, sources, env, outputs):
+    for key, inputs in PACKAGE_INPUTS[name].items():
+        check(env[key].split() == [outputs[i] for i in inputs], f"wrong {key} for {name}")
+
+    files = set()
+    for key, names in PACKAGE_FILES[name].items():
+        paths = [script] if key == "script" else list(map(store_path, env[key].split()))
+        check(len(paths) == len(names), f"wrong number of {key} files for {name}")
+        for path, local in zip(paths, names, strict=True):
+            check(path.read_bytes() == (ROOT / local).read_bytes(), f"wrong content for {local}")
+            files.add(path)
+    check(files == sources, f"unexpected source inputs for {name}")
+    return len(files)
 
 
 def audit(data, target, system, seed_system=None):
@@ -338,7 +366,7 @@ def audit(data, target, system, seed_system=None):
         check(parents == EDGES[name], f"{name} depends on {sorted(parents)}")
         sources = {store_path(s) for s in inputs.get("srcs", drv.get("inputSrcs", []))}
         host = set(env.get("__impureHostDeps", "").split())
-        if name.startswith("darwin-stage0-gcc46"):
+        if name.startswith("darwin-stage0-gcc46") or name == BASH:
             allowed = HOST | CONFIGURE
         elif name in {"darwin-stage0-text-tools", BYACC}:
             allowed = HOST
@@ -401,21 +429,11 @@ def audit(data, target, system, seed_system=None):
             continue
         check(drv["builder"] == "/bin/sh" and len(drv["args"]) == 1, f"wrong builder for {name}")
         script = store_path(drv["args"][0])
-        if name in {COREUTILS, BYACC}:
+        if name in PACKAGE_INPUTS:
             outputs = {
                 node_name(graph[store_path(d)]): graph[store_path(d)]["env"]["out"] for d in deps
             }
-            if name == COREUTILS:
-                files[name] = coreutils_inputs(script, sources, env, outputs)
-            else:
-                check(
-                    env["tools"] == outputs["darwin-stage0-text-tools"]
-                    and env["src"] == outputs[BYACC_SRC]
-                    and sources == {script}
-                    and script.read_bytes() == (ROOT / "nix/byacc/build.sh").read_bytes(),
-                    "wrong Berkeley Yacc inputs",
-                )
-                files[name] = 1
+            files[name] = package_inputs(name, script, sources, env, outputs)
             continue
         tree = store_path(env["inputs"])
         recipe = "builder.sh"

@@ -1,0 +1,58 @@
+--- parse.y
++++ parse.y
+@@ -187,7 +187,7 @@
+ 
+ static int set_compoundcmd_top (int);
+ static int reserved_word_acceptable (int);
+-static int yylex (void);
++static int bash_lex (void);
+ 
+ static void push_heredoc (REDIRECT *);
+ static char *mk_alexpansion (const char *);
+@@ -386,6 +386,7 @@
+    in the case that they are preceded by a list_terminator.  Members
+    of the second group are for [[...]] commands.  Members of the
+    third group are recognized only under special circumstances. */
++%token YYEOF 0
+ %token IF THEN ELSE ELIF FI CASE ESAC FOR SELECT WHILE UNTIL DO DONE FUNCTION COPROC
+ %token COND_START COND_END COND_ERROR
+ %token IN BANG TIME TIMEOPT TIMEIGN
+@@ -1509,4 +1510,16 @@
+ %%
++
++/* A command substitution can call yyparse while the lexer is reading an
++   outer command. Give each call its own stack with byacc -P. Bash's
++   lexer uses one scratch value. Copy the finished token into the parser. */
++static YYSTYPE yylval;
++static int
++yylex (YYSTYPE *value)
++{
++  int token = bash_lex ();
++  *value = yylval;
++  return token;
++}
+ 
+ /* Initial size to allocate for tokens, and the
+    amount to grow them by. */
+@@ -3052,7 +3065,7 @@
+ /* Function for yyparse to call.  yylex keeps track of
+    the last two tokens read, and calls read_token.  */
+ static int
+-yylex (void)
++bash_lex (void)
+ {
+   if (interactive && (current_token == 0 || current_token == '\n'))
+     {
+@@ -4747,11 +4760,7 @@
+ 
+   nc = parse_string (string, "command substitution", sflags, (COMMAND **)NULL, &ep);
+ 
+-  /* Should we save and restore the bison/yacc lookahead token (yychar) here?
+-     Or only if it's not YYEMPTY? */
+-  if (current_token == shell_eof_token)
+-    yyclearin;		/* might want to clear lookahead token unconditionally */
+-
++  /* With byacc -P the nested parser's lookahead went out of scope. */
+   reset_parser ();	/* resets extended_glob too */
+   /* reset_parser() clears shell_input_line and associated variables, including
+      parser_state, so we want to reset things, then restore what we need. */

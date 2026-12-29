@@ -1,0 +1,74 @@
+--- config-top.h
++++ config-top.h
+@@ -174,7 +174,7 @@
+ #define SOURCENEST_MAX 0
+ 
+ /* Define to use libc mktemp/mkstemp instead of replacements in lib/sh/tmpfile.c */
+-#define USE_MKTEMP
++/* The bootstrap libc only implements the exclusive creation interface. */
+ #define USE_MKSTEMP
+ #define USE_MKDTEMP
+ 
+--- builtins/printf.def
++++ builtins/printf.def
+@@ -355,7 +355,9 @@
+ 
+   garglist = orig_arglist = list->next;
+ 
++#if defined (HANDLE_MULTIBYTE)
+   mb_cur_max = MB_CUR_MAX;
++#endif
+ 
+   /* Basic algorithm is to scan the format string for conversion
+      specifications -- once one is found, find out if the field
+@@ -1175,7 +1177,8 @@
+ static char *
+ bexpand (char *string, size_t len, int *sawc, size_t *lenp)
+ {
+-  int temp, c;
++  int temp;
++  char c;
+   char *ret, *r, *s, *send;
+ #if defined (HANDLE_MULTIBYTE)
+   char mbch[25];
+--- lib/glob/smatch.c
++++ lib/glob/smatch.c
+@@ -28,6 +28,10 @@
+ 
+ #include "bashansi.h"
+ #include "shmbutil.h"
++
++#if !defined (HANDLE_MULTIBYTE)
++#  define locale_utf8locale 0
++#endif
+ #include "xmalloc.h"
+ 
+ #include <errno.h>
+--- lib/sh/netopen.c
++++ lib/sh/netopen.c
+@@ -326,6 +326,9 @@
+ 
+ #else /* !HAVE_NETWORK */
+ 
++#include "shell.h"
++#include "bashintl.h"
++
+ int
+ netopen (char *path)
+ {
+--- subst.c
++++ subst.c
+@@ -6871,11 +6871,13 @@
+     makunbound (name, shell_variables);
+ }
+ 
++#if defined (JOB_CONTROL)
+ static void
+ uw_restore_pipeline (void *discard)
+ {
+   restore_pipeline ((intptr_t) discard);
+ }
++#endif
+ 
+ static void
+ uw_restore_errexit (void *eflag)

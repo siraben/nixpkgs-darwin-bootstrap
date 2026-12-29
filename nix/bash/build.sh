@@ -1,0 +1,63 @@
+#!/bin/sh
+# Build a noninteractive shell for the first Nixpkgs setup script.
+set -eu
+: "${src:?}" "${tools:?}" "${byacc:?}" "${coreutils:?}" "${releases:?}" "${out:?}"
+: "${ranlib:?}" "${converter:?}" "${compat:?}" "${grammar:?}"
+export PATH="$byacc/bin:$tools/bin:$coreutils/bin:/usr/bin:/bin" LC_ALL=C
+mkdir -p source build "$out/bin"
+cd source
+tar -xf "$src" --strip-components=1
+
+# Apply the numbered releases in order. The first patcher can check all
+# the context once Gawk has translated the headers and change markers.
+# shellcheck disable=SC2086 # Nix store paths, one per patch.
+gawk -f "$converter" $releases > ../upstream.patch
+boot-patch -s ../upstream.patch
+boot-patch -s "$compat"
+boot-patch -s "$grammar"
+rm y.tab.c y.tab.h
+cd ../build
+
+# Bash parses a command substitution while reading its enclosing command.
+# Each invocation needs its own lookahead token and parser stack.
+export YACC="byacc -P"
+byacc -P -d ../source/parse.y
+
+export CC="$tools/bin/tcc-darwin-cc" AR="$tools/bin/boot-ar" RANLIB="$ranlib"
+# The compiler driver links through hex2. Keep configure from looking
+# for a host assembler, linker or strip program.
+export LD=false AS=false NM=false STRIP=false
+export CC_FOR_BUILD="$CC" CPP="$CC -E" BOOT_AR="$AR" CFLAGS=-O0 CFLAGS_FOR_BUILD=-O0
+export CONFIG_SHELL=/bin/sh SHELL=/bin/sh INSTALL=/usr/bin/install INTLBISON=:
+export TCC_DARWIN_CACHE_DIR="$PWD/cache"
+export bash_cv_dev_fd=absent bash_cv_dev_stdin=absent
+
+# Reuse grep's matcher for [[ =~ ]] and its option parser for mksyntax.
+support="$tools/share/grep"
+export ac_cv_func_regcomp=yes ac_cv_func_regexec=yes
+
+# Select Bash's integer wait status interface. The alternative requires
+# the pre-POSIX union wait, which Darwin no longer uses.
+export CPPFLAGS="-I$support -include sys/types.h -include errno.h -include limits.h -D_POSIX_VERSION=198808L"
+../source/configure --prefix="$out" \
+    --build=x86_64-apple-darwin --host=x86_64-apple-darwin \
+    --without-bash-malloc --disable-command-timing --disable-multibyte \
+    --disable-nls --disable-readline --disable-history --disable-job-control \
+    --disable-progcomp --disable-bang-history --disable-restricted \
+    --disable-net-redirections --disable-rpath --disable-threads \
+    --disable-debugger --disable-help-builtin --disable-coprocesses \
+    --disable-function-import
+
+make -j"${NIX_BUILD_CORES:-1}" CPPFLAGS_FOR_BUILD="$CPPFLAGS -include getopt.h" \
+    LIBS_FOR_BUILD="$support/getopt.o" LOCAL_LIBS="$support/regex.o" bash
+
+./bash --noprofile --norc -ec '
+    set -o pipefail
+    words=("a b" "$(printf "%s\n" foo42 | grep 42)")
+    [[ ${words[0]} == "a b" && ${words[1]} =~ ^foo([0-9]+)$ ]]
+    [[ ${BASH_REMATCH[1]} == 42 ]]
+    printf -v letter "%b" "\\x41"
+    [[ $letter == A ]]
+'
+install bash "$out/bin/bash"
+ln -s bash "$out/bin/sh"
