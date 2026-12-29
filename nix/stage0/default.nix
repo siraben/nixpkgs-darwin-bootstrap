@@ -171,6 +171,7 @@ let
       tools = host.mescc;
       steps = stepsFor "tinycc-m1";
       files = [
+        "scripts/mescc-environment.sh"
         "scripts/mescc-tinycc.sh"
         "sources/tinycc"
         "nix/vendor/tinycc-bootstrappable"

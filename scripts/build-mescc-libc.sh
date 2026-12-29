@@ -3,6 +3,8 @@
 # Compile each translation unit once. Keep Mes's order in both sections
 # even when independent compilations finish out of order.
 set -eu
+# shellcheck source=scripts/mescc-environment.sh
+. "$ROOT/scripts/mescc-environment.sh"
 variant=$1
 cp "$2" config.sh
 dest=$3
@@ -43,16 +45,6 @@ esac
 
 # Keep one list per worker. Each list interleaves early and late files
 # so the few large translation units do not all land on the same core.
-# A busy interpreter occupies about 1 GiB. Nix uses zero for all cores.
-jobs=${BOOT_MESCC_JOBS:-${NIX_BUILD_CORES:-2}}
-case "$jobs" in
-    1 | 2 | 3 | 4) ;;
-    '' | *[!0-9]*)
-        echo "invalid MesCC parallelism: $jobs" >&2
-        exit 2
-        ;;
-    *) jobs=4 ;;
-esac
 count=0
 for source; do
     mapped=$source
@@ -63,7 +55,7 @@ for source; do
     object="m1/$(printf %s "${mapped%.c}" | tr / -).M1"
     printf '%s -> %s\n' "$source" "$mapped" >> logs/sources.map
     printf '%s\n' "$object" >> logs/objects.list
-    printf '%s %s\n' "$mapped" "$object" >> "logs/worker-$((count % jobs))"
+    printf '%s %s\n' "$mapped" "$object" >> "logs/worker-$((count % mescc_jobs))"
     count=$((count + 1))
 done
 
@@ -71,6 +63,7 @@ done
 # number of files per interpreter even for the single-worker build.
 files_per_batch=20
 compile_list() {
+    list=$1
     set --
     while read -r source object; do
         set -- "$@" "$MES_PREFIX/$source" "$object"
@@ -78,21 +71,12 @@ compile_list() {
             /bin/sh "$MESCC_OBJECTS" "$@"
             set --
         fi
-    done
+    done < "$list"
     if [ "$#" -gt 0 ]; then /bin/sh "$MESCC_OBJECTS" "$@"; fi
 }
 
-pids=
 set +f
-for list in logs/worker-*; do
-    compile_list < "$list" &
-    pids="$pids $!"
-done
-status=0
-for pid in $pids; do
-    wait "$pid" || status=1
-done
-if [ "$status" -ne 0 ]; then exit 1; fi
+mescc_parallel compile_list logs/worker-*
 
 # Keep the order of the source list, independent of worker scheduling.
 set --

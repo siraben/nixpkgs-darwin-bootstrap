@@ -230,3 +230,37 @@
 -                    fn = tcc_malloc(sizeof *fn + strlen(filename));
 +                    fn = tcc_malloc(sizeof *fn + strlen(filename) + 1);
                      strcpy(fn->filename, filename);
+--- a/tcc.h
++++ b/tcc.h
+@@ -1286,2 +1286,10 @@
+ 
++/* MesCC emits inline definitions once, with the preprocessor. */
++#ifdef TCC_MES_EXTERN_INLINE
++int is_space(int ch);
++int isid(int c);
++int isnum(int c);
++int isoct(int c);
++int toup(int c);
++#else
+ /* space excluding newline */
+@@ -1302,2 +1310,3 @@
+ }
++#endif
+ 
+@@ -1533,2 +1542,12 @@
+ 
++#ifdef TCC_MES_EXTERN_INLINE
++uint16_t read16le(unsigned char *p);
++void write16le(unsigned char *p, uint16_t x);
++uint32_t read32le(unsigned char *p);
++void write32le(unsigned char *p, uint32_t x);
++void add32le(unsigned char *p, int32_t x);
++uint64_t read64le(unsigned char *p);
++void write64le(unsigned char *p, uint64_t x);
++void add64le(unsigned char *p, int64_t x);
++#else
+ static inline uint16_t read16le(unsigned char *p) {
+@@ -1559,2 +1578,3 @@
+ #endif
++#endif
+ /* ------------ i386-gen.c ------------ */
