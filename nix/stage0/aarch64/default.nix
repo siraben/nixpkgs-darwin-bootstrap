@@ -54,4 +54,11 @@ rec {
     words = 137;
     pageHash = "818877101f51915f29bb43c5bf2b9755117471908f21619ae71d3cb58c8d5a77";
   };
+  hex2 = image {
+    name = "hex2";
+    builder = hex1;
+    listing = ./hex2.hex1;
+    words = 245;
+    pageHash = "4b796cd1c6f97e0c38c08baf734915edee85dd1e815e97f929db18929d575756";
+  };
 }

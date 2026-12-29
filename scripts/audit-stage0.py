@@ -16,7 +16,10 @@ MAKE = "make-4.4.1.tar.gz"
 NYACC = "nyacc-1.09.1.tar.gz"
 # Explicit direct edges, including fixed-output sources. In particular there
 # is no implicit allowance for a "bootstrap" package, compiler or shell.
-NATIVE = {"darwin-stage0-hex1-aarch64": ("hex0-raw", "hex1.hex0")}
+NATIVE = {
+    "darwin-stage0-hex1-aarch64": ("hex0-raw", "hex1.hex0"),
+    "darwin-stage0-hex2-aarch64": ("darwin-stage0-hex1-aarch64", "hex2.hex1"),
+}
 EDGES = {
     **{name: {parent} for name, (parent, _) in NATIVE.items()},
     "hex0-raw": set(),
@@ -146,7 +149,7 @@ def main():
     parser.add_argument("stage", nargs="?")
     parser.add_argument("--system", choices=SEEDS, default="x86_64-darwin")
     args = parser.parse_args()
-    stage = args.stage or ("hex1" if args.system == "aarch64-darwin" else "make")
+    stage = args.stage or ("hex2" if args.system == "aarch64-darwin" else "make")
     target = Path(subprocess.check_output([
         "nix-instantiate", str(ROOT / "nix/stage0"), "--argstr", "system", args.system,
         "-A", stage,

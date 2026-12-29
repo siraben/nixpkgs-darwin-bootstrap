@@ -1,0 +1,322 @@
+# _start:
+# LC_MAIN arguments. Keep the output path until both passes succeed.
+1f 0c 00 f1  # cmp x0, #3
+01 1e 00 54  # b.ne fail
+3b 08 40 f9  # ldr x27, [x1, #16]
+20 04 40 f9  # ldr x0, [x1, #8]
+01 00 80 d2  # mov x1, #0
+02 00 80 d2  # mov x2, #0
+b0 00 80 d2  # mov x16, #5
+01 10 00 d4  # svc #0x80
+22 1d 00 54  # b.cs fail
+f9 03 00 aa  # mov x25, x0
+# Anonymous RW regions: 64 MiB input, 32 MiB output, 16 MiB symbols.
+00 00 80 d2  # mov x0, #0
+01 e0 a0 d2  # mov x1, #0x7000000
+62 00 80 d2  # mov x2, #3
+43 00 82 d2  # mov x3, #0x1002
+04 00 80 92  # mov x4, #-1
+05 00 80 d2  # mov x5, #0
+b0 18 80 d2  # mov x16, #197
+01 10 00 d4  # svc #0x80
+e2 1b 00 54  # b.cs fail
+f3 03 00 aa  # mov x19, x0
+f4 03 00 aa  # mov x20, x0
+01 80 a0 d2  # mov x1, #0x4000000
+76 02 01 8b  # add x22, x19, x1
+01 40 a0 d2  # mov x1, #0x2000000
+da 02 01 8b  # add x26, x22, x1
+
+# read_more:
+e0 03 19 aa  # mov x0, x25
+e1 03 14 aa  # mov x1, x20
+c2 02 14 cb  # sub x2, x22, x20
+a2 1a 00 b4  # cbz x2, fail
+70 00 80 d2  # mov x16, #3
+01 10 00 d4  # svc #0x80
+83 00 00 54  # b.cc read_ok
+1f 10 00 f1  # cmp x0, #4
+00 ff ff 54  # b.eq read_more
+~A       14  # b fail
+
+# read_ok:
+94 02 00 8b  # add x20, x20, x0
+a0 fe ff b5  # cbnz x0, read_more
+e0 03 19 aa  # mov x0, x25
+d0 00 80 d2  # mov x16, #6
+01 10 00 d4  # svc #0x80
+22 19 00 54  # b.cs fail
+18 00 80 d2  # mov x24, #0
+
+:H          # pass:
+# x21 cursor, x23 byte offset, x24 pass, x25 high nibble.
+f5 03 13 aa  # mov x21, x19
+17 00 80 d2  # mov x23, #0
+19 00 80 92  # mov x25, #-1
+
+:B          # next:
+bf 02 14 eb  # cmp x21, x20
+62 14 00 54  # b.hs finish
+a0 16 40 38  # ldrb w0, [x21], #1
+1f 80 00 f1  # cmp x0, #32
+89 ff ff 54  # b.ls next
+1f 8c 00 f1  # cmp x0, #35
+60 02 00 54  # b.eq comment
+1f ec 00 f1  # cmp x0, #59
+20 02 00 54  # b.eq comment
+01 c0 00 51  # sub w1, w0, #48
+3f 24 00 71  # cmp w1, #9
+c9 00 00 54  # b.ls nibble
+01 00 1b 32  # orr w1, w0, #32
+21 84 01 51  # sub w1, w1, #97
+3f 14 00 71  # cmp w1, #5
+48 02 00 54  # b.hi special
+21 28 00 11  # add w1, w1, #10
+
+# nibble:
+3f 07 00 b1  # cmp x25, #-1
+61 00 00 54  # b.ne pair
+f9 03 01 aa  # mov x25, x1
+~B       17  # b next
+
+# pair:
+20 10 19 aa  # orr x0, x1, x25, lsl #4
+19 00 80 92  # mov x25, #-1
+26 00 80 d2  # mov x6, #1
+~C       14  # b emit
+
+# comment:
+bf 02 14 eb  # cmp x21, x20
+42 11 00 54  # b.hs finish
+a0 16 40 38  # ldrb w0, [x21], #1
+1f 34 00 f1  # cmp x0, #13
+60 fc ff 54  # b.eq next
+1f 28 00 f1  # cmp x0, #10
+41 ff ff 54  # b.ne comment
+~B       17  # b next
+
+# special:
+3f 07 00 b1  # cmp x25, #-1
+41 14 00 54  # b.ne fail
+1f e8 00 f1  # cmp x0, #58
+20 08 00 54  # b.eq define
+# A caret selects a PC-relative displacement in AArch64 words.
+1c 00 80 d2  # mov x28, #0
+1f 78 01 f1  # cmp x0, #94
+61 00 00 54  # b.ne pointer
+3c 00 80 d2  # mov x28, #1
+a0 16 40 38  # ldrb w0, [x21], #1
+
+# pointer:
+# x5 operation, x6 width in bytes.
+e5 03 00 aa  # mov x5, x0
+26 00 80 d2  # mov x6, #1
+1f 84 00 f1  # cmp x0, #33
+c0 01 00 54  # b.eq resolve
+46 00 80 d2  # mov x6, #2
+1f 00 01 f1  # cmp x0, #64
+60 01 00 54  # b.eq resolve
+1f 90 00 f1  # cmp x0, #36
+20 01 00 54  # b.eq resolve
+66 00 80 d2  # mov x6, #3
+1f f8 01 f1  # cmp x0, #126
+c0 00 00 54  # b.eq resolve
+86 00 80 d2  # mov x6, #4
+1f 94 00 f1  # cmp x0, #37
+60 00 00 54  # b.eq resolve
+1f 98 00 f1  # cmp x0, #38
+41 11 00 54  # b.ne fail
+
+# resolve:
+~D       94  # bl token
+b8 04 00 b4  # cbz x24, size_only
+~E       94  # bl lookup
+c0 10 00 b4  # cbz x0, fail
+67 08 40 f9  # ldr x7, [x3, #16]
+e4 01 00 b5  # cbnz x4, difference
+bf 98 00 f1  # cmp x5, #38
+e0 00 00 54  # b.eq absolute
+bf 90 00 f1  # cmp x5, #36
+a0 00 00 54  # b.eq absolute
+e0 00 17 cb  # sub x0, x7, x23
+1c 02 00 b5  # cbnz x28, words
+00 00 06 cb  # sub x0, x0, x6
+~F       14  # b check_signed
+
+# absolute:
+7c 0f 00 b5  # cbnz x28, fail
+e0 03 07 aa  # mov x0, x7
+c1 f0 7d d3  # lsl x1, x6, #3
+01 24 c1 9a  # lsr x1, x0, x1
+e1 0e 00 b5  # cbnz x1, fail
+~C       14  # b emit
+
+# difference:
+# A>b denotes A minus B rather than A minus the current offset.
+~D       94  # bl token
+84 0e 00 b5  # cbnz x4, fail
+~E       94  # bl lookup
+40 0e 00 b4  # cbz x0, fail
+61 08 40 f9  # ldr x1, [x3, #16]
+e0 00 01 cb  # sub x0, x7, x1
+9c 00 00 b4  # cbz x28, check_signed
+
+# words:
+1f 04 40 f2  # tst x0, #3
+a1 0d 00 54  # b.ne fail
+00 fc 42 93  # asr x0, x0, #2
+
+:F          # check_signed:
+c1 f0 7d d3  # lsl x1, x6, #3
+02 08 80 d2  # mov x2, #64
+41 00 01 cb  # sub x1, x2, x1
+02 20 c1 9a  # lsl x2, x0, x1
+42 28 c1 9a  # asr x2, x2, x1
+5f 00 00 eb  # cmp x2, x0
+a1 0c 00 54  # b.ne fail
+~C       14  # b emit
+
+# size_only:
+84 01 00 b4  # cbz x4, emit
+~D       94  # bl token
+24 0c 00 b5  # cbnz x4, fail
+~C       14  # b emit
+
+# define:
+~D       94  # bl token
+c4 0b 00 b5  # cbnz x4, fail
+38 f3 ff b5  # cbnz x24, next
+~E       94  # bl lookup
+60 0b 00 b5  # cbnz x0, fail
+61 08 00 a9  # stp x1, x2, [x3]
+77 08 00 f9  # str x23, [x3, #16]
+~B       17  # b next
+
+:C          # emit:
+c1 02 17 8b  # add x1, x22, x23
+f7 02 06 8b  # add x23, x23, x6
+c2 02 17 8b  # add x2, x22, x23
+5f 00 1a eb  # cmp x2, x26
+68 0a 00 54  # b.hi fail
+d8 f1 ff b4  # cbz x24, next
+
+# emit_byte:
+20 14 00 38  # strb w0, [x1], #1
+00 fc 48 d3  # lsr x0, x0, #8
+c6 04 00 f1  # subs x6, x6, #1
+a1 ff ff 54  # b.ne emit_byte
+~B       17  # b next
+
+:D          # token:
+# Keep source slices for labels. x4 indicates a trailing '>'.
+e1 03 15 aa  # mov x1, x21
+a3 a0 82 52  # mov w3, #5381
+04 00 80 52  # mov w4, #0
+
+:G          # token_loop:
+bf 02 14 eb  # cmp x21, x20
+e2 01 00 54  # b.hs token_end
+a0 02 40 39  # ldrb w0, [x21]
+1f 80 00 71  # cmp w0, #32
+89 01 00 54  # b.ls token_end
+1f 8c 00 71  # cmp w0, #35
+40 01 00 54  # b.eq token_end
+1f ec 00 71  # cmp w0, #59
+00 01 00 54  # b.eq token_end
+1f f8 00 71  # cmp w0, #62
+a0 00 00 54  # b.eq token_difference
+63 14 03 0b  # add w3, w3, w3, lsl #5
+63 00 00 4a  # eor w3, w3, w0
+b5 06 00 91  # add x21, x21, #1
+~G       17  # b token_loop
+
+# token_difference:
+24 00 80 52  # mov w4, #1
+
+# token_end:
+a2 02 01 cb  # sub x2, x21, x1
+02 07 00 b4  # cbz x2, fail
+b5 02 04 8b  # add x21, x21, x4
+c0 03 5f d6  # ret
+
+:E          # lookup:
+# Probe at most 2^19 slots. Compare the entire label on every hit.
+08 01 a0 d2  # mov x8, #0x80000
+e9 03 03 aa  # mov x9, x3
+
+# probe:
+29 49 40 92  # and x9, x9, #0x7ffff
+43 17 09 8b  # add x3, x26, x9, lsl #5
+60 28 40 a9  # ldp x0, x10, [x3]
+60 01 00 b4  # cbz x0, empty
+5f 01 02 eb  # cmp x10, x2
+41 01 00 54  # b.ne collision
+0b 00 80 d2  # mov x11, #0
+
+# compare:
+0c 68 6b 38  # ldrb w12, [x0, x11]
+2d 68 6b 38  # ldrb w13, [x1, x11]
+9f 01 0d 6b  # cmp w12, w13
+a1 00 00 54  # b.ne collision
+6b 05 00 91  # add x11, x11, #1
+7f 01 02 eb  # cmp x11, x2
+43 ff ff 54  # b.lo compare
+
+# empty:
+c0 03 5f d6  # ret
+
+# collision:
+29 05 00 91  # add x9, x9, #1
+08 05 00 f1  # subs x8, x8, #1
+e1 fd ff 54  # b.ne probe
+~A       14  # b fail
+
+# finish:
+3f 07 00 b1  # cmp x25, #-1
+e1 03 00 54  # b.ne fail
+78 00 00 b5  # cbnz x24, save
+38 00 80 d2  # mov x24, #1
+~H       17  # b pass
+
+# save:
+e0 03 1b aa  # mov x0, x27
+21 c0 80 d2  # mov x1, #0x601
+02 38 80 d2  # mov x2, #0x1c0
+b0 00 80 d2  # mov x16, #5
+01 10 00 d4  # svc #0x80
+c2 02 00 54  # b.cs fail
+f9 03 00 aa  # mov x25, x0
+
+:I          # write_more:
+d7 01 00 b4  # cbz x23, done
+e0 03 19 aa  # mov x0, x25
+e1 03 16 aa  # mov x1, x22
+e2 03 17 aa  # mov x2, x23
+90 00 80 d2  # mov x16, #4
+01 10 00 d4  # svc #0x80
+83 00 00 54  # b.cc written
+1f 10 00 f1  # cmp x0, #4
+00 ff ff 54  # b.eq write_more
+~A       14  # b fail
+
+# written:
+40 01 00 b4  # cbz x0, fail
+d6 02 00 8b  # add x22, x22, x0
+f7 02 00 cb  # sub x23, x23, x0
+~I       17  # b write_more
+
+# done:
+e0 03 19 aa  # mov x0, x25
+d0 00 80 d2  # mov x16, #6
+01 10 00 d4  # svc #0x80
+62 00 00 54  # b.cs fail
+00 00 80 d2  # mov x0, #0
+~J       14  # b exit_process
+
+:A          # fail:
+20 00 80 d2  # mov x0, #1
+
+:J          # exit_process:
+30 00 80 d2  # mov x16, #1
+01 10 00 d4  # svc #0x80
+00 00 20 d4  # brk #0

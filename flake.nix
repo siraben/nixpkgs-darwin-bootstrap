@@ -148,6 +148,7 @@
         } // nixpkgs.lib.optionalAttrs (system == "aarch64-darwin") {
           native-hex0 = native.raw;
           native-hex1 = native.hex1;
+          native-hex2 = native.hex2;
         }
       );
 

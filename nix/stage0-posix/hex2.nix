@@ -9,6 +9,7 @@
   hex0,
   hostPlatform,
   mkDarwin,
+  runCommand,
   root,
   ...
 }:
@@ -53,5 +54,12 @@ if hostPlatform.isx86_64 then
       description = "Darwin Mach-O hex2 linker, assembled from committed hex0 source via the hex0 seed";
     };
   }
+else if hostPlatform.isAarch64 then
+  let
+    native = import ../stage0 { system = "aarch64-darwin"; };
+  in
+  runCommand "hex2-aarch64-darwin" { } ''
+    install -Dm755 ${native.hex2} "$out/bin/hex2-darwin"
+  ''
 else
   null
