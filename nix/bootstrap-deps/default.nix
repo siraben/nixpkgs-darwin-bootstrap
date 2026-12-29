@@ -22,6 +22,7 @@ let
       name,
       version,
       tarball,
+      host ? "x86_64-apple-darwin",
       flags ? [ ],
       dependencies ? [ ],
       build,
@@ -38,12 +39,11 @@ let
       export CC=${gcc-latest}/bin/gcc CXX=${gcc-latest}/bin/g++
       export AR="$cctools/ar" RANLIB="$cctools/ranlib" NM="$cctools/nm"
       export CFLAGS="-O2 -g0 -std=gnu99" CXXFLAGS="-O2 -g0"
-      export MACOSX_DEPLOYMENT_TARGET=10.8
 
       tar -xf ${tarball}
       cd ${name}-${version}
       ./configure --prefix="$out" \
-        --build=x86_64-apple-darwin --host=x86_64-apple-darwin \
+        --build=${host} --host=${host} \
         --enable-static --disable-shared --disable-dependency-tracking \
         ${lib.escapeShellArgs (flags ++ configure)}
 
@@ -70,10 +70,11 @@ let
     name = "gmp";
     version = gccModernGmpVersion;
     tarball = gccModernGmpTarball;
-    flags = [
-      "--disable-assembly"
-      "--with-pic"
-    ];
+    # Match GCC's Makefile.def. On x86_64 GMP still probes for m4
+    # for its benchmark cycle counter even with --disable-assembly.
+    # Use the same CPU on both sides so feature checks can still run.
+    host = "none-apple-darwin";
+    flags = [ "--with-pic" ];
     build = subdirs "mpn mpz mpq mpf printf scanf rand";
   };
 
