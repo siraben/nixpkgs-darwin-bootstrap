@@ -65,6 +65,7 @@ benchmark_record_input_tree "$LOGDIR/shell-input-files.tsv" \
   "$ROOT/build.sh" "$ROOT/seed" "$ROOT/sources" "$ROOT/steps" \
   "$ROOT/scripts/boot-ar" \
   "$ROOT/scripts/boot-ranlib" \
+  "$ROOT/scripts/prepare-target.sh" \
   "$ROOT/scripts/run-bootstrap-step.sh" \
   "$ROOT/scripts/sign-bootstrap-tools.sh" \
   "$ROOT/scripts/fetch-sources.sh" \
@@ -166,7 +167,7 @@ while ((accepted < RUNS)); do
   mkdir -p "$run_dir"
 
   benchmark_require_disk_headroom "$run_dir/disk-pre-reset.tsv" /private/tmp
-  rm -rf -- "$TARGET_ROOT"
+  /bin/sh "$ROOT/scripts/prepare-target.sh" remove "$TARGET_ROOT"
   mkdir -p "$TARGET_ROOT"
   if find "$TARGET_ROOT" -mindepth 1 -print -quit | grep -q .; then
     echo "clean-state proof failed for $TARGET_ROOT" >&2
@@ -263,7 +264,7 @@ while ((accepted < RUNS)); do
 done
 
 if [ "$KEEP_TARGET" != 1 ]; then
-  rm -rf -- "$TARGET_ROOT"
+  /bin/sh "$ROOT/scripts/prepare-target.sh" remove "$TARGET_ROOT"
 fi
 
 python3 "$ROOT/scripts/summarize-timings.py" \

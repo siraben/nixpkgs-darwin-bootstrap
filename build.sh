@@ -32,6 +32,8 @@
 ##   - Darwin kernel + /usr/lib/dyld
 set -eu
 
+export PATH=/usr/bin:/bin LC_ALL=C LANG=C
+unset CDPATH
 ROOT="$(cd -- "$(dirname -- "$0")" && pwd)"
 SEED="$ROOT/seed"
 SOURCES="$ROOT/sources"
@@ -40,6 +42,7 @@ STEPS="$ROOT/steps"
 ## verification run can build into a scratch dir without destroying an existing
 ## target tree:  TARGET=/path/to/scratch sh build.sh
 TARGET="${TARGET:-$ROOT/target}"
+case "$TARGET" in /*) ;; *) TARGET=$PWD/$TARGET ;; esac
 
 ## Contract with steps/*.sh: every step locates its inputs and outputs
 ## through these five exported variables plus PATH; steps take no
@@ -56,16 +59,35 @@ case "$BOOT_SIGN_EXECUTABLES" in
 esac
 export BOOT_SIGN_EXECUTABLES
 
-## Reset target on each run for a clean build — UNLESS resuming via
-## $BOOT_START_FROM (skip the wipe so an existing partial target is reused, e.g.
-## to re-run a fixed late step without redoing the multi-hour gcc builds).
-if [ -z "${BOOT_START_FROM:-}" ]; then
-  rm -rf "$TARGET"
+# Resolve the selected range before touching any previous build. Prefixes
+# select the first matching step, so "14" stops at kaem and "14b" at boot-patch.
+BOOT_METRICS="${BOOT_METRICS:-1}"
+case "$BOOT_METRICS" in 0|1) ;; *) echo "BOOT_METRICS must be 0 or 1" >&2; exit 2 ;; esac
+first=
+last=
+for step in "$STEPS"/*.sh; do
+  [ -f "$step" ] || continue
+  name=${step##*/}
+  name=${name%.sh}
+  if [ -z "$first" ]; then
+    case "$name" in "${BOOT_START_FROM:-}"*) first=$step ;; *) continue ;; esac
+  fi
+  case "$name" in "${BOOT_STOP_AFTER:-}"*) last=$step ;; esac
+  if [ -n "${BOOT_STOP_AFTER:-}" ] && [ -n "$last" ]; then break; fi
+done
+if [ -z "$first" ]; then
+  echo "BOOT_START_FROM did not match any step prefix: ${BOOT_START_FROM:-}" >&2
+  exit 1
 fi
-mkdir -p "$TARGET/bin" "$TARGET/share"
+if [ -z "$last" ]; then
+  echo "BOOT_STOP_AFTER did not match any selected step prefix: $BOOT_STOP_AFTER" >&2
+  exit 1
+fi
 
-## Restricted PATH: only system /usr/bin and the chain's own outputs.
-## NOTE: no nixpkgs paths here.
+mode=reset
+[ -z "${BOOT_START_FROM:-}" ] || mode=resume
+/bin/sh "$ROOT/scripts/prepare-target.sh" "$mode" "$TARGET"
+mkdir -p "$TARGET/bin" "$TARGET/share"
 export PATH="$TARGET/bin:/usr/bin:/bin"
 
 ## Byte (C) collation for the whole chain.  gcc-4.6's option machinery
@@ -74,15 +96,12 @@ export PATH="$TARGET/bin:/usr/bin:/bin"
 ## e.g. the two '-C' records are separated by '-CC'/'-c' and dedup fails,
 ## yielding "redefinition of enumerator 'OPT_C'" in the generated
 ## options.h.  C collation keeps identical names adjacent.
-export LC_ALL=C LANG=C
-
 ## Metrics (measurement only; BOOT_METRICS=0 disables).  Per step, the
 ## step's wall/user/sys time and the largest single-process max RSS come from
 ## /usr/bin/time -l; a background sampler (scripts/boot-rss-sampler.sh)
 ## records the summed RSS of the whole build process tree.  Results land in
 ## $BOOT_METRICS_DIR (default $TARGET/metrics): steps.tsv, rss-samples.tsv,
 ## and a summary via scripts/boot-metrics-report.sh.
-BOOT_METRICS="${BOOT_METRICS:-1}"
 METRICS="${BOOT_METRICS_DIR:-$TARGET/metrics}"
 if [ "$BOOT_METRICS" = 1 ]; then
   mkdir -p "$METRICS"
@@ -110,29 +129,14 @@ printf '   target: %s\n' "$TARGET"
 printf '   PATH: %s\n' "$PATH"
 printf '\n'
 
-## Optional: stop after the step whose name starts with $BOOT_STOP_AFTER, e.g.
-##   BOOT_STOP_AFTER=14 TARGET=/tmp/boot-verify sh build.sh
-## runs steps up to and including 14-kaem.  Use substep names such as
-## BOOT_STOP_AFTER=14b or BOOT_STOP_AFTER=44g when that boundary matters.
-## Useful for incremental
-## reproducibility verification without a full multi-hour run.
-## Optional: skip every step before the one whose name starts with
-## $BOOT_START_FROM (combined with not wiping TARGET above, this resumes a
-## partial build), e.g.  BOOT_START_FROM=54 TARGET=/tmp/boot-verify sh build.sh
 step_count=0
-started=1
-start_matched=0
-[ -n "${BOOT_START_FROM:-}" ] && started=0
-[ -z "${BOOT_START_FROM:-}" ] && start_matched=1
-stop_matched=0
 for step in "$STEPS"/*.sh; do
-  step_name=$(basename "$step" .sh)
-  if [ "$started" -eq 0 ]; then
-    case "$step_name" in
-      "$BOOT_START_FROM"*) started=1; start_matched=1 ;;
-      *) continue ;;
-    esac
+  if [ -n "$first" ]; then
+    [ "$step" = "$first" ] || continue
+    first=
   fi
+  step_name=${step##*/}
+  step_name=${step_name%.sh}
   printf '== %s ==\n' "$step_name"
   ## Each step runs in a subshell with the env above, with stdin from
   ## /dev/null.  Configure scripts probe `make -f -` (read a makefile from
@@ -191,22 +195,13 @@ for step in "$STEPS"/*.sh; do
   fi
   step_count=$((step_count + 1))
   printf '   ok\n\n'
-  case "${BOOT_STOP_AFTER:-}" in
-    '') ;;
-    *) case "$step_name" in
-         "$BOOT_STOP_AFTER"*) stop_matched=1; printf '== stopping after %s (BOOT_STOP_AFTER) ==\n' "$step_name"; break ;;
-       esac ;;
-  esac
+  if [ "$step" = "$last" ]; then
+    if [ -n "${BOOT_STOP_AFTER:-}" ]; then
+      printf '== stopping after %s (BOOT_STOP_AFTER) ==\n' "$step_name"
+    fi
+    break
+  fi
 done
-
-if [ "$start_matched" -eq 0 ]; then
-  echo "BOOT_START_FROM did not match any step prefix: $BOOT_START_FROM" >&2
-  exit 1
-fi
-if [ -n "${BOOT_STOP_AFTER:-}" ] && [ "$stop_matched" -eq 0 ]; then
-  echo "BOOT_STOP_AFTER did not match any executed step prefix: $BOOT_STOP_AFTER" >&2
-  exit 1
-fi
 
 printf '== done; %d steps ==\n' "$step_count"
 printf 'built binaries:\n'

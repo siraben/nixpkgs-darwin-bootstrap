@@ -145,6 +145,37 @@ class DriverTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertTrue(marker.exists())
 
+    def test_bad_ranges_do_not_reset_a_previous_build(self):
+        for settings in (dict(BOOT_STOP_AFTER="03"), dict(BOOT_START_FROM="02", BOOT_STOP_AFTER="01"),
+                         dict(BOOT_START_FROM="missing"), dict(BOOT_METRICS="unknown")):
+            with self.subTest(settings=settings):
+                self.assertEqual(self.run_driver(BOOT_STOP_AFTER="01").returncode, 0)
+                keep = self.root / "target/keep"
+                keep.touch()
+                self.assertNotEqual(self.run_driver(**settings).returncode, 0)
+                self.assertTrue(keep.exists())
+
+    def test_unowned_target_and_symlink_are_preserved(self):
+        other = self.root / "other"
+        other.mkdir()
+        keep = other / "keep"
+        keep.touch()
+        link = self.root / "link"
+        link.symlink_to(other)
+        for path in (other, link, str(link) + "/", self.root):
+            with self.subTest(path=path):
+                result = self.run_driver(TARGET=str(path), BOOT_STOP_AFTER="01")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertTrue(keep.exists())
+                self.assertTrue(link.is_symlink())
+
+    def test_fresh_run_replaces_owned_target(self):
+        self.assertEqual(self.run_driver(BOOT_STOP_AFTER="01").returncode, 0)
+        old = self.root / "target/old"
+        old.touch()
+        self.assertEqual(self.run_driver(BOOT_STOP_AFTER="01").returncode, 0)
+        self.assertFalse(old.exists())
+
     def test_review_timings_coexist_with_metrics_and_record_failures(self):
         for metrics in ["0", "1"]:
             with self.subTest(metrics=metrics):
