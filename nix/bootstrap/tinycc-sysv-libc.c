@@ -847,7 +847,6 @@ int gettimeofday(void *tv, void *tz) {
 int settimeofday(const void *tv, const void *tz) { return 0; }
 struct boot_tm { int tm_sec; int tm_min; int tm_hour; int tm_mday; int tm_mon; int tm_year; int tm_wday; int tm_yday; int tm_isdst; };
 struct boot_lconv { char *decimal_point; char *thousands_sep; char *grouping; char *int_curr_symbol; char *currency_symbol; char *mon_decimal_point; char *mon_thousands_sep; char *mon_grouping; char *positive_sign; char *negative_sign; char int_frac_digits; char frac_digits; char p_cs_precedes; char p_sep_by_space; char n_cs_precedes; char n_sep_by_space; char p_sign_posn; char n_sign_posn; };
-static struct boot_tm epoch_tm = { 0, 0, 0, 1, 0, 70, 4, 0, 0 };
 static struct boot_lconv c_lconv = { ".", "", "", "", "", "", "", "", "", "", 127, 127, 127, 127, 127, 127, 127, 127 };
 long time(long *t) {
     long tv[2];
@@ -855,13 +854,96 @@ long time(long *t) {
     if (t) *t = tv[0];
     return tv[0];
 }
-char *ctime(const long *t) { return "Thu Jan  1 00:00:00 1970\n"; }
-char *asctime(const void *tm) { return "Thu Jan  1 00:00:00 1970\n"; }
+/* The early tools use UTC so parsing a source timestamp needs neither a
+ * time-zone database nor the builder's local daylight saving rules. */
+static long floor_div(long n, int divisor) {
+    return n / divisor - (n % divisor < 0);
+}
+
+static long leap_days(long year) {
+    return floor_div(year, 4) - floor_div(year, 100) + floor_div(year, 400);
+}
+
+static long jan1(long year) {
+    return (year - 1970) * 365 + leap_days(year - 1) - leap_days(1969);
+}
+
+static int month_days(long year, int month) {
+    static int lengths[] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+    if (month != 1) return lengths[month];
+    return 28 + (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0));
+}
+
+struct boot_tm *gmtime(const long *seconds) {
+    static struct boot_tm result;
+    long day = floor_div(*seconds, 86400);
+    long within_day = *seconds % 86400;
+    if (within_day < 0) within_day += 86400;
+
+    /* Each Gregorian cycle has 146097 days in 400 years. Estimate the
+     * year and correct for the position of leap days within the cycle. */
+    long year = 1970 + floor_div(day * 400, 146097);
+    while (day < jan1(year)) year--;
+    while (day >= jan1(year + 1)) year++;
+    if (year - 1900 < -2147483647L - 1 || year - 1900 > 2147483647L) {
+        errno = 84; /* EOVERFLOW */
+        return 0;
+    }
+
+    result.tm_year = year - 1900;
+    result.tm_yday = day - jan1(year);
+    result.tm_wday = ((day + 4) % 7 + 7) % 7;
+    int month = 0;
+    int remaining = result.tm_yday;
+    while (remaining >= month_days(year, month)) {
+        remaining -= month_days(year, month);
+        month++;
+    }
+    result.tm_mon = month;
+    result.tm_mday = remaining + 1;
+    result.tm_hour = within_day / 3600;
+    result.tm_min = (within_day / 60) % 60;
+    result.tm_sec = within_day % 60;
+    result.tm_isdst = 0;
+    return &result;
+}
+
+struct boot_tm *localtime(const long *seconds) {
+    return gmtime(seconds);
+}
+
+long mktime(struct boot_tm *tm) {
+    long years = floor_div(tm->tm_mon, 12);
+    long year = 1900L + tm->tm_year + years;
+    int month = tm->tm_mon - 12 * years;
+    long day = jan1(year) + tm->tm_mday - 1;
+    for (int i = 0; i < month; i++) day += month_days(year, i);
+
+    long seconds = ((day * 24 + tm->tm_hour) * 60 + tm->tm_min) * 60 + tm->tm_sec;
+    struct boot_tm *normalized = gmtime(&seconds);
+    if (!normalized) return -1;
+    *tm = *normalized;
+    return seconds;
+}
+
+int snprintf(char *, size_t, const char *, ...);
+
+char *asctime(const struct boot_tm *tm) {
+    static char *weekdays[] = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" };
+    static char *months[] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                              "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+    static char text[40];
+    if (!tm || tm->tm_wday < 0 || tm->tm_wday > 6 || tm->tm_mon < 0 || tm->tm_mon > 11)
+        return 0;
+    snprintf(text, sizeof(text), "%s %s %2d %02d:%02d:%02d %ld\n",
+             weekdays[tm->tm_wday], months[tm->tm_mon], tm->tm_mday,
+             tm->tm_hour, tm->tm_min, tm->tm_sec, 1900L + tm->tm_year);
+    return text;
+}
+
+char *ctime(const long *seconds) { return asctime(localtime(seconds)); }
 size_t strftime(char *s, size_t max, const char *fmt, const void *tm) { if (max) s[0] = 0; return 0; }
 long clock(void) { return 0; }
-void *localtime(const long *t) { return &epoch_tm; }
-void *gmtime(const long *t) { return &epoch_tm; }
-long mktime(void *tm) { return 0; }
 char *setlocale(int category, const char *locale) { return "C"; }
 struct boot_lconv *localeconv(void) { return &c_lconv; }
 void *signal(int sig, void *handler) { return handler; }

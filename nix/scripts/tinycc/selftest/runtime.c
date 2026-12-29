@@ -50,7 +50,13 @@ static int check_streams(void)
     if (stat("test-data", &info) || (info.st_mode & 0777) != 0751) return 24;
     if (info.st_mtime != times.modtime) return 25;
     if (rename("missing-input", "test-data") != -1 || errno != ENOENT) return 26;
-    return stat("test-data", &info) || info.st_size != 3 ? 27 : 0;
+    if (stat("test-data", &info) || info.st_size != 3) return 27;
+
+    /* Calendar conversion used by touch -t, including a leap day. */
+    struct tm leap = { 56, 34, 12, 29, 1, 100, 0, 0, -1 };
+    if (mktime(&leap) != 951827696 || leap.tm_yday != 59) return 28;
+    time_t before = -5;
+    return strcmp(ctime(&before), "Wed Dec 31 23:59:55 1969\n") ? 29 : 0;
 }
 
 int main(void)
