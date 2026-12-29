@@ -1,0 +1,22 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+
+[*.{c,h,py,sh}]
+indent_style = space
+indent_size = 4
+
+[*.nix]
+indent_style = space
+indent_size = 2
+
+[*.sh]
+switch_case_indent = true
+space_redirects = true
+
+[*.{M1,hex0,hex1,hex2,patch}]
+# Whitespace can be part of a literal or a context line.
+trim_trailing_whitespace = false

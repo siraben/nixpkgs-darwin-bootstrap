@@ -13,19 +13,22 @@ typedef struct Symbol Symbol;
 typedef struct Entry Entry;
 typedef struct Member Member;
 
-struct Symbol {
+struct Symbol
+{
     char *name;
     int defined, needed;
     Symbol *next;
 };
 
-struct Entry {
+struct Entry
+{
     Symbol *symbol;
     int definition;
     Entry *next;
 };
 
-struct Member {
+struct Member
+{
     Entry *entries;
     int index, selected;
     Member *next;
@@ -35,10 +38,11 @@ static Symbol **buckets;
 
 static Symbol *intern(const char *name)
 {
-    const unsigned char *p = (const unsigned char *) name;
+    const unsigned char *p = (const unsigned char *)name;
     unsigned h = 5381;
     Symbol *s;
-    while (*p) h = h * 33 + *p++;
+    while (*p)
+        h = h * 33 + *p++;
     h %= BUCKETS;
     for (s = buckets[h]; s; s = s->next)
         if (strcmp(s->name, name) == 0) return s;
@@ -58,10 +62,12 @@ static Entry *read_table(const char *path)
     Entry *first = NULL;
     if (!f) stream_fail("cannot open symbol table");
     stream_reset();
-    for (;;) {
+    for (;;)
+    {
         int c, n = 0;
         Entry *e;
-        while ((c = stream_get(f)) != EOF && c != '\n') {
+        while ((c = stream_get(f)) != EOF && c != '\n')
+        {
             if (n + 1 >= sizeof(line) || c == 0) stream_fail("invalid symbol");
             line[n++] = c;
         }
@@ -81,9 +87,12 @@ static Entry *read_table(const char *path)
 
 static void add(Entry *e)
 {
-    for (; e; e = e->next) {
-        if (e->definition) e->symbol->defined = 1;
-        else e->symbol->needed = 1;
+    for (; e; e = e->next)
+    {
+        if (e->definition)
+            e->symbol->defined = 1;
+        else
+            e->symbol->needed = 1;
     }
 }
 
@@ -101,27 +110,37 @@ int main(void)
     char line[8192];
     buckets = calloc(BUCKETS, sizeof(*buckets));
     if (!buckets) stream_fail("symbol table allocation failed");
-    while (fgets(line, sizeof(line), stdin)) {
+    while (fgets(line, sizeof(line), stdin))
+    {
         size_t len = strlen(line);
         if (len < 4 || line[len - 1] != '\n' || line[1] != '\t')
             stream_fail("invalid archive manifest");
         line[len - 1] = 0;
-        if (line[0] == 'O') {
+        if (line[0] == 'O')
+        {
             add(read_table(line + 2));
-        } else if (line[0] == 'M') {
+        }
+        else if (line[0] == 'M')
+        {
             m = checked_alloc(sizeof(*m));
             m->entries = read_table(line + 2);
             m->index = count++;
             m->selected = 0;
             m->next = NULL;
-            if (last) last->next = m;
-            else first = m;
+            if (last)
+                last->next = m;
+            else
+                first = m;
             last = m;
-        } else stream_fail("unknown archive manifest record");
+        }
+        else
+            stream_fail("unknown archive manifest record");
     }
-    do {
+    do
+    {
         changed = 0;
-        for (m = first; m; m = m->next) {
+        for (m = first; m; m = m->next)
+        {
             if (m->selected || !wanted(m->entries)) continue;
             m->selected = 1;
             add(m->entries);

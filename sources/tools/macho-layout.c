@@ -26,14 +26,16 @@ static int digit(int c)
 
 static void expect(FILE *f, const char *s)
 {
-    while (*s) if (fgetc(f) != *s++) fail("unexpected input");
+    while (*s)
+        if (fgetc(f) != *s++) fail("unexpected input");
 }
 
 static unsigned long number(int delimiter)
 {
     int c, n = 0;
     unsigned long v = 0;
-    while ((c = getchar()) != delimiter) {
+    while ((c = getchar()) != delimiter)
+    {
         if (++n > 8) fail("address out of range");
         v = v * 16 + digit(c);
     }
@@ -47,7 +49,8 @@ static void load(const char *path)
     FILE *f = fopen(path, "rb");
     if (!f) fail("cannot read template");
     expect(f, ":MACHO_base\n");
-    for (i = 0; i < HEADER; i++) {
+    for (i = 0; i < HEADER; i++)
+    {
         hi = digit(fgetc(f));
         image[i] = hi * 16 + digit(fgetc(f));
         if (fgetc(f) != ((i % 16 == 15) ? '\n' : ' ')) fail("invalid template");
@@ -65,7 +68,8 @@ static void store(const char *path)
     FILE *f = fopen(path, "wb");
     if (!f) fail("cannot create header");
     fputs(":MACHO_base\n", f);
-    for (i = 0; i < HEADER; i++) {
+    for (i = 0; i < HEADER; i++)
+    {
         int j = (i % 16) * 3;
         line[j] = hex[image[i] / 16];
         line[j + 1] = hex[image[i] % 16];
@@ -79,7 +83,8 @@ static void store(const char *path)
 static void field(int offset, unsigned long old, unsigned long value)
 {
     int i;
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < 8; i++)
+    {
         if (image[offset + i] != (old & 255)) fail("unexpected segment layout");
         image[offset + i] = value & 255;
         value >>= 8;

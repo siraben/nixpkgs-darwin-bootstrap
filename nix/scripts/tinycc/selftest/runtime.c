@@ -16,7 +16,11 @@ static long zero;
 static long *data = &zero;
 static int inc(int i) { return i + 1; }
 static int (*fp)(int) = inc;
-static struct { const char *name; int (*fn)(int); } table[] = { { "inc", inc } };
+static struct
+{
+    const char *name;
+    int (*fn)(int);
+} table[] = {{"inc", inc}};
 
 static int emit(const char *format, ...)
 {
@@ -60,7 +64,7 @@ static int check_streams(void)
 
     /* Verify the mode and timestamps that install and touch leave on disk. */
     struct stat info;
-    struct utimbuf times = { 946684800, 946684801 };
+    struct utimbuf times = {946684800, 946684801};
     if (chmod("test-data", 0751) || utime("test-data", &times)) return 23;
     if (stat("test-data", &info) || (info.st_mode & 0777) != 0751) return 24;
     if (info.st_mtime != times.modtime) return 25;
@@ -73,13 +77,14 @@ static int check_streams(void)
     int found = 0;
     struct dirent *entry;
     errno = 0;
-    while ((entry = readdir(dir))) {
+    while ((entry = readdir(dir)))
+    {
         if (!strcmp(entry->d_name, "test-data")) found++;
     }
     if (errno || found != 1 || closedir(dir)) return 33;
 
     /* Calendar conversion used by touch -t, including a leap day. */
-    struct tm leap = { 56, 34, 12, 29, 1, 100, 0, 0, -1 };
+    struct tm leap = {56, 34, 12, 29, 1, 100, 0, 0, -1};
     if (mktime(&leap) != 951827696 || leap.tm_yday != 59) return 28;
     time_t before = -5;
     return strcmp(ctime(&before), "Wed Dec 31 23:59:55 1969\n") ? 29 : 0;
@@ -91,10 +96,22 @@ int main(void)
     static char output[17];
     if (setvbuf(stdout, output, _IOFBF, sizeof(output))) return 34;
     char buffer[128], *end;
-    union { double d; unsigned long bits; } d;
-    union { float f; unsigned int bits; } f;
+    union
+    {
+        double d;
+        unsigned long bits;
+    } d;
+    union
+    {
+        float f;
+        unsigned int bits;
+    } f;
     int exponent;
-    struct { sigset_t mask; unsigned int guard; } s;
+    struct
+    {
+        sigset_t mask;
+        unsigned int guard;
+    } s;
     if (data != &zero || *data || fp(41) != 42 || table[0].fn(41) != 42) return 1;
     if (strcmp(table[0].name, "inc")) return 2;
     s.guard = 12345;
@@ -120,13 +137,11 @@ int main(void)
     /* Include GCC genopinit's exact %#08x formatting case. */
     fputs("FIRST", stdout);
     fputs("SECOND\n", stdout);
-    printf("%02x %02x %04x %04X %04o %#o %#X\n",
-           0, 12, 12, 12, 12, 12, 12);
-    fprintf(stdout, "%#08x %#08X %#08x %#08X\n",
-            0x10f10, 0x10f10, 0, 0);
+    printf("%02x %02x %04x %04X %04o %#o %#X\n", 0, 12, 12, 12, 12, 12, 12);
+    fprintf(stdout, "%#08x %#08X %#08x %#08X\n", 0x10f10, 0x10f10, 0, 0);
     emit("%#08x %#08X %#08x %#08X\n", 12, 12, 0x12b2c, 0x12b2c);
-    snprintf(buffer, sizeof(buffer), "%#8x|%-#8x|%#08o|%08d|%-08d|",
-             12, 12, 12, -12, -12);
+    snprintf(buffer, sizeof(buffer), "%#8x|%-#8x|%#08o|%08d|%-08d|", 12, 12, 12, -12,
+             -12);
     puts(buffer);
     /* Overflow must leave a growing array and its original contents intact. */
     char *items = calloc(4, 1);

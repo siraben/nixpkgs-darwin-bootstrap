@@ -145,7 +145,8 @@ char *file_name(char *name, int strip, char *directory)
     char *part = name;
     while (part)
     {
-        if (starts_with(part, "../") || !strcmp(part, "..")) fail("invalid target: ", name);
+        if (starts_with(part, "../") || !strcmp(part, ".."))
+            fail("invalid target: ", name);
         part = strchr(part, '/');
         if (part) part++;
     }
@@ -195,7 +196,8 @@ int read_change(struct lines *patch, int index, struct change *change)
     if (!starts_with(s, " @@")) fail("bad hunk header: ", header);
     if (start < 0 || new_start < 0) fail("invalid range: ", header);
     if (!old_count && !new_count) fail("empty hunk: ", header);
-    if (old_count > patch->count || new_count > patch->count) fail("truncated hunk", NULL);
+    if (old_count > patch->count || new_count > patch->count)
+        fail("truncated hunk", NULL);
 
     struct lines *before = new_lines(old_count);
     struct lines *after = new_lines(new_count);
@@ -203,8 +205,10 @@ int read_change(struct lines *patch, int index, struct change *change)
     {
         if (index >= patch->count) fail("truncated hunk", NULL);
         char *line = patch->items[index++];
-        if (*line == '-') append(before, line + 1);
-        else if (*line == '+') append(after, line + 1);
+        if (*line == '-')
+            append(before, line + 1);
+        else if (*line == '+')
+            append(after, line + 1);
         else if (*line == ' ' || !*line)
         {
             /* Some editors trim the single space on a blank context line. */
@@ -212,7 +216,8 @@ int read_change(struct lines *patch, int index, struct change *change)
             append(before, body);
             append(after, body);
         }
-        else fail("unexpected hunk line: ", line);
+        else
+            fail("unexpected hunk line: ", line);
     }
     change->start = start;
     change->before = before;
@@ -282,14 +287,17 @@ int apply_file(struct lines *patch, int index, char *path)
             fputc('\n', stderr);
             fail("hunk does not apply to ", path);
         }
-        while (cursor < at) append(result, file->items[cursor++]);
+        while (cursor < at)
+            append(result, file->items[cursor++]);
         cursor += change->consumed;
         struct lines *after = change->after;
         int i;
-        for (i = 0; i < after->count; i++) append(result, after->items[i]);
+        for (i = 0; i < after->count; i++)
+            append(result, after->items[i]);
     }
     if (index == first) fail("no hunks for ", path);
-    while (cursor < file->count) append(result, file->items[cursor++]);
+    while (cursor < file->count)
+        append(result, file->items[cursor++]);
     write_lines(path, result);
     return index;
 }
@@ -309,15 +317,19 @@ int main(int argc, char **argv)
             if (++i == argc) fail("-d needs a directory", NULL);
             directory = argv[i];
         }
-        else if (!strcmp(arg, "-s")) silent = 1;
+        else if (!strcmp(arg, "-s"))
+            silent = 1;
         else if (starts_with(arg, "-p"))
         {
             char *end = decimal(arg + 2, &strip);
             if (*end) fail("bad option: ", arg);
         }
-        else if (*arg == '-') fail("unknown option: ", arg);
-        else if (input) fail("more than one patch file", NULL);
-        else input = arg;
+        else if (*arg == '-')
+            fail("unknown option: ", arg);
+        else if (input)
+            fail("more than one patch file", NULL);
+        else
+            input = arg;
     }
 
     struct lines *patch = read_input(input);
@@ -330,7 +342,8 @@ int main(int argc, char **argv)
         if (i == patch->count) fail("missing +++ header", NULL);
         char *new = patch->items[i++];
         if (!starts_with(new, "+++ ")) fail("missing +++ header", NULL);
-        if (starts_with(old, "--- /dev/null")) fail("file creation is unsupported", NULL);
+        if (starts_with(old, "--- /dev/null"))
+            fail("file creation is unsupported", NULL);
         char *path = file_name(new + 4, strip, directory);
         if (!silent)
         {

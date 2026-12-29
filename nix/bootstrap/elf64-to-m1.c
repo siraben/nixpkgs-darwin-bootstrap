@@ -25,7 +25,7 @@
 
 struct symbol
 {
-    char* name;
+    char *name;
     int index;
     int local;
     int section;
@@ -37,8 +37,8 @@ struct symbol
  * At a marked offset the labels come first. Type zero denotes a label. */
 struct event
 {
-    struct event* next;
-    struct symbol* sym;
+    struct event *next;
+    struct symbol *sym;
     int addend;
     int type;
 };
@@ -48,27 +48,27 @@ struct region
     int index;
     int size;
     int align;
-    char* bytes;
-    struct event** marks;
+    char *bytes;
+    struct event **marks;
 };
 
-char* image;
+char *image;
 int image_size;
-char* sections;
+char *sections;
 int section_count;
-char* names;
+char *names;
 int name_bytes;
-char* symbols;
+char *symbols;
 int symbol_count;
-char* strings;
+char *strings;
 int string_bytes;
-struct symbol** table;
-struct region* text;
-struct region* data;
-struct region* bss;
-char* prefix;
+struct symbol **table;
+struct region *text;
+struct region *data;
+struct region *bss;
+char *prefix;
 
-void fail(char* message)
+void fail(char *message)
 {
     fputs("elf64-to-m1: ", stderr);
     fputs(message, stderr);
@@ -76,9 +76,9 @@ void fail(char* message)
     exit(1);
 }
 
-void* allocate(int count, int size)
+void *allocate(int count, int size)
 {
-    void* block = calloc(count, size);
+    void *block = calloc(count, size);
     if (NULL == block) fail("out of memory");
     return block;
 }
@@ -87,10 +87,10 @@ void* allocate(int count, int size)
  * fixed-size symbol and event records into blocks. Both kinds contain
  * only machine words and pointers and live until conversion ends. */
 #define CHUNK 65536
-char* pool;
+char *pool;
 int remaining;
 
-void* record(int size)
+void *record(int size)
 {
     if (size > remaining)
     {
@@ -101,13 +101,10 @@ void* record(int size)
     return pool + remaining;
 }
 
-int u16(char* p)
-{
-    return (p[0] & 255) + ((p[1] & 255) << 8);
-}
+int u16(char *p) { return (p[0] & 255) + ((p[1] & 255) << 8); }
 
 /* Signed fields, including the displacement beside a trailing immediate. */
-int i32(char* p)
+int i32(char *p)
 {
     int high = u16(p + 2);
     if (high >= 32768) high = high - 65536;
@@ -116,7 +113,7 @@ int i32(char* p)
 
 /* The chain emits small objects with signed 32-bit offsets and addends.
  * Reject larger fields instead of silently truncating them. */
-int word(char* p)
+int word(char *p)
 {
     int low = i32(p);
     int high = i32(p + 4);
@@ -129,7 +126,7 @@ int word(char* p)
     return low;
 }
 
-char* slice(int start, int size)
+char *slice(int start, int size)
 {
     if (start < 0) fail("negative offset");
     if (size < 0) fail("negative size");
@@ -137,7 +134,7 @@ char* slice(int start, int size)
     return image + start;
 }
 
-void load(char* path)
+void load(char *path)
 {
     int fd = open(path, O_RDONLY, 0);
     if (fd < 0) fail("cannot open input");
@@ -156,25 +153,25 @@ void load(char* path)
     close(fd);
 }
 
-char* section_bytes(char* header)
+char *section_bytes(char *header)
 {
     return slice(word(header + 24), word(header + 32));
 }
 
-char* section(int index)
+char *section(int index)
 {
     if (index < 0) fail("negative section index");
     if (index >= section_count) fail("invalid section index");
     return sections + (index * SECTION_HEADER);
 }
 
-void check_strings(char* str, int size)
+void check_strings(char *str, int size)
 {
     if (size < 1) fail("empty string table");
     if (str[size - 1] != 0) fail("unterminated string table");
 }
 
-int find_section(char* wanted)
+int find_section(char *wanted)
 {
     int i = 1;
     while (i < section_count)
@@ -197,7 +194,7 @@ void parse_object()
     if (u16(image + 58) != SECTION_HEADER) fail("bad section header size");
     section_count = u16(image + 60);
     sections = slice(word(image + 40), section_count * SECTION_HEADER);
-    char* header = section(u16(image + 62));
+    char *header = section(u16(image + 62));
     names = section_bytes(header);
     name_bytes = word(header + 32);
     check_strings(names, name_bytes);
@@ -215,13 +212,13 @@ void parse_object()
     check_strings(strings, string_bytes);
 }
 
-struct symbol* read_symbol(int index)
+struct symbol *read_symbol(int index)
 {
-    char* entry = symbols + (index * SYMBOL);
+    char *entry = symbols + (index * SYMBOL);
     int name = i32(entry);
     if (name < 0) fail("negative symbol name offset");
     if (name >= string_bytes) fail("invalid symbol name offset");
-    struct symbol* sym = record(sizeof(struct symbol));
+    struct symbol *sym = record(sizeof(struct symbol));
     sym->name = strings + name;
     sym->index = index;
     sym->local = ((entry[4] & 240) == 0);
@@ -237,7 +234,7 @@ void list_symbols()
     int i = 0;
     while (i < symbol_count)
     {
-        struct symbol* sym = read_symbol(i);
+        struct symbol *sym = read_symbol(i);
         i = i + 1;
         if (sym->local) continue;
         if (sym->name[0] == 0) continue;
@@ -250,12 +247,12 @@ void list_symbols()
     }
 }
 
-struct region* region(char* name, int zero_fill)
+struct region *region(char *name, int zero_fill)
 {
-    struct region* r = allocate(1, sizeof(struct region));
+    struct region *r = allocate(1, sizeof(struct region));
     int index = find_section(name);
     if (index == 0) return r;
-    char* header = section(index);
+    char *header = section(index);
     r->index = index;
     r->size = word(header + 32);
     if (r->size < 0) fail("negative section size");
@@ -266,14 +263,14 @@ struct region* region(char* name, int zero_fill)
     if ((r->align & (r->align - 1)) != 0) fail("invalid section alignment");
     if (!zero_fill) r->bytes = section_bytes(header);
     /* A pointer one past the data can still have a label. */
-    r->marks = allocate(r->size + 1, sizeof(struct event*));
+    r->marks = allocate(r->size + 1, sizeof(struct event *));
     return r;
 }
 
-void mark(struct region* r, int pos, struct symbol* sym, int delta, int type)
+void mark(struct region *r, int pos, struct symbol *sym, int delta, int type)
 {
-    struct event** marks = r->marks;
-    struct event* entry = record(sizeof(struct event));
+    struct event **marks = r->marks;
+    struct event *entry = record(sizeof(struct event));
     entry->sym = sym;
     entry->addend = delta;
     entry->type = type;
@@ -281,7 +278,7 @@ void mark(struct region* r, int pos, struct symbol* sym, int delta, int type)
     marks[pos] = entry;
 }
 
-void label(struct region* r, struct symbol* sym, int delta)
+void label(struct region *r, struct symbol *sym, int delta)
 {
     int pos = sym->value + delta;
     if (pos < 0) return;
@@ -292,7 +289,7 @@ void label(struct region* r, struct symbol* sym, int delta)
 /* Another object can point inside a global. TinyCC's assembler often
  * omits .size for data. Provide the common field offsets explicitly.
  * m1-to-hex2 handles other offsets requested at the final link. */
-void field_labels(struct region* r, struct symbol* sym)
+void field_labels(struct region *r, struct symbol *sym)
 {
     if (sym->local) return;
     /* Preserve the original converter's labels for pointer fields and
@@ -336,7 +333,7 @@ int got_load(int type)
     return (type == GOTPCREL) || (type == GOTPCRELX) || (type == REX_GOTPCRELX);
 }
 
-void relocate(struct region* r, char* entry)
+void relocate(struct region *r, char *entry)
 {
     int pos = word(entry);
     int type = i32(entry + 8);
@@ -353,7 +350,7 @@ void relocate(struct region* r, char* entry)
      * with the address of the symbol itself (mov becomes lea). */
     if (got_load(type))
     {
-        char* code = r->bytes;
+        char *code = r->bytes;
         int lea = 0x8d;
         if (pos < 2) fail("missing GOT instruction");
         if ((code[pos - 2] & 255) == 0x8b)
@@ -369,9 +366,9 @@ void relocate(struct region* r, char* entry)
     /* ELF takes the field address as the base of a PC-relative value.
      * hex2 uses the end of that four-byte field. */
     if (!absolute(type)) addend = addend + 4;
-    struct symbol* sym = table[index];
-    struct event** marks = r->marks;
-    struct event* head = marks[pos];
+    struct symbol *sym = table[index];
+    struct event **marks = r->marks;
+    struct event *head = marks[pos];
     if (head != NULL)
     {
         if (head->type != 0) fail("duplicate relocation");
@@ -379,25 +376,25 @@ void relocate(struct region* r, char* entry)
     mark(r, pos, sym, addend, type);
 }
 
-void map_relocations(struct region* r, char* name, int definitions)
+void map_relocations(struct region *r, char *name, int definitions)
 {
     int index = find_section(name);
     if (index == 0) return;
     if (r->index == 0) fail("missing relocated section");
-    char* header = section(index);
+    char *header = section(index);
     if (i32(header + 44) != r->index) fail("relocation section mismatch");
-    char* entries = section_bytes(header);
+    char *entries = section_bytes(header);
     int size = word(header + 32);
     if (size % RELA != 0) fail("truncated relocation table");
     while (size > 0)
     {
         size = size - RELA;
-        char* entry = entries + size;
+        char *entry = entries + size;
         if (!definitions)
             relocate(r, entry);
         else
         {
-            struct symbol* sym = table[i32(entry + 12)];
+            struct symbol *sym = table[i32(entry + 12)];
             int delta = word(entry + 16);
             if (r == text)
             {
@@ -417,7 +414,7 @@ void index_object()
     if (text->index == 0) fail("missing text");
     data = region(".data", 0);
     bss = region(".bss", 1);
-    table = allocate(symbol_count, sizeof(struct symbol*));
+    table = allocate(symbol_count, sizeof(struct symbol *));
     int i = 0;
     while (i < symbol_count)
     {
@@ -429,7 +426,7 @@ void index_object()
      * order of aliases and keeps the relocation after all definitions. */
     map_relocations(text, ".rela.text", 0);
     map_relocations(data, ".rela.data", 0);
-    struct symbol* sym;
+    struct symbol *sym;
     while (i > 0)
     {
         i = i - 1;
@@ -460,8 +457,8 @@ void index_object()
 
 /* M1 output is mostly six-byte literals. Keep system calls independent
  * of the token count, including for very large generated GCC sources. */
-char* buffer;
-char* digits;
+char *buffer;
+char *digits;
 int used;
 int output_fd;
 
@@ -483,15 +480,16 @@ void emit(int c)
     buffer[used++] = c;
 }
 
-void string(char* s)
+void string(char *s)
 {
-    while (*s) emit(*s++);
+    while (*s)
+        emit(*s++);
 }
 
 void literal(int value)
 {
     if (used > CHUNK - 6) drain();
-    char* p = buffer + used;
+    char *p = buffer + used;
     p[0] = '!';
     p[1] = '0';
     p[2] = 'x';
@@ -516,10 +514,10 @@ int name_byte(int c)
     return c == '_';
 }
 
-void name_of(struct symbol* sym, int addend)
+void name_of(struct symbol *sym, int addend)
 {
     if (sym->local) string(prefix);
-    char* name = sym->name;
+    char *name = sym->name;
     int leading_digit = (name[0] >= '0') && (name[0] <= '9');
     int escape = leading_digit;
     int i = 0;
@@ -566,9 +564,9 @@ void pc_label(int pos)
     number(pos, 16);
 }
 
-int emit_relocation(struct region* r, int pos, struct event* e)
+int emit_relocation(struct region *r, int pos, struct event *e)
 {
-    struct symbol* sym = e->sym;
+    struct symbol *sym = e->sym;
     if (absolute(e->type))
     {
         string("\n&");
@@ -613,7 +611,7 @@ int emit_relocation(struct region* r, int pos, struct event* e)
         pc_label(pos);
         emit('\n');
         int i = 0;
-        char* after = r->bytes + (pos + 4);
+        char *after = r->bytes + (pos + 4);
         while (i < trailing)
         {
             literal(after[i]);
@@ -626,11 +624,11 @@ int emit_relocation(struct region* r, int pos, struct event* e)
     return pos + 4 + trailing;
 }
 
-void emit_region(struct region* r)
+void emit_region(struct region *r)
 {
     if (r->size == 0) return;
-    struct event** marks = r->marks;
-    char* p = r->bytes;
+    struct event **marks = r->marks;
+    char *p = r->bytes;
     int pos = 0;
     while (pos <= r->size)
     {
@@ -638,7 +636,7 @@ void emit_region(struct region* r)
         {
             if (r != data) return;
         }
-        struct event* e = marks[pos];
+        struct event *e = marks[pos];
         while (e != NULL)
         {
             if (e->type != 0) break;
@@ -661,7 +659,7 @@ void emit_region(struct region* r)
     }
 }
 
-void open_output(char* path)
+void open_output(char *path)
 {
     output_fd = 1;
     if (path != NULL)
@@ -680,7 +678,7 @@ void close_output()
 /* The final link places all code before any data. Write the two
  * fragments directly, or separate them with markers for a single
  * M1 file. Both forms have identical bytes around the markers. */
-void convert(char* path, char* data_path)
+void convert(char *path, char *data_path)
 {
     index_object();
     digits = "0123456789abcdef";
@@ -716,7 +714,7 @@ void convert(char* path, char* data_path)
     close_output();
 }
 
-int main(int argc, char** argv)
+int main(int argc, char **argv)
 {
     int arg = 1;
     int listing = 0;

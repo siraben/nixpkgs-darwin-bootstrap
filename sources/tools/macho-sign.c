@@ -21,7 +21,7 @@
 #define SEGMENT 25
 #define SIGNATURE 29
 
-void fail(char* message)
+void fail(char *message)
 {
     fputs("macho-sign: ", stderr);
     fputs(message, stderr);
@@ -31,13 +31,13 @@ void fail(char* message)
 
 /* Mach-O fields are little endian. Code signing blobs and SHA-256
  * blocks are big endian. None of these fields require aligned loads. */
-int little(char* p)
+int little(char *p)
 {
     unsigned hi = p[3] & 255;
     return (hi << 24) | ((p[2] & 255) << 16) | ((p[1] & 255) << 8) | (p[0] & 255);
 }
 
-void put_le(char* p, unsigned value)
+void put_le(char *p, unsigned value)
 {
     p[0] = value;
     p[1] = value >> 8;
@@ -45,13 +45,13 @@ void put_le(char* p, unsigned value)
     p[3] = value >> 24;
 }
 
-unsigned big(char* p)
+unsigned big(char *p)
 {
     unsigned hi = p[0] & 255;
     return (hi << 24) | ((p[1] & 255) << 16) | ((p[2] & 255) << 8) | (p[3] & 255);
 }
 
-void put_be(char* p, unsigned value)
+void put_be(char *p, unsigned value)
 {
     p[0] = value >> 24;
     p[1] = value >> 16;
@@ -62,14 +62,14 @@ void put_be(char* p, unsigned value)
 /* FIPS 180-4 sections 4.2.2 and 5.3.3. The first eight words are
  * the initial state. The remaining 64 are the round constants. */
 unsigned mask;
-unsigned* parameters;
-unsigned* state;
-unsigned* words;
-char* padding;
+unsigned *parameters;
+unsigned *state;
+unsigned *words;
+char *padding;
 
 void init_sha256(void)
 {
-    char* table = "\x6a\x09\xe6\x67\xbb\x67\xae\x85\x3c\x6e\xf3\x72\xa5\x4f\xf5\x3a"
+    char *table = "\x6a\x09\xe6\x67\xbb\x67\xae\x85\x3c\x6e\xf3\x72\xa5\x4f\xf5\x3a"
                   "\x51\x0e\x52\x7f\x9b\x05\x68\x8c\x1f\x83\xd9\xab\x5b\xe0\xcd\x19"
                   "\x42\x8a\x2f\x98\x71\x37\x44\x91\xb5\xc0\xfb\xcf\xe9\xb5\xdb\xa5"
                   "\x39\x56\xc2\x5b\x59\xf1\x11\xf1\x92\x3f\x82\xa4\xab\x1c\x5e\xd5"
@@ -105,12 +105,9 @@ void init_sha256(void)
     put_be(padding + 60, PAGE * 8);
 }
 
-unsigned rotate(unsigned x, int n)
-{
-    return ((x >> n) | (x << (32 - n))) & mask;
-}
+unsigned rotate(unsigned x, int n) { return ((x >> n) | (x << (32 - n))) & mask; }
 
-void compress(char* block)
+void compress(char *block)
 {
     int i = 0;
     while (i < 16)
@@ -164,7 +161,7 @@ void compress(char* block)
     state[7] = (state[7] + h) & mask;
 }
 
-void hash_page(char* page, char* digest)
+void hash_page(char *page, char *digest)
 {
     memcpy(state, parameters, 8 * sizeof(unsigned));
     int i = 0;
@@ -184,7 +181,7 @@ void hash_page(char* page, char* digest)
 
 /* Only accept our two thin executable layouts. Both start with
  * __PAGEZERO and __TEXT. The smaller patcher omits __DATA. */
-int prepare_header(char* page, int limit, int blob_size)
+int prepare_header(char *page, int limit, int blob_size)
 {
     if (memcmp(page, "\xcf\xfa\xed\xfe\x07\x00\x00\x01", 8) != 0)
         fail("expected an Intel Mach-O");
@@ -203,12 +200,12 @@ int prepare_header(char* page, int limit, int blob_size)
     int end = HEADER + size;
     int pos = HEADER;
     int i = 0;
-    char* linkedit = NULL;
+    char *linkedit = NULL;
     int text = 0;
     while (i < count)
     {
         if (pos > end - 8) fail("missing command");
-        char* p = page + pos;
+        char *p = page + pos;
         int length = little(p + 4);
         if ((length < 8) || (length > (end - pos))) fail("bad command length");
         if (little(p) == SIGNATURE) fail("already signed");
@@ -267,7 +264,7 @@ int prepare_header(char* page, int limit, int blob_size)
 #define DIRECTORY 20
 #define SLOTS 104
 
-char* prepare_signature(char* blob, int limit, int text)
+char *prepare_signature(char *blob, int limit, int text)
 {
     int pages = limit / PAGE;
     int length = SLOTS + (pages * HASH);
@@ -276,7 +273,7 @@ char* prepare_signature(char* blob, int limit, int text)
     put_be(blob + 8, 1);
     put_be(blob + 16, DIRECTORY);
 
-    char* cd = blob + DIRECTORY;
+    char *cd = blob + DIRECTORY;
     put_be(cd, 0xfade0c02);
     put_be(cd + 4, length);
     put_be(cd + 8, 0x20400);
@@ -296,9 +293,9 @@ char* prepare_signature(char* blob, int limit, int text)
 
 /* Most of an early executable is zero-filled address space. Hash
  * the all-zero page once, and keep the corresponding output sparse. */
-int empty_page(void* data)
+int empty_page(void *data)
 {
-    unsigned* p = data;
+    unsigned *p = data;
     int n = PAGE / sizeof(unsigned);
     int i = 0;
     while (i < n)
@@ -309,7 +306,7 @@ int empty_page(void* data)
     return 1;
 }
 
-void read_page(int fd, char* page)
+void read_page(int fd, char *page)
 {
     int pos = 0;
     while (pos < PAGE)
@@ -320,7 +317,7 @@ void read_page(int fd, char* page)
     }
 }
 
-void write_at(int fd, int pos, char* data, int size)
+void write_at(int fd, int pos, char *data, int size)
 {
     if (lseek(fd, pos, SEEK_SET) != pos) fail("cannot seek");
     int offset = 0;
@@ -332,7 +329,7 @@ void write_at(int fd, int pos, char* data, int size)
     }
 }
 
-int main(int argc, char** argv)
+int main(int argc, char **argv)
 {
     if (argc != 3) fail("usage: macho-sign INPUT OUTPUT");
     int input = open(argv[1], O_RDONLY, 0);
@@ -342,15 +339,15 @@ int main(int argc, char** argv)
     if ((limit % PAGE) != 0) fail("incomplete page");
     if (lseek(input, 0, SEEK_SET) != 0) fail("cannot rewind");
     int size = 128 + ((limit / PAGE) * HASH);
-    char* blob = calloc(size, 1);
-    char* page = calloc(PAGE, 1);
-    char* zeros = calloc(HASH, 1);
+    char *blob = calloc(size, 1);
+    char *page = calloc(PAGE, 1);
+    char *zeros = calloc(HASH, 1);
     if (!blob || !page || !zeros) fail("out of memory");
     init_sha256();
     hash_page(page, zeros);
     read_page(input, page);
     int text = prepare_header(page, limit, size);
-    char* slot = prepare_signature(blob, limit, text);
+    char *slot = prepare_signature(blob, limit, text);
     int output = open(argv[2], O_WRONLY | O_CREAT | O_EXCL, 493);
     if (output < 0) fail("cannot create output");
 
