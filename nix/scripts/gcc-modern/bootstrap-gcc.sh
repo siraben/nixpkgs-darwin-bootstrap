@@ -32,8 +32,8 @@ gcc_source_patch="$GCC_MODERN_SOURCE_PATCHES/gcc-$version-source-edits.patch"
 if [ "${GCC_MODERN_RESUME:-0}" != 1 ] || [ ! -e src/.bootstrap-patched ]; then
   ( cd src && "${BOOT_PATCH:?}" -p1 < "$gcc_source_patch" )
   if [ "$label" = gcc10 ]; then
-    # GCC 4.6 needs the jobserver member initializers in the constructor.
-    ( cd src && "$BOOT_PATCH" -p1 < "$GCC_MODERN_SOURCE_PATCHES/gcc-$version-jobserver.patch" )
+    # GCC 4.6 needs explicit casts, a constant offsetof and constructor initializers.
+    ( cd src && "$BOOT_PATCH" -p1 < "$GCC_MODERN_SOURCE_PATCHES/gcc-$version-cxx.patch" )
     ( cd src && "$BOOT_PATCH" -p1 < "$GCC_MODERN_SOURCE_PATCHES/gcc-$version-static-libgcc.patch" )
   fi
   touch src/.bootstrap-patched

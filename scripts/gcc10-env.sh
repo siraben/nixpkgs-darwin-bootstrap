@@ -28,16 +28,11 @@ export CXXCPP="$ROOT/scripts/gxx-cpp"
 export CC_FOR_BUILD="$CC"
 export CXX_FOR_BUILD="$CXX"
 
-# -O0 without -g keeps cc1plus (running under Rosetta 2) tractable. Generated
-# files such as insn-emit.c have a ~1.2 GB live GGC heap; GCC 4.6's default
-# ~4 MB threshold causes repeated whole-heap collections. Raise the thresholds
-# to avoid GC thrashing (see docs/STATUS.md). Pass these flags on the make
-# command line to override configure-baked flags; existing -g objects are safe
-# to retain when resuming. -fpermissive downgrades GCC 10's C++11 narrowing
-# errors that GCC 4.6 cc1plus treats as hard errors.
+# Generated files such as insn-emit.c keep over a gigabyte live. GCC 4.6
+# otherwise starts collecting at a few megabytes and rescans the heap.
 GCC10_GGC="--param ggc-min-heapsize=1048576 --param ggc-min-expand=400"
 export GCC10_GGC
-export CXXFLAGS="-O0 -std=gnu++0x -mno-sse3 -fpermissive $GCC10_GGC"
+export CXXFLAGS="-O0 -std=gnu++0x -mno-sse3 $GCC10_GGC"
 export CFLAGS="-O0 $GCC10_GGC"
 
 # Use the chain's own GNU Make explicitly, not whatever `make` is on PATH, so

@@ -110,45 +110,6 @@
      }
  
    if (print_help_list)
---- a/libcpp/identifiers.c
-+++ b/libcpp/identifiers.c
-@@ -106,11 +106,12 @@
-   /* If it's a macro, it cannot have been poisoned.  */
-   return node && cpp_macro_p (node);
- }
--
- /* We don't need a proxy since the hash table's identifier comes first
-    in cpp_hashnode.  However, in case this is ever changed, we have a
-    static assertion for it.  */
--extern char proxy_assertion_broken[offsetof (struct cpp_hashnode, ident) == 0 ? 1 : -1];
-+
-+/* boot: gcc-4.6 cc1plus rejects this C-style offsetof array bound.
-+   cpp_hashnode still keeps ident first in libcpp/include/cpplib.h.  */
- 
- /* For all nodes in the hashtable, callback CB with parameters PFILE,
-    the node, and V.  */
---- a/gcc/opts-common.c
-+++ b/gcc/opts-common.c
-@@ -1519,7 +1519,7 @@
- 	{
- 	  vec<cl_deferred_option> *v
- 	    = (vec<cl_deferred_option> *) *(void **) flag_var;
--	  cl_deferred_option p = {opt_index, arg, value};
-+	  cl_deferred_option p = {opt_index, arg, (int) value};
- 	  if (!v)
- 	    v = XCNEW (vec<cl_deferred_option>);
- 	  v->safe_push (p);
---- a/gcc/pretty-print.c
-+++ b/gcc/pretty-print.c
-@@ -1330,7 +1330,7 @@
- 	      pp_character (pp, chr);
- 	    else
- 	      {
--		const char str [2] = { chr, '\0' };
-+		const char str [2] = { (char) chr, '\0' };
- 		pp_quoted_string (pp, str, 1);
- 	      }
- 	    break;
 --- a/gmp/Makefile.in
 +++ b/gmp/Makefile.in
 @@ -573,7 +573,7 @@

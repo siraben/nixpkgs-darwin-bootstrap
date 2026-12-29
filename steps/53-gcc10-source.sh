@@ -22,8 +22,8 @@ done
 # The bootstrap linker materializes BSS. Limit PCH storage, keep
 # the layout assertion and request only installed runtime libraries.
 "$TARGET/bin/boot-patch" -p1 -d gcc <"$SOURCES/gcc10-darwin/bootstrap.patch"
-# GCC 4.6 needs the jobserver member initializers in the constructor.
-"$TARGET/bin/boot-patch" -p1 -d gcc <"$ROOT/nix/patches/gcc-modern/gcc-10.5.0-jobserver.patch"
+# GCC 4.6 needs explicit casts, a constant offsetof and constructor initializers.
+"$TARGET/bin/boot-patch" -p1 -d gcc <"$ROOT/nix/patches/gcc-modern/gcc-10.5.0-cxx.patch"
 "$TARGET/bin/boot-patch" -p1 -d gcc <"$ROOT/nix/patches/gcc-modern/gcc-10.5.0-static-libgcc.patch"
 rm -rf "$out"
 mv gcc "$out"

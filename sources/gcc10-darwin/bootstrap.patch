@@ -52,12 +52,3 @@
 +AR = $(BOOT_AR)
  ACLOCAL = @ACLOCAL@
  AUTOCONF = @AUTOCONF@
---- a/libcpp/identifiers.c
-+++ b/libcpp/identifiers.c
-@@ -111,5 +111,5 @@
-    in cpp_hashnode.  However, in case this is ever changed, we have a
-    static assertion for it.  */
--extern char proxy_assertion_broken[offsetof (struct cpp_hashnode, ident) == 0 ? 1 : -1];
-+extern char proxy_assertion_broken[__builtin_offsetof (struct cpp_hashnode, ident) == 0 ? 1 : -1];
- 
- /* For all nodes in the hashtable, callback CB with parameters PFILE,
