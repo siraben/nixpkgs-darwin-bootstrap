@@ -12,6 +12,12 @@ its own upstream revision when updating it.
 | [M2libc](https://github.com/oriansj/M2libc) | [df9ed2cda3935524d821cd24343720a2a2e50f5f](https://github.com/oriansj/M2libc/tree/df9ed2cda3935524d821cd24343720a2a2e50f5f) |
 | [mescc-tools](https://github.com/oriansj/mescc-tools) | [76e9d5f35dc965f383f325b5f3352d6154f31e81](https://github.com/oriansj/mescc-tools/tree/76e9d5f35dc965f383f325b5f3352d6154f31e81) |
 
+We maintain [hex1 and hex2](../../nix/hex0/sources) in the languages
+their predecessors can read. Keep hex1's branch offsets relative to
+the byte after the instruction. In hex2, each one-character label
+corresponds to the longer name in its comment. Both programs receive
+argv in rsi and test the carry flag after Darwin system calls.
+
 The AMD64 port includes the upstream checks for incomplete C input.
 The expanded cc_arch source comes from cc_amd64.M1, copyright Jeremiah
 Orians and Andrius Štikonas, under GPL-3.0-or-later.

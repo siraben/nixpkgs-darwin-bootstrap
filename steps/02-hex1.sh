@@ -1,27 +1,10 @@
 #!/bin/sh
-## 02-hex1 — assemble hex1 from its hand-written hex0 source.
-##
-## hex1 is the second rung of the stage0 ladder.  The .hex0 source is
-## genuine machine-code source: a 1024-byte Mach-O header plus the
-## Darwin-ported hex1 body, every byte commented (see the layout notes
-## at the top of sources/hex1_AMD64_darwin.hex0).  No later step in
-## steps/ invokes hex1-darwin; step 03 assembles hex2 from a .hex0
-## source directly with hex0.
-##
-## Runs:     hex0 (step 01, the seed); Apple dd, chmod, cp.
-## Inputs:   sources/hex1_AMD64_darwin.hex0.
-## Outputs:  target/bin/hex1-darwin,
-##           target/share/hex1_AMD64_darwin.hex0.
-## Verifies: nothing beyond hex0's exit status (set -e).
-## Trust:    translation by the seed-built hex0.  Apple dd appends
-##           content-free zero padding; /bin/sh orchestrates.
+# hex0 decodes pairs of digits. hex1 adds one-character labels.
 set -eu
+source="$SOURCES/hex1_AMD64_darwin.hex0"
+tool="$TARGET/bin/hex1-darwin"
 
-hex0 "$SOURCES/hex1_AMD64_darwin.hex0" "$TARGET/bin/hex1-darwin"
-## dd writes one zero byte at offset 0xFFFFFF, growing the file to
-## 0x1000000 bytes — the __LINKEDIT file offset declared in the
-## embedded Mach-O header.  The padding is applied here at build time;
-## the committed .hex0 source carries no filler bytes.
-/bin/sh "$ROOT/scripts/pad-macho.sh" "$TARGET/bin/hex1-darwin" 16777216
-chmod +x "$TARGET/bin/hex1-darwin"
-cp "$SOURCES/hex1_AMD64_darwin.hex0" "$TARGET/share/"
+hex0 "$source" "$tool"
+/bin/sh "$ROOT/scripts/pad-macho.sh" "$tool" 16777216
+chmod +x "$tool"
+cp "$source" "$TARGET/share/"

@@ -418,9 +418,6 @@ The Nix chain in detail:
 Helper scripts under `nix/scripts/` regenerate derived committed inputs
 when their upstream sources change:
 
-- `nix/scripts/stage0/regen-hex0-sources.sh` — regenerates
-  `nix/hex0/sources/hex{1,2}_AMD64_darwin.hex0` from the legacy perl
-  helpers kept at `nix/scripts/stage0/legacy/`.
 - `nix/scripts/stage0/regen-preported.sh` — regenerates the committed
   `nix/M2libc/amd64/*.hex2` from
   the awk port scripts in `nix/scripts/stage0/`.
