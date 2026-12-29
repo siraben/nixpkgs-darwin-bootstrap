@@ -1,45 +1,29 @@
 #!/usr/bin/env bash
+# Replay the strict Hello recipe. Keep each run so a failed configure or
+# build can be compared with a previous one in the same directory.
 set -euo pipefail
 
-repo_root=$(cd "$(dirname "$0")/../.." && pwd)
-gcc_prefix=${GCC_PREFIX:-"$repo_root/work/impure/phase47-gcc16-strict/out"}
-hello_src=${HELLO_SRC:-"$repo_root/work/gnu/hello-2.12.3"}
-build_dir=${HELLO_BUILD_DIR:-"$repo_root/work/validation/hello-strict-o2"}
+root=$(cd "$(dirname "$0")/../../.." && pwd)
+work=${IMPURE_ROOT:-"$root/work/impure"}
+base=${HELLO_BUILD_DIR:-"$work/hello"}
+mkdir -p "$base"
+dir=$(mktemp -d "$(cd "$base" && pwd)/run.XXXXXXXX")
+echo "GNU Hello build directory $dir"
 
-if [ ! -x "$gcc_prefix/bin/gcc" ]; then
-  echo "missing GCC wrapper: $gcc_prefix/bin/gcc" >&2
-  exit 1
+# Prefer an explicit compiler, then a local phase46, then the strict
+# compiler in Nix. MAKE_OUT and AR_OUT can also select local inputs.
+if [ -z "${GCC_PREFIX:-}" ] && [ -x "$work/phase46-gcc-latest/out/bin/gcc" ]; then
+    export GCC_PREFIX="$work/phase46-gcc-latest/out"
 fi
-if [ ! -x "$hello_src/configure" ]; then
-  echo "missing GNU Hello source configure script: $hello_src/configure" >&2
-  exit 1
-fi
-
-rm -rf "$build_dir"
-mkdir -p "$build_dir"
-cd "$build_dir"
-
-export PATH="$gcc_prefix/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-export CC="$gcc_prefix/bin/gcc"
-export CXX="$gcc_prefix/bin/g++"
-export CFLAGS="${CFLAGS:--O2 -g0}"
-export CXXFLAGS="${CXXFLAGS:--O2 -g0}"
-
-"$hello_src/configure" --disable-nls --prefix="$build_dir/install" \
-  > configure.stdout \
-  2> configure.stderr
-
-/usr/bin/make -j"${BOOTSTRAP_JOBS:-4}" ARFLAGS="${ARFLAGS:-rc}" \
-  > make.stdout \
-  2> make.stderr
-
-./hello > hello.stdout
-./hello --version > version.stdout
-./hello --help > help.stdout
-
-grep -qx 'Hello, world!' hello.stdout
-grep -q 'GNU Hello' version.stdout
-grep -q 'Usage:' help.stdout
-
-file ./hello
-shasum -a 256 ./hello
+for name in GCC_PREFIX MAKE_OUT AR_OUT HELLO_SRC; do
+    if [ -n "${!name:-}" ]; then
+        value=$(cd "${!name}" && pwd)
+        export "$name=$value"
+    fi
+done
+export out="$dir/out" NIX_BUILD_CORES=${BOOTSTRAP_JOBS:-2}
+"$root/scripts/nix-bootstrap.sh" --impure --file "$root/nix/scripts/impure/gcc-recipe.nix" \
+    --argstr phase hello --out-link "$dir/recipe"
+cd "$dir"
+export PATH=/usr/bin:/bin
+exec /bin/bash recipe

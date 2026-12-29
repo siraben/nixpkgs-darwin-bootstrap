@@ -46,8 +46,33 @@ let
     runCommand = writeRecipe;
   };
   modern = import ../../gcc-modern context;
+  hello = import ../../gnu-hello.nix (
+    context
+    // {
+      inherit (pkgs)
+        darwin
+        gcc
+        gcc_latest
+        gnumake
+        stdenv
+        ;
+      inherit (versions) gnuHelloTarball gnuHelloVersion;
+      bootstrap-gnumake = input "MAKE_OUT" chain.bootstrap-gnumake;
+      cctools-ar = input "AR_OUT" chain.cctools-ar;
+      gcc-latest = input "GCC_PREFIX" chain.gcc-latest;
+      gcc-latest-strict = input "GCC_PREFIX" chain.gcc-latest-strict;
+      runCommand =
+        name: attrs: commands:
+        writeRecipe name attrs ''
+          export PATH="${pkgs.coreutils}/bin:$PATH"
+          ${commands}
+        '';
+    }
+  );
 in
-if phase == "phase44" then
+if phase == "hello" then
+  hello.gnu-hello-gcc-latest-strict
+else if phase == "phase44" then
   import ../../gcc-4.6/cxx.nix (
     context
     // {
