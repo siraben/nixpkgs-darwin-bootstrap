@@ -38,5 +38,5 @@ hex2-darwin final.hex2 "$TARGET/bin/macho-patcher"
 ## Pad to this template's declared __LINKEDIT file offset (16 MiB).
 ## The lowdata template's 40 MiB boundary leaves an unowned 24 MiB gap
 ## here and prevents strict code-signature validation.
-dd if=/dev/zero of="$TARGET/bin/macho-patcher" bs=1 count=1 seek=16777215 conv=notrunc
+/bin/sh "$ROOT/scripts/pad-macho.sh" "$TARGET/bin/macho-patcher" 16777216
 chmod +x "$TARGET/bin/macho-patcher"

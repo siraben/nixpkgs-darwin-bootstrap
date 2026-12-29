@@ -57,7 +57,7 @@ macho-patcher m2-segments tcc.hex2 tcc
 
 ## Pad the file to 0x2800000 (40 MiB) so it covers the segment
 ## extents declared by the fixed Mach-O template's load commands.
-dd if=/dev/zero of=tcc bs=1 count=1 seek=41943039 conv=notrunc 2>/dev/null || true
+/bin/sh "$ROOT/scripts/pad-macho.sh" tcc 41943040
 chmod +x tcc
 install tcc "$TARGET/bin/tcc"
 

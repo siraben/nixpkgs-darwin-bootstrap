@@ -46,7 +46,7 @@ hex2 --architecture amd64 --little-endian \
 
 macho-patcher m2-segments hello.hex2 hello
 
-dd if=/dev/zero of=hello bs=1 count=1 seek=41943039 conv=notrunc 2>/dev/null || true
+/bin/sh "$ROOT/scripts/pad-macho.sh" hello 41943040
 chmod +x hello
 
 set +e

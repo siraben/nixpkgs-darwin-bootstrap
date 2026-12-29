@@ -60,7 +60,7 @@ hex2 \
 macho-patcher m2-segments mes.hex2 mes-m2
 
 ## Pad to the 0x2800000 __LINKEDIT file offset (see step 05).
-dd if=/dev/zero of=mes-m2 bs=1 count=1 seek=41943039 conv=notrunc 2>/dev/null || true
+/bin/sh "$ROOT/scripts/pad-macho.sh" mes-m2 41943040
 chmod +x mes-m2
 install mes-m2 "$TARGET/bin/mes-m2"
 

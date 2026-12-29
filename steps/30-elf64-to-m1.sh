@@ -48,6 +48,6 @@ hex2 \
 ## Pad to this template's __LINKEDIT file offset (16 MiB), not the
 ## lowdata template's 40 MiB extent. Extra unowned padding makes
 ## codesign_allocate reject an otherwise valid chain-built executable.
-dd if=/dev/zero of=elf64-to-m1 bs=1 count=1 seek=16777215 conv=notrunc 2>/dev/null
+/bin/sh "$ROOT/scripts/pad-macho.sh" elf64-to-m1 16777216
 chmod +x elf64-to-m1
 install elf64-to-m1 "$TARGET/bin/elf64-to-m1"

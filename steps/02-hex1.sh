@@ -22,6 +22,6 @@ hex0 "$SOURCES/hex1_AMD64_darwin.hex0" "$TARGET/bin/hex1-darwin"
 ## 0x1000000 bytes — the __LINKEDIT file offset declared in the
 ## embedded Mach-O header.  The padding is applied here at build time;
 ## the committed .hex0 source carries no filler bytes.
-dd if=/dev/zero of="$TARGET/bin/hex1-darwin" bs=1 count=1 seek=16777215 conv=notrunc
+/bin/sh "$ROOT/scripts/pad-macho.sh" "$TARGET/bin/hex1-darwin" 16777216
 chmod +x "$TARGET/bin/hex1-darwin"
 cp "$SOURCES/hex1_AMD64_darwin.hex0" "$TARGET/share/"

@@ -61,7 +61,7 @@ hex2-darwin M1-0-0.hex2 M1-0
 macho-patcher m2-segments M1-0.hex2 M1-0
 
 ## Pad to the 0x2800000 __LINKEDIT file offset (see step 05).
-dd if=/dev/zero of=M1-0 bs=1 count=1 seek=41943039 conv=notrunc 2>/dev/null || true
+/bin/sh "$ROOT/scripts/pad-macho.sh" M1-0 41943040
 chmod +x M1-0
 install M1-0 "$TARGET/bin/M1-0"
 

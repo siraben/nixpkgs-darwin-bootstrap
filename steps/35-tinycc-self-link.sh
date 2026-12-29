@@ -49,7 +49,7 @@ hex2 --architecture amd64 --little-endian \
 hex2-data-relocs patch tcc-self.hex2 tcc-self
 
 ## Pad to 0x2800000 (40 MiB), the fixed template's declared extent.
-dd if=/dev/zero of=tcc-self bs=1 count=1 seek=41943039 conv=notrunc 2>/dev/null || true
+/bin/sh "$ROOT/scripts/pad-macho.sh" tcc-self 41943040
 chmod +x tcc-self
 install tcc-self "$TARGET/bin/tcc-self"
 

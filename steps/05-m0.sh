@@ -25,5 +25,5 @@ hex2-darwin M0-darwin.hex2 "$TARGET/bin/M0-darwin"
 ## the __LINKEDIT file offset in the lowdata template (__TEXT filesize
 ## 0x800000 + __DATA filesize 0x2000000).  Same pad target for every
 ## lowdata-template binary through step 21.
-dd if=/dev/zero of="$TARGET/bin/M0-darwin" bs=1 count=1 seek=41943039 conv=notrunc
+/bin/sh "$ROOT/scripts/pad-macho.sh" "$TARGET/bin/M0-darwin" 41943040
 chmod +x "$TARGET/bin/M0-darwin"

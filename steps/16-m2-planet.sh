@@ -82,7 +82,7 @@ hex2 \
 macho-patcher m2-segments M2-Planet.hex2 M2-Planet
 
 ## Pad to the 0x2800000 __LINKEDIT file offset (see step 05).
-dd if=/dev/zero of=M2-Planet bs=1 count=1 seek=41943039 conv=notrunc 2>/dev/null || true
+/bin/sh "$ROOT/scripts/pad-macho.sh" M2-Planet 41943040
 chmod +x M2-Planet
 install M2-Planet "$TARGET/bin/M2-Planet"
 

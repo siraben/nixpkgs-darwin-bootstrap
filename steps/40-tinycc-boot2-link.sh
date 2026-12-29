@@ -43,7 +43,7 @@ hex2 --architecture amd64 --little-endian \
 
 hex2-data-relocs patch tcc-boot2.hex2 tcc-boot2
 
-dd if=/dev/zero of=tcc-boot2 bs=1 count=1 seek=41943039 conv=notrunc 2>/dev/null || true
+/bin/sh "$ROOT/scripts/pad-macho.sh" tcc-boot2 41943040
 chmod +x tcc-boot2
 install tcc-boot2 "$TARGET/bin/tcc-boot2"
 

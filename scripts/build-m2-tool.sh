@@ -54,6 +54,6 @@ hex2 \
   -o "$tool"
 
 macho-patcher m2-segments "$tool.hex2" "$tool"
-dd if=/dev/zero of="$tool" bs=1 count=1 seek=41943039 conv=notrunc
+/bin/sh "$ROOT/scripts/pad-macho.sh" "$tool" 41943040
 chmod +x "$tool"
 install "$tool" "$TARGET/bin/$tool"

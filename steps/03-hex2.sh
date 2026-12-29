@@ -20,6 +20,6 @@ set -eu
 hex0 "$SOURCES/hex2_AMD64_darwin.hex0" "$TARGET/bin/hex2-darwin"
 ## One zero byte at offset 0x17FFFFF grows the file to 0x1800000 bytes,
 ## the __LINKEDIT file offset declared in the embedded Mach-O header.
-dd if=/dev/zero of="$TARGET/bin/hex2-darwin" bs=1 count=1 seek=25165823 conv=notrunc
+/bin/sh "$ROOT/scripts/pad-macho.sh" "$TARGET/bin/hex2-darwin" 25165824
 chmod +x "$TARGET/bin/hex2-darwin"
 cp "$SOURCES/hex2_AMD64_darwin.hex0" "$TARGET/share/"

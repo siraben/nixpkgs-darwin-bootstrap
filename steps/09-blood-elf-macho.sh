@@ -62,9 +62,7 @@ hex2-darwin blood-macho-0-0.hex2 blood-macho-0
 macho-patcher m2-segments blood-macho-0.hex2 blood-macho-0
 
 ## Pad to the 0x2800000 __LINKEDIT file offset (see step 05).
-target_size=41943040
-dd if=/dev/zero of=blood-macho-0 bs=1 count=1 \
-  seek=$((target_size - 1)) conv=notrunc 2>/dev/null || true
+/bin/sh "$ROOT/scripts/pad-macho.sh" blood-macho-0 41943040
 
 chmod +x blood-macho-0
 install blood-macho-0 "$TARGET/bin/blood-macho-0"

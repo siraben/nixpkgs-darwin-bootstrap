@@ -90,9 +90,7 @@ macho-patcher m2-segments M2-0.hex2 M2-darwin
 
 ## 8) Pad to LINKEDIT offset 0x2800000 = 41943040 with dd (one zero
 ##    byte written at target_size - 1; see step 05).
-target_size=41943040
-dd if=/dev/zero of=M2-darwin bs=1 count=1 \
-  seek=$((target_size - 1)) conv=notrunc 2>/dev/null || true
+/bin/sh "$ROOT/scripts/pad-macho.sh" M2-darwin 41943040
 
 chmod +x M2-darwin
 install M2-darwin "$TARGET/bin/M2-darwin"

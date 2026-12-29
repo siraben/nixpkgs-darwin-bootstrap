@@ -77,7 +77,7 @@ hex2-darwin hex2-1-0.hex2 hex2-1
 macho-patcher m2-segments hex2_linker-0.hex2 hex2-1
 
 ## Pad to the 0x2800000 __LINKEDIT file offset (see step 05).
-dd if=/dev/zero of=hex2-1 bs=1 count=1 seek=41943039 conv=notrunc 2>/dev/null || true
+/bin/sh "$ROOT/scripts/pad-macho.sh" hex2-1 41943040
 chmod +x hex2-1
 install hex2-1 "$TARGET/bin/hex2-1"
 

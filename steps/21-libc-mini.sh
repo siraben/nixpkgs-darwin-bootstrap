@@ -72,7 +72,7 @@ compile_m1 puts-smoke.c puts-smoke.M1
 : > libc-mini.code.M1
 : > libc-mini.data.M1
 for file in m1/*.M1; do
-    if [ "$(basename "$file")" = "globals.M1" ]; then
+    if [ "${file##*/}" = "globals.M1" ]; then
         cat "$file" >> libc-mini.data.M1
         continue
     fi
@@ -125,7 +125,7 @@ hex2 \
 macho-patcher m2-segments puts-smoke.hex2 puts-smoke
 
 ## Pad to the 0x2800000 __LINKEDIT file offset (see step 05).
-dd if=/dev/zero of=puts-smoke bs=1 count=1 seek=41943039 conv=notrunc 2>/dev/null || true
+/bin/sh "$ROOT/scripts/pad-macho.sh" puts-smoke 41943040
 chmod +x puts-smoke
 
 ## Smoke test: run the linked binary; stdout must be exactly the

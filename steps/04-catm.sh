@@ -32,11 +32,7 @@ cat header.bin body.bin > "$TARGET/bin/catm-darwin"
 ## template (its __DATA is 1 MiB, smaller than the 32 MiB layout used
 ## from step 05 on, hence the smaller pad target). Seek over the zero-filled
 ## gap instead of issuing millions of one-byte reads and writes.
-dataEnd=9437184  ## 0x900000
-cur=$(wc -c < "$TARGET/bin/catm-darwin")
-if [ "$cur" -lt "$dataEnd" ]; then
-  dd if=/dev/zero of="$TARGET/bin/catm-darwin" bs=1 count=1 seek=$((dataEnd - 1)) conv=notrunc 2>/dev/null
-fi
+/bin/sh "$ROOT/scripts/pad-macho.sh" "$TARGET/bin/catm-darwin" 9437184
 chmod +x "$TARGET/bin/catm-darwin"
 
 ## Smoke test

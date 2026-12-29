@@ -35,7 +35,7 @@ catm-darwin cc_arch.hex2 "$SOURCES/MACHO-amd64-lowdata.hex2" cc_arch-0.hex2
 hex2-darwin cc_arch.hex2 "$TARGET/bin/cc_arch-darwin"
 macho-patcher m2-segments cc_arch-0.hex2 "$TARGET/bin/cc_arch-darwin"
 ## Pad to the 0x2800000 __LINKEDIT file offset (see step 05).
-dd if=/dev/zero of="$TARGET/bin/cc_arch-darwin" bs=1 count=1 seek=41943039 conv=notrunc
+/bin/sh "$ROOT/scripts/pad-macho.sh" "$TARGET/bin/cc_arch-darwin" 41943040
 chmod +x "$TARGET/bin/cc_arch-darwin"
 
 ## Smoke test: run with no arguments (exit status ignored via

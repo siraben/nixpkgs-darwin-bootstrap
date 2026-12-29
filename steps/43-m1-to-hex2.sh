@@ -59,6 +59,6 @@ hex2 --architecture amd64 --little-endian \
 macho-patcher m2-segments m1-to-hex2.hex2 m1-to-hex2
 
 ## Pad to 0x2800000 (40 MiB), the fixed template's declared extent.
-dd if=/dev/zero of=m1-to-hex2 bs=1 count=1 seek=41943039 conv=notrunc 2>/dev/null || true
+/bin/sh "$ROOT/scripts/pad-macho.sh" m1-to-hex2 41943040
 chmod +x m1-to-hex2
 install m1-to-hex2 "$TARGET/bin/m1-to-hex2"
