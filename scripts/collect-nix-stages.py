@@ -45,7 +45,19 @@ def collect(out, system, flake):
         raise ValueError("missing, duplicate or invalid stage names")
 
     names = " ".join(json.dumps(s) for s in stages)
-    expression = f"pkgs: map (n: (builtins.getAttr n pkgs).drvPath) [ {names} ]"
+    # Fixed-output derivations can carry only a digest in the on-disk
+    # record. Ask Nix for each path, including outputs still to be built.
+    expression = f"""
+        pkgs: map (name:
+          let package = builtins.getAttr name pkgs;
+          in {{
+            inherit (package) drvPath;
+            outputs = if package ? outputs
+              then map (key: (builtins.getAttr key package).outPath) package.outputs
+              else [ package.outPath ];
+          }}
+        ) [ {names} ]
+    """
     log = out / "derivations/eval.stderr"
     with log.open("w") as stderr:
         result = subprocess.run(
@@ -58,7 +70,8 @@ def collect(out, system, flake):
         "without a proper context|will not have a correct store reference", log.read_text()
     ):
         raise ValueError(f"Nix evaluation failed or lost store context. See {log}")
-    drvs = json.loads(result.stdout)
+    packages = json.loads(result.stdout)
+    drvs = [package["drvPath"] for package in packages]
     if len(drvs) != len(stages):
         raise ValueError("incomplete flake evaluation")
 
@@ -72,15 +85,15 @@ def collect(out, system, flake):
         )
     )
     outputs = {}
-    for stage, drv in zip(stages, drvs):
+    for stage, drv, package in zip(stages, drvs, packages):
         key = Path(drv).name if wrapped else drv
         record = records[key]
         data = {key: record}
         if wrapped:
             data = {"version": raw["version"], "derivations": data}
-        paths = [str(Path(drv).parent / obj["path"]) for obj in record["outputs"].values()]
-        if not paths:
-            raise ValueError(f"{stage} has no outputs")
+        paths = package["outputs"]
+        if not paths or len(paths) != len(record["outputs"]):
+            raise ValueError(f"incomplete output list for {stage}")
         outputs[stage] = paths
         (out / f"derivations/{stage}.json").write_text(json.dumps(data, sort_keys=True) + "\n")
         (out / f"closures/{stage}.txt").write_text("\n".join(closure(graph, drv)) + "\n")
