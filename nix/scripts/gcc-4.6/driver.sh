@@ -5,10 +5,9 @@ all_gcc=$1
 libgcc_in=$2
 tcc=$3
 as_filter_src=$4   # C source for the Mach-O/GAS->tcc assembly translator
-# $5: reserved (legacy python slot, unused — the chain has no python)
-elf_to_m1=$6
-out=$7
-gcc_version=$8
+elf_to_m1=$5
+out=$6
+gcc_version=$7
 
 target=x86_64-apple-darwin
 gcc_lib="$out/lib/gcc/$target/$gcc_version"
@@ -74,7 +73,7 @@ if [ -z "\$input" ] || [ "\$input" = - ]; then
   input="\$tmpdir/input.s"
 fi
 "$as_filter" < "\$input" > "\$tmpdir/filtered.s"
-exec "$tcc/bin/tcc-darwin-cc" -c "\$tmpdir/filtered.s" -o "\$out"
+"$tcc/bin/tcc-darwin-cc" -c "\$tmpdir/filtered.s" -o "\$out"
 EOF_AS
 chmod +x "$out/bin/gcc46-bootstrap-as"
 
@@ -94,14 +93,10 @@ elf_to_m1="$elf_to_m1"
 libgcc_objects="$gcc_lib/libgcc-objects"
 libgcc_symbols="$gcc_lib/libgcc-symbols"
 object_format="\${GCC46_BOOTSTRAP_OBJECT_FORMAT:-elf}"
-# Quarantine: the dormant macho/host-source code paths must NOT silently fall
-# back to the host as/cc/ld.  Default these empty (instead of $(command -v ...))
-# so the guards below ("requires GCC46_BOOTSTRAP_AS/MACHO_CC/HOST_CC") refuse
-# loudly unless a developer EXPLICITLY opts in.  Faithful from-seed runs use
-# object_format=elf and never touches them.
+# Only the Nix Mach-O handoff needs a separate assembler and link
+# driver. Both paths compile every C source with xgcc.
 macho_as="\${GCC46_BOOTSTRAP_AS:-}"
 macho_linker="\${GCC46_BOOTSTRAP_MACHO_CC:-}"
-host_generated_cc="\${GCC46_BOOTSTRAP_HOST_CC:-}"
 
 mode=link
 out_file=
@@ -112,11 +107,19 @@ sources=()
 asm_sources=()
 objects=()
 selected_libgcc_objects=()
+original_args=("\$@")
 
 while [ "\$#" -gt 0 ]; do
   case "\$1" in
-    --version|-dump*|-print*|-v|-V|-qversion)
-      exec "\$xgcc" -B"\$gcc_exec/" "\$@"
+    --version|-dumpmachine|-dumpspecs|-dumpversion|-dumpfullversion|-print-*|-V|-qversion)
+      exec "\$xgcc" -B"\$gcc_exec/" "\$1"
+      ;;
+    -v)
+      if [ "\${#original_args[@]}" -eq 1 ]; then
+        exec "\$xgcc" -B"\$gcc_exec/" -v
+      fi
+      compiler_args+=(-v)
+      shift
       ;;
     -c)
       mode=object
@@ -127,7 +130,7 @@ while [ "\$#" -gt 0 ]; do
       shift
       ;;
     -E)
-      exec env MACOSX_DEPLOYMENT_TARGET=10.6 "\$xgcc" -B"\$gcc_exec/" --sysroot="\$sysroot" -isystem "\$merged_include" "\$@"
+      exec env MACOSX_DEPLOYMENT_TARGET=10.6 "\$xgcc" -B"\$gcc_exec/" --sysroot="\$sysroot" -isystem "\$merged_include" "\${original_args[@]}"
       ;;
     -o)
       out_file="\$2"
@@ -449,104 +452,6 @@ compile_to_asm() {
   rewrite_dependency_files "\$compile_input" "\$input"
 }
 
-host_compile_source() {
-  local input="\$1"
-  local object_out="\$2"
-  local filtered_arg
-  local host_args=()
-  local host_overlay="\$tmpdir/host-cc-overlay"
-  [ "\$object_format" = macho ] || return 1
-  case "\${input##*/}" in
-    insn-*.c)
-      [ "\${GCC46_BOOTSTRAP_HOST_CC_GENERATED:-0}" = 1 ] || [ "\${GCC46_BOOTSTRAP_HOST_CC_SOURCES:-0}" = 1 ] || return 1
-      ;;
-    *)
-      [ "\${GCC46_BOOTSTRAP_HOST_CC_SOURCES:-0}" = 1 ] || return 1
-      ;;
-  esac
-  if [ -z "\$host_generated_cc" ]; then
-    echo "gcc: host source compile shortcut requires GCC46_BOOTSTRAP_HOST_CC or host cc" >&2
-    exit 1
-  fi
-  for filtered_arg in "\${compiler_args[@]}"; do
-    case "\$filtered_arg" in
-      -g|-g[0-9]*|-ggdb*) continue ;;
-      -D_FORTIFY_SOURCE|-D_FORTIFY_SOURCE=*|-U_FORTIFY_SOURCE) continue ;;
-    esac
-    host_args+=("\$filtered_arg")
-  done
-  mkdir -p "\$host_overlay/sys"
-  cat > "\$host_overlay/stdio.h" <<'HOST_STDIO'
-#pragma once
-#include_next <stdio.h>
-#undef snprintf
-#undef vsnprintf
-#undef sprintf
-#undef vsprintf
-HOST_STDIO
-  cat > "\$host_overlay/sys/resource.h" <<'HOST_RESOURCE'
-#pragma once
-#undef rlim_t
-#include_next <sys/resource.h>
-HOST_RESOURCE
-  cat > "\$host_overlay/signal.h" <<'HOST_SIGNAL'
-#pragma once
-#include_next <signal.h>
-#define HAVE_PSIGNAL 1
-HOST_SIGNAL
-  cat > "\$host_overlay/string.h" <<'HOST_STRING'
-#pragma once
-#include_next <string.h>
-#define HAVE_STRSIGNAL 1
-#define HAVE_DECL_STRSIGNAL 1
-HOST_STRING
-  cat > "\$host_overlay/stdint.h" <<'HOST_STDINT'
-#pragma once
-#include <sys/_types/_int8_t.h>
-#include <sys/_types/_int16_t.h>
-#include <sys/_types/_int32_t.h>
-#include <sys/_types/_int64_t.h>
-#include <_types/_uint8_t.h>
-#include <_types/_uint16_t.h>
-#include <_types/_uint32_t.h>
-#include <_types/_uint64_t.h>
-#include <sys/_types/_intptr_t.h>
-#include <sys/_types/_uintptr_t.h>
-#include <_types/_intmax_t.h>
-#include <_types/_uintmax_t.h>
-#ifndef _STDINT_H_
-#define _STDINT_H_
-#endif
-typedef int8_t int_least8_t;
-typedef int16_t int_least16_t;
-typedef int32_t int_least32_t;
-typedef int64_t int_least64_t;
-typedef uint8_t uint_least8_t;
-typedef uint16_t uint_least16_t;
-typedef uint32_t uint_least32_t;
-typedef uint64_t uint_least64_t;
-typedef int8_t int_fast8_t;
-typedef int64_t int_fast16_t;
-typedef int64_t int_fast32_t;
-typedef int64_t int_fast64_t;
-typedef uint8_t uint_fast8_t;
-typedef uint64_t uint_fast16_t;
-typedef uint64_t uint_fast32_t;
-typedef uint64_t uint_fast64_t;
-#ifndef SIZE_MAX
-#define SIZE_MAX ((size_t)-1)
-#endif
-HOST_STDINT
-  MACOSX_DEPLOYMENT_TARGET=10.8 "\$host_generated_cc" -arch x86_64 \
-    -mmacosx-version-min=10.8 \
-    -fno-asynchronous-unwind-tables -fno-unwind-tables -fno-stack-protector \
-    -Wno-error -Wno-format-security \
-    -I"\$host_overlay" \
-    "\${host_args[@]}" \
-    -c "\$input" -o "\$object_out" || return 1
-  return 0
-}
-
 assemble_to_object() {
   local input="\$1"
   local object_out="\$2"
@@ -556,7 +461,7 @@ assemble_to_object() {
       ;;
     macho)
       if [ -z "\$macho_as" ]; then
-        echo "gcc: GCC46_BOOTSTRAP_OBJECT_FORMAT=macho requires GCC46_BOOTSTRAP_AS or host as" >&2
+        echo "gcc: GCC46_BOOTSTRAP_OBJECT_FORMAT=macho requires GCC46_BOOTSTRAP_AS" >&2
         exit 1
       fi
       "\$macho_as" -arch x86_64 "\$input" -o "\$object_out"
@@ -687,10 +592,8 @@ if [ "\$mode" = object ]; then
     fi
   fi
   if [ "\${#sources[@]}" -eq 1 ]; then
-    if ! host_compile_source "\${sources[0]}" "\$out_file"; then
-      compile_to_asm "\${sources[0]}" "\$tmpdir/input.s"
-      assemble_to_object "\$tmpdir/input.s" "\$out_file"
-    fi
+    compile_to_asm "\${sources[0]}" "\$tmpdir/input.s"
+    assemble_to_object "\$tmpdir/input.s" "\$out_file"
   else
     assemble_to_object "\${asm_sources[0]}" "\$out_file"
   fi
@@ -725,7 +628,7 @@ fi
 
 if [ "\$object_format" = macho ]; then
   if [ -z "\$macho_linker" ]; then
-    echo "gcc: GCC46_BOOTSTRAP_OBJECT_FORMAT=macho link mode requires GCC46_BOOTSTRAP_MACHO_CC or host cc" >&2
+    echo "gcc: GCC46_BOOTSTRAP_OBJECT_FORMAT=macho link mode requires GCC46_BOOTSTRAP_MACHO_CC" >&2
     exit 1
   fi
   if [ -n "\$macho_as" ]; then
@@ -773,80 +676,48 @@ ASM
     "\$macho_as" -arch x86_64 "\$tmpdir/darwin-stdio.s" -o "\$tmpdir/darwin-stdio.o"
     objects+=("\$tmpdir/darwin-stdio.o")
   fi
-  exec "\$macho_linker" -arch x86_64 -mmacosx-version-min=10.8 "\${objects[@]}" "\${link_args[@]}" -o "\$out_file"
+  "\$macho_linker" -arch x86_64 -mmacosx-version-min=10.8 "\${objects[@]}" "\${link_args[@]}" -o "\$out_file"
+  exit 0
 fi
 
 select_libgcc_objects
 
-exec "\$linker" "\${objects[@]}" "\${link_args[@]}" "\${selected_libgcc_objects[@]}" -o "\$out_file"
+"\$linker" "\${objects[@]}" "\${link_args[@]}" "\${selected_libgcc_objects[@]}" -o "\$out_file"
 EOF_GCC
 chmod +x "$out/bin/gcc"
 ln -s gcc "$out/bin/cc"
 ln -s gcc "$out/bin/gcc-4.6"
 
-if [ "${GCC46_SKIP_SELF_TESTS:-0}" = 1 ]; then
-  exit 0
-fi
-
+# Keep all probes in this output, including direct invocations outside Nix.
+cd "$bootstrap_share"
+gcc="$out/bin/gcc"
 cat > smoke.c <<'C'
 extern int puts(const char *);
-int helper(int x) { return x + 40; }
-int main(void) { puts("gcc46 bootstrap smoke"); return helper(2); }
+int helper(int);
+int main(void) { puts("gcc46 bootstrap smoke"); return helper(INPUT); }
 C
-
-"$out/bin/gcc" -S smoke.c -o "$bootstrap_share/smoke.s"
-grep -q '^_main:' "$bootstrap_share/smoke.s"
-"$out/bin/gcc" -c smoke.c -o smoke.o
-test "$(od -An -tx1 -N4 smoke.o | tr -d ' \n')" = "7f454c46"
-if grep -q 'libgcc[.]a' "$out/bin/gcc"; then
-  echo "gcc46 driver wrapper still links libgcc archive" >&2
-  exit 1
-fi
-set +e
-"$out/bin/gcc" smoke.c -o smoke > "$bootstrap_share/smoke-link.stdout" 2> "$bootstrap_share/smoke-link.stderr"
-link_status=$?
-set -e
-test "$link_status" = 0
-set +e
-./smoke > "$bootstrap_share/smoke-run.stdout" 2> "$bootstrap_share/smoke-run.stderr"
-smoke_status=$?
-set -e
-test "$smoke_status" = 42
-
+cat > helper.c <<'C'
+int helper(int x) { return x + 40; }
+C
 cat > int128.c <<'C'
 typedef __int128 ti;
 ti product(ti x, ti y) { return x * y; }
 int main(void) { return (int) product(6, 7); }
 C
-set +e
-"$out/bin/gcc" int128.c -o int128 > "$bootstrap_share/int128-link.stdout" 2> "$bootstrap_share/int128-link.stderr"
-int128_link_status=$?
-set -e
-test "$int128_link_status" = 0
-set +e
-./int128 > "$bootstrap_share/int128-run.stdout" 2> "$bootstrap_share/int128-run.stderr"
-int128_status=$?
-set -e
-test "$int128_status" = 42
 
-cat > multi-helper.c <<'C'
-int helper(int x) { return x + 40; }
-C
-cat > multi-main.c <<'C'
-int helper(int);
-int main(void) { return helper(2); }
-C
-"$out/bin/gcc" -c multi-helper.c -o multi-helper.o
-"$out/bin/gcc" -c multi-main.c -o multi-main.o
-set +e
-"$out/bin/gcc" multi-main.o multi-helper.o -o multi > "$bootstrap_share/multi-link.stdout" 2> "$bootstrap_share/multi-link.stderr"
-multi_link_status=$?
-set -e
-test "$multi_link_status" = 0
-set +e
-./multi > "$bootstrap_share/multi-run.stdout" 2> "$bootstrap_share/multi-run.stderr"
-multi_status=$?
-set -e
-test "$multi_status" = 42
-
-cp smoke.c smoke.o smoke int128.c int128 multi-helper.c multi-main.c multi-helper.o multi-main.o multi "$bootstrap_share/"
+# Exercise flags before -E and make sure -v still uses the ELF assembler.
+"$gcc" -DINPUT=2 -E smoke.c -o smoke.i
+grep -q 'helper(2)' smoke.i
+"$gcc" -DINPUT=2 -S smoke.c -o smoke.s
+grep -q '^_main:' smoke.s
+"$gcc" -c smoke.s -o smoke.o
+"$gcc" -v -c helper.c -o helper.o 2> verbose.log
+test "$(od -An -tx1 -N4 helper.o | tr -d ' \n')" = 7f454c46
+"$gcc" smoke.o helper.o -o smoke
+"$gcc" int128.c -o int128
+for program in smoke int128; do
+  status=0
+  "./$program" > "$program-run.stdout" || status=$?
+  test "$status" = 42
+done
+grep -qx 'gcc46 bootstrap smoke' smoke-run.stdout

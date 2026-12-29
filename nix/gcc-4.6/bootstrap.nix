@@ -16,7 +16,6 @@ runCommand "gcc-${gcc46Version}-bootstrap" {
     ${gcc46-libgcc} \
     ${tinycc-darwin-cc} \
     ${root + "/scripts/gcc-4.6/bootstrap-as.c"} \
-    "" \
     ${elf64-to-m1}/bin/elf64-to-m1 \
     "$out" \
     ${gcc46Version}

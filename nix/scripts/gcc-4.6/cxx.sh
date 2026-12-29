@@ -117,28 +117,15 @@ export CXXFLAGS_FOR_TARGET="$cxx_cflags_for_target"
 # compiler/flag equivalence is proved for every reused object.
 reuse_all_gcc_objects=${GCC46_CXX_REUSE_ALL_GCC_OBJECTS:-0}
 if [ "${GCC46_BOOTSTRAP_OBJECT_FORMAT:-elf}" = macho ]; then
-  export GCC46_BOOTSTRAP_AS="${GCC46_BOOTSTRAP_AS:-/usr/bin/as}"
-  export GCC46_BOOTSTRAP_LD="${GCC46_BOOTSTRAP_LD:-/usr/bin/ld}"
-  export GCC46_BOOTSTRAP_MACHO_CC="${GCC46_BOOTSTRAP_MACHO_CC:-/usr/bin/cc}"
-  # Only default the host source-compile shortcut CC when a shortcut mode is
-  # actually enabled; otherwise leave it empty so any code path that would
-  # silently reach for a host compiler fails loudly instead.
-  if [ "${GCC46_BOOTSTRAP_HOST_CC_SOURCES:-0}" = 1 ] || [ "${GCC46_BOOTSTRAP_HOST_CC_GENERATED:-0}" = 1 ]; then
-    export GCC46_BOOTSTRAP_HOST_CC="${GCC46_BOOTSTRAP_HOST_CC:-/usr/bin/cc}"
-  else
-    export GCC46_BOOTSTRAP_HOST_CC="${GCC46_BOOTSTRAP_HOST_CC:-}"
-  fi
-  # When GCC46_BOOTSTRAP_LD is not in $PATH (e.g. nixpkgs darwin.binutils-unwrapped),
-  # the host C compiler invoked via GCC46_BOOTSTRAP_MACHO_CC can't posix_spawn ld
-  # by name. Add the binutils directory to PATH so raw clang can find ld/as.
+  : "${GCC46_BOOTSTRAP_AS:?provide the target assembler}"
+  : "${GCC46_BOOTSTRAP_LD:?provide the target linker}"
+  : "${GCC46_BOOTSTRAP_MACHO_CC:?provide an object-only link driver}"
+  # The Nixpkgs link driver needs the selected ld and SDK on Darwin.
   bin_dir=$(dirname "$GCC46_BOOTSTRAP_LD")
   case ":$PATH:" in
     *":$bin_dir:"*) ;;
     *) export PATH="$bin_dir:$PATH" ;;
   esac
-  # nixpkgs clang doesn't pick the host SDK automatically; export SDKROOT so
-  # clang adds -isysroot to ld for finding libSystem and friends. This is a
-  # no-op for Apple /usr/bin/cc which uses its built-in default SDK.
   if [ -n "${GCC46_CXX_SDK_PATH:-}" ] && [ -z "${SDKROOT:-}" ]; then
     export SDKROOT="$GCC46_CXX_SDK_PATH"
   fi
@@ -593,11 +580,8 @@ rebuild_macho_archive() {
   fix_darwin_prereq_configs
   env \
     GCC46_BOOTSTRAP_OBJECT_FORMAT=macho \
-    GCC46_BOOTSTRAP_HOST_CC_SOURCES="${GCC46_BOOTSTRAP_HOST_CC_SOURCES:-0}" \
-    GCC46_BOOTSTRAP_HOST_CC_GENERATED="${GCC46_BOOTSTRAP_HOST_CC_GENERATED:-0}" \
     GCC46_BOOTSTRAP_AS="$GCC46_BOOTSTRAP_AS" \
     GCC46_BOOTSTRAP_MACHO_CC="$GCC46_BOOTSTRAP_MACHO_CC" \
-    GCC46_BOOTSTRAP_HOST_CC="$GCC46_BOOTSTRAP_HOST_CC" \
     MAKEFLAGS= \
     "$make_tool" -C "$dir" -j"$build_cores" -o Makefile -o config.status \
       CC="$CC" \
@@ -892,14 +876,12 @@ ensure_target_libgcc_macho() {
     STRIP="$STRIP" \
     all \
     2>&1 | tee "$bootstrap_share/make-target-libgcc.log"
-  if [ -f "$target/libgcc/libgcc.a" ]; then
-    cp "$target/libgcc/libgcc.a" gcc/libgcc.a
-    "$RANLIB" gcc/libgcc.a >/dev/null 2>&1 || true
-  fi
-  if [ ! -f gcc/libgcov.a ]; then
-    "$AR" cr gcc/libgcov.a
-    "$RANLIB" gcc/libgcov.a >/dev/null 2>&1 || true
-  fi
+  for archive in libgcc libgcov; do
+    cp "$target/libgcc/$archive.a" "gcc/$archive.a"
+    "$RANLIB" "gcc/$archive.a"
+    "$AR" t "gcc/$archive.a" > "$bootstrap_share/$archive.members"
+    grep -q '[.]o$' "$bootstrap_share/$archive.members"
+  done
 }
 
 write_direct_cxx_wrapper() {
@@ -930,21 +912,16 @@ if [ -x "$private_dir/cc1plus" ]; then
   xgcc_prefix="$private_dir/"
 fi
 
-for arg in "$@"; do
-  case "$arg" in
+if [ "$#" -eq 1 ]; then
+  case "$1" in
     -v)
-      # The reused all-gcc driver reports its POSIX bootstrap setting, while
-      # this C++ checkpoint is configured --disable-threads.  libstdc++ uses
-      # this line to choose gthr-default.h, so expose the current checkpoint's
-      # model without changing the otherwise useful driver diagnostics.
-      "$xgcc" "$arg" 2>&1 | sed 's/^Thread model: .*/Thread model: single/' >&2
+      # libstdc++ selects gthr-default.h from this checkpoint's thread model.
+      "$xgcc" -v 2>&1 | sed 's/^Thread model: .*/Thread model: single/' >&2
       exit "${PIPESTATUS[0]}"
       ;;
-    --version|-V|-qversion)
-      exec "$xgcc" "$arg"
-      ;;
+    --version|-V|-qversion) exec "$xgcc" "$1" ;;
   esac
-done
+fi
 
 mode=link
 output=
@@ -1014,7 +991,6 @@ while [ "$#" -gt 0 ]; do
       sources+=("$arg")
       ;;
     *.o|*.a)
-      objects+=("$arg")
       link_args+=("$arg")
       ;;
     *)
@@ -1034,9 +1010,6 @@ if [ "${#sources[@]}" -eq 0 ]; then
   fi
   exec "$xgcc" "${link_args[@]}"
 fi
-
-tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/gcc46-cxx.XXXXXX")
-trap 'rm -rf "$tmpdir"' EXIT HUP INT TERM
 
 if [ "$mode" = preprocess ]; then
   if [ -n "$output" ]; then
@@ -1061,6 +1034,9 @@ if [ "$mode" = assembly ]; then
   done
   exit 0
 fi
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/gcc46-cxx.XXXXXX")
+trap 'rm -rf "$tmpdir"' EXIT HUP INT TERM
 
 compile_one() {
   local source="$1"
@@ -1088,7 +1064,7 @@ if [ "$mode" = compile ]; then
 fi
 
 for source in "${sources[@]}"; do
-  object="$tmpdir/$(basename "$source").o"
+  object="$tmpdir/${#objects[@]}.o"
   compile_one "$source" "$object"
   objects+=("$object")
 done
@@ -1107,7 +1083,7 @@ if [ "$installed" = 1 ]; then
     installed_lib_args+=("-L$self_dir/../lib" "-lstdc++" "-lsupc++" "-L$private_dir")
   fi
 fi
-exec "$xgcc" -B"$xgcc_prefix" "${installed_start_args[@]}" "${objects[@]}" "${link_args[@]}" "${installed_lib_args[@]}"
+"$xgcc" -B"$xgcc_prefix" "${installed_start_args[@]}" "${objects[@]}" "${link_args[@]}" "${installed_lib_args[@]}"
 EOF
   perl -0pi -e "s#__DARWIN_BOOTSTRAP_BASH__#$BASH#g" gcc/cxx-bootstrap
   perl -0pi -e "s#__DARWIN_BOOTSTRAP_AS__#${GCC46_BOOTSTRAP_AS}#g" gcc/cxx-bootstrap
@@ -1407,7 +1383,7 @@ CC
 "$out/bin/g++" -S cxx-smoke.cc -o "$bootstrap_share/cxx-smoke.s" \
   2>&1 | tee "$bootstrap_share/cxx-smoke.log"
 test -s "$bootstrap_share/cxx-smoke.s"
-"$out/bin/g++" -c cxx-smoke.cc -o "$bootstrap_share/cxx-smoke.o" \
+"$out/bin/g++" -v -c cxx-smoke.cc -o "$bootstrap_share/cxx-smoke.o" \
   2>&1 | tee -a "$bootstrap_share/cxx-smoke.log"
 smoke_sdk="$(sdk_path)"
 "$out/bin/g++" \
@@ -1420,7 +1396,9 @@ smoke_sdk="$(sdk_path)"
   "$bootstrap_share/cxx-smoke.o" \
   -o "$bootstrap_share/cxx-smoke" \
   2>&1 | tee -a "$bootstrap_share/cxx-smoke.log"
-test -x "$bootstrap_share/cxx-smoke"
+status=0
+"$bootstrap_share/cxx-smoke" || status=$?
+test "$status" = 42
 
 # Retain a compact, finalized copy of the regular GCC source/build artifacts
 # used by the provenance collector.  The Mach-O objects contain large sparse

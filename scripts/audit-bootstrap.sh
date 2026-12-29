@@ -174,8 +174,9 @@ for strict_file in "$ROOT/nix/gcc-10/default.nix" "$ROOT/nix/gcc-latest/default.
   rg -q 'GCC_MODERN_WRAPPER_HOST_SHORTCUTS=0' "$strict_file" || fail "$strict_file does not disable wrapper host shortcuts"
   rg -q 'GCC_MODERN_HOST_BUILD_CC=0' "$strict_file" || fail "$strict_file does not disable host build compiler use"
 done
-rg -q 'GCC46_BOOTSTRAP_HOST_CC_SOURCES=0' "$ROOT/nix/gcc-4.6/cxx.nix" || fail "gcc46-cxx does not forbid host compilation of source"
-rg -q 'GCC46_BOOTSTRAP_HOST_CC_GENERATED=0' "$ROOT/nix/gcc-4.6/cxx.nix" || fail "gcc46-cxx does not forbid host compilation of generated source"
+if rg -q 'GCC46_BOOTSTRAP_HOST_CC|host_compile_source' "$ROOT/nix/scripts/gcc-4.6" "$ROOT/nix/gcc-4.6"; then
+  fail "GCC 4.6 still exposes host source compilation"
+fi
 rg -q 'GCC46_CXX_REUSE_ALL_GCC_OBJECTS:-0' "$ROOT/nix/scripts/gcc-4.6/cxx.sh" || \
   fail "unproved cross-compiler GCC 4.6 backend-object reuse is enabled by default"
 
