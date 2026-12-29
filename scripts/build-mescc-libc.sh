@@ -41,42 +41,19 @@ case "$variant" in
     *) exit 2 ;;
 esac
 
-export srcdest="$MES_PREFIX/" includedir="$MES_PREFIX/include" libdir="$MES_PREFIX/lib"
-export MES_STACK=60000 MES_ARENA=60000000
-
-compile() {
-    # MesCC uses the output name in string labels. Give it the canonical
-    # name and clean its output in a separate file.
-    "$MES" --no-auto-compile -e main "$MESCC" -- \
-        -S -I "$includedir" -D HAVE_CONFIG_H=1 "$MES_PREFIX/$1" -o "$2" \
-        >"$2.stdout" 2>"$2.stderr" || {
-            cat "$2.stderr" >&2
-            exit 1
-        }
-    "$M1_SPLIT" --clean-mescc <"$2" >"$2.clean"
-    mv "$2.clean" "$2"
-    test -s "$2"
-    chmod 444 "$2"
-}
-
-jobs=${BOOT_MESCC_JOBS:-2}
+# Keep one list per worker. Each list interleaves early and late files
+# so the few large translation units do not all land on the same core.
+# A busy interpreter occupies about 1 GiB. Nix uses zero for all cores.
+jobs=${BOOT_MESCC_JOBS:-${NIX_BUILD_CORES:-2}}
 case "$jobs" in
-    '' | 0 | *[!0-9]*)
-        echo "invalid MesCC parallelism: $jobs" >&2; exit 2
+    1 | 2 | 3 | 4) ;;
+    '' | *[!0-9]*)
+        echo "invalid MesCC parallelism: $jobs" >&2
+        exit 2
         ;;
+    *) jobs=4 ;;
 esac
-pids=
 count=0
-wait_for_batch() {
-    status=0
-    for pid in $pids; do
-        wait "$pid" || status=1
-    done
-    pids=
-    count=0
-    return "$status"
-}
-
 for source; do
     mapped=$source
     case "$source" in
@@ -86,12 +63,36 @@ for source; do
     object="m1/$(printf %s "${mapped%.c}" | tr / -).M1"
     printf '%s -> %s\n' "$source" "$mapped" >>logs/sources.map
     printf '%s\n' "$object" >>logs/objects.list
-    compile "$mapped" "$object" &
-    pids="$pids $!"
+    printf '%s %s\n' "$mapped" "$object" >>"logs/worker-$((count % jobs))"
     count=$((count + 1))
-    if [ "$count" -eq "$jobs" ]; then wait_for_batch; fi
 done
-wait_for_batch
+
+# Mes allocates input ports from a fixed descriptor table. Bound the
+# number of files per interpreter even for the single-worker build.
+files_per_batch=20
+compile_list() {
+    set --
+    while read -r source object; do
+        set -- "$@" "$MES_PREFIX/$source" "$object"
+        if [ "$#" -eq $((2 * files_per_batch)) ]; then
+            /bin/sh "$MESCC_OBJECTS" "$@"
+            set --
+        fi
+    done
+    if [ "$#" -gt 0 ]; then /bin/sh "$MESCC_OBJECTS" "$@"; fi
+}
+
+pids=
+set +f
+for list in logs/worker-*; do
+    compile_list <"$list" &
+    pids="$pids $!"
+done
+status=0
+for pid in $pids; do
+    wait "$pid" || status=1
+done
+if [ "$status" -ne 0 ]; then exit 1; fi
 
 # The globals unit is all data. The exit table starts at a real symbol,
 # which must survive the split. Drop the old archive's section markers.

@@ -1,123 +1,29 @@
 {
-  darwin,
-  lib,
-  mesNyacc,
-  hex2,
-  mes-source,
-  mes-m2,
-  mescc-libc-mini-probe,
   macho-patcher,
   m0,
-  m1,
-  m1-split,
+  padAndSign,
   runCommand,
-  root,
-  source,
   ...
-}:
-runCommand "mescc-libc-mini-probe" { } ''
-  mkdir -p $out/share/darwin-bootstrap m1
+}@context:
+let
+  env = import ./environment.nix context;
+in
+runCommand "mescc-libc-mini-probe"
+  (
+    env
+    // {
+      MACHO_HEADER = "${m0}/share/darwin-bootstrap/MACHO-amd64-lowdata.hex2";
+      MACHO_PATCHER = "${macho-patcher}/bin/macho-patcher";
+    }
+  )
+  ''
+    sh ${../../scripts/build-libc-mini.sh} ${./fixtures/libc-mini-puts-smoke.c}
+    ${padAndSign "puts-smoke" 41943040}
+    ./puts-smoke >puts-smoke.stdout 2>puts-smoke.stderr
+    test "$(cat puts-smoke.stdout)" = libc-mini
+    test ! -s puts-smoke.stderr
 
-  mesLoadPath=${mes-source}/module:${mes-source}/mes/module:${mesNyacc}/module
-  mescc() {
-    MES_PREFIX=${mes-source} \
-      GUILE_LOAD_PATH="$mesLoadPath" \
-      srcdest=${mes-source}/ \
-      includedir=${mes-source}/include \
-      libdir=${mes-source}/lib \
-      M1=${m1}/bin/M1 \
-      HEX2=${hex2}/bin/hex2 \
-      MES_STACK=60000 \
-      MES_ARENA=60000000 \
-      ${mes-m2}/bin/mes-m2 --no-auto-compile -e main ${mes-m2}/bin/mescc.scm -- "$@"
-  }
-
-  compile_m1() {
-    source_path="$1"
-    output_path="$2"
-    mescc -S -I ${mes-source}/include -D HAVE_CONFIG_H=1 "$source_path" -o "$output_path" \
-      > "$output_path.stdout" 2> "$output_path.stderr"
-    test -s "$output_path"
-    ${m1-split}/bin/m1-split --clean-mescc < "$output_path" > "$output_path.clean"
-    test -s "$output_path.clean"
-    mv "$output_path.clean" "$output_path"
-    chmod 444 "$output_path"
-  }
-
-  compile_m1 ${mes-source}/lib/mes/__init_io.c m1/__init_io.M1
-  compile_m1 ${mes-source}/lib/mes/eputs.c m1/eputs.M1
-  compile_m1 ${mes-source}/lib/mes/oputs.c m1/oputs.M1
-  compile_m1 ${mes-source}/lib/mes/globals.c m1/globals.M1
-  compile_m1 ${mes-source}/lib/stdlib/exit.c m1/exit.M1
-  compile_m1 ${mes-source}/lib/darwin/x86_64-mes-mescc/_exit.c m1/_exit.M1
-  compile_m1 ${mes-source}/lib/darwin/x86_64-mes-mescc/_write.c m1/_write.M1
-  compile_m1 ${mes-source}/lib/stdlib/puts.c m1/puts.M1
-  compile_m1 ${mes-source}/lib/string/strlen.c m1/strlen.M1
-  compile_m1 ${mes-source}/lib/mes/write.c m1/write.M1
-
-  cp ${root + "/mescc-libc/fixtures/libc-mini-puts-smoke.c"} puts-smoke.c
-  compile_m1 puts-smoke.c puts-smoke.M1
-
-  for file in m1/*.M1; do
-    if test "$(basename "$file")" = "globals.M1"; then
-      cat "$file" >> libc-mini.data.M1
-      continue
-    fi
-    split_label=':ELF_data'
-    if test "$(basename "$file")" = "exit.M1"; then
-      split_label=':__call_at_exit'
-    fi
-    ${m1-split}/bin/m1-split --code --split-label "$split_label" < "$file" >> libc-mini.code.M1
-    ${m1-split}/bin/m1-split --data --split-label "$split_label" < "$file" >> libc-mini.data.M1
-  done
-  {
-    cat libc-mini.code.M1
-    echo ':ELF_data'
-    echo ':HEX2_data'
-    cat libc-mini.data.M1
-  } > libc-mini.M1
-
-  ${m1-split}/bin/m1-split --code < puts-smoke.M1 > puts-smoke.code.M1
-  ${m1-split}/bin/m1-split --data < puts-smoke.M1 > puts-smoke.data.M1
-  {
-    cat libc-mini.code.M1
-    cat puts-smoke.code.M1
-    echo ':ELF_data'
-    echo ':HEX2_data'
-    cat libc-mini.data.M1
-    cat puts-smoke.data.M1
-  } > puts-smoke-combined.M1
-
-  ${m1}/bin/M1 \
-    --architecture amd64 \
-    --little-endian \
-    -f ${mes-source}/lib/m2/x86_64/x86_64_defs.M1 \
-    -f ${mes-source}/lib/x86_64-mes/x86_64.M1 \
-    -f ${mes-source}/lib/darwin/x86_64-mes-mescc/crt1-libc.M1 \
-    -f puts-smoke-combined.M1 \
-    -o puts-smoke.hex2
-
-  ${hex2}/bin/hex2 \
-    --architecture amd64 \
-    --little-endian \
-    --base-address 0x1000000 \
-    -f ${m0}/share/darwin-bootstrap/MACHO-amd64-lowdata.hex2 \
-    -f puts-smoke.hex2 \
-    -o puts-smoke
-
-  ${macho-patcher}/bin/macho-patcher m2-segments puts-smoke.hex2 puts-smoke
-
-  linkeditOffset="$((0x800000 + 0x2000000))"
-  dd if=/dev/zero of=puts-smoke bs=1 count=1 seek="$((linkeditOffset - 1))" conv=notrunc
-  chmod +x puts-smoke
-
-  source ${darwin.signingUtils}
-  sign puts-smoke
-
-  ./puts-smoke > puts-smoke.stdout 2> puts-smoke.stderr
-  test "$(cat puts-smoke.stdout)" = "libc-mini"
-  test ! -s puts-smoke.stderr
-
-  cp libc-mini.M1 puts-smoke.M1 puts-smoke-combined.M1 puts-smoke.hex2 puts-smoke.stdout puts-smoke.stderr \
-    $out/share/darwin-bootstrap/
-''
+    mkdir -p $out/share/darwin-bootstrap
+    cp libc-mini.M1 puts-smoke.M1 puts-smoke-combined.M1 puts-smoke.hex2 \
+      puts-smoke.stdout puts-smoke.stderr $out/share/darwin-bootstrap/
+  ''

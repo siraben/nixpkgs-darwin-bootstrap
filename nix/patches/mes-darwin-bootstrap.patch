@@ -190,6 +190,20 @@
 +(define %kernel "darwin")
  
  (setenv "%prefix" %prefix)
+@@ -65,2 +57,13 @@
+ (define (main args)
+   (mescc:main args))
++
++;; Reuse the Scheme modules, but give each translation unit a fresh
++;; compiler invocation with its own input, output and options.
++(define (mescc-batch args)
++  (let loop ((files (cdr args)))
++    (if (null? files)
++        0
++        (begin
++          (mescc:main (list (car args) "-S" "-I" %includedir "-D" "HAVE_CONFIG_H=1"
++                            (car files) "-o" (cadr files)))
++          (loop (cddr files))))))
 --- a/include/mes/mes.h
 +++ b/include/mes/mes.h
 @@ -85,12 +85,6 @@

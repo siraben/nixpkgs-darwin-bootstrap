@@ -46,8 +46,6 @@ for parent in $parents; do
 done
 export BOOT_GCC46_JOBS="${NIX_BUILD_CORES:-1}"
 case "$BOOT_GCC46_JOBS" in 1 | 2) ;; *) BOOT_GCC46_JOBS=2 ;; esac
-export BOOT_MESCC_JOBS="${NIX_BUILD_CORES:-1}"
-case "$BOOT_MESCC_JOBS" in 1 | 2 | 3 | 4) ;; *) BOOT_MESCC_JOBS=4 ;; esac
 export BOOT_SIGN_EXECUTABLES=1
 while read -r step outputs; do
     echo "== $step =="
