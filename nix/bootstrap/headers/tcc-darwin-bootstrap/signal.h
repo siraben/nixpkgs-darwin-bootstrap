@@ -13,7 +13,8 @@ struct sigaction { __sighandler_t sa_handler; sigset_t sa_mask; int sa_flags; };
 #define SIG_BLOCK 1
 #define SIG_UNBLOCK 2
 #define SIG_SETMASK 3
-#define SA_RESTART 0
+#define SA_RESTART 2
+#define SA_NOCLDSTOP 8
 #define SIGHUP 1
 #define SIGINT 2
 #define SIGQUIT 3
@@ -52,7 +53,12 @@ int sigaction(int, const struct sigaction *, struct sigaction *);
 int raise(int);
 int kill(int, int);
 int sigemptyset(sigset_t *);
+int sigfillset(sigset_t *);
 int sigaddset(sigset_t *, int);
+int sigdelset(sigset_t *, int);
+int sigismember(const sigset_t *, int);
+int sigpending(sigset_t *);
+int sigsuspend(const sigset_t *);
 int sigprocmask(int, const sigset_t *, sigset_t *);
 #ifdef __cplusplus
 }

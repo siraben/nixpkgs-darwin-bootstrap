@@ -2016,20 +2016,91 @@ int sigemptyset(unsigned int *set)
     if (set) *set = 0;
     return 0;
 }
+int sigfillset(unsigned int *set)
+{
+    *set = ~0U;
+    return 0;
+}
+static unsigned int signal_bit(int sig)
+{
+    if (sig > 0 && sig < 32) return 1U << (sig - 1);
+    errno = 22; /* EINVAL */
+    return 0;
+}
 int sigaddset(unsigned int *set, int sig)
 {
-    if (sig <= 0 || sig >= 32)
-    {
-        errno = 22;
-        return -1;
-    }
-    *set |= 1U << (sig - 1);
+    unsigned int bit = signal_bit(sig);
+    if (!bit) return -1;
+    *set |= bit;
     return 0;
+}
+int sigdelset(unsigned int *set, int sig)
+{
+    unsigned int bit = signal_bit(sig);
+    if (!bit) return -1;
+    *set &= ~bit;
+    return 0;
+}
+int sigismember(const unsigned int *set, int sig)
+{
+    unsigned int bit = signal_bit(sig);
+    if (!bit) return -1;
+    return (*set & bit) != 0;
 }
 int sigprocmask(int how, const unsigned int *set, unsigned int *oldset)
 {
     return stat_result(bsd_call(48, how, set, oldset));
 }
+int sigpending(unsigned int *set) { return checked(bsd_call(52, set)); }
+int sigsuspend(const unsigned int *mask) { return checked(bsd_call(111, *mask)); }
+int raise(int sig) { return kill(getpid(), sig); }
+
+/* Darwin supplies the signal number as the third argument to a user
+ * trampoline. XNU's bsd/dev/i386/unix_signal.c describes the stack and
+ * registers. Return the same context and validation token to sigreturn. */
+typedef void (*signal_handler)(int);
+static void deliver_signal(signal_handler handler, int style, int sig, void *info,
+                           void *context, unsigned long token)
+{
+    handler(sig);
+    /* Like libplatform's x86_64/_sigtramp.s, request UC_FLAVOR even
+     * for a one-argument handler delivered with UC_TRAD. */
+    bsd_call(184, context, 30, token);
+    _exit(128 + sig); /* Successful sigreturn resumes the interrupted code. */
+}
+
+struct boot_sigaction
+{
+    signal_handler handler;
+    unsigned int mask;
+    int flags;
+};
+int sigaction(int sig, const struct boot_sigaction *act, struct boot_sigaction *old)
+{
+    /* Only the kernel's input structure includes the trampoline. */
+    struct
+    {
+        signal_handler handler;
+        void (*trampoline)(signal_handler, int, int, void *, void *, unsigned long);
+        unsigned int mask;
+        int flags;
+    } action;
+    if (act)
+    {
+        action.handler = act->handler;
+        action.trampoline = deliver_signal;
+        action.mask = act->mask;
+        action.flags = act->flags | 0x0400; /* SA_VALIDATE_SIGRETURN_FROM_SIGTRAMP */
+    }
+    return checked(bsd_call(46, sig, act ? &action : 0, old));
+}
+signal_handler signal(int sig, signal_handler handler)
+{
+    struct boot_sigaction act = {handler, 0, 2 /* SA_RESTART */}, old;
+    if (sigaction(sig, &act, &old) < 0) return (signal_handler)-1;
+    return old.handler;
+}
+
 void sync(void) {}
 /* Darwin syscall 116 takes an optional third output for mach_absolute_time. */
 int gettimeofday(void *tv, void *tz) { return stat_result(bsd_call(116, tv, tz, 0)); }
@@ -2179,19 +2250,6 @@ size_t strftime(char *s, size_t max, const char *fmt, const void *tm)
 long clock(void) { return 0; }
 char *setlocale(int category, const char *locale) { return "C"; }
 struct boot_lconv *localeconv(void) { return &c_lconv; }
-void *signal(int sig, void *handler) { return handler; }
-struct boot_sigaction
-{
-    void (*handler)(int);
-    unsigned int mask;
-    int flags;
-};
-int sigaction(int sig, const void *act, void *oldact)
-{
-    if (oldact) memset(oldact, 0, sizeof(struct boot_sigaction));
-    return 0;
-}
-int raise(int sig) { return 0; }
 int atexit(void (*fn)(void))
 {
     struct exit_handler *handler = malloc(sizeof(*handler));

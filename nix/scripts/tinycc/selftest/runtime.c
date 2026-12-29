@@ -114,6 +114,29 @@ static int check_streams(void)
     return strcmp(ctime(&before), "Wed Dec 31 23:59:55 1969\n") ? 29 : 0;
 }
 
+static volatile sig_atomic_t caught;
+static void record_signal(int sig) { caught = sig; }
+
+static int check_signals(void)
+{
+    sigset_t mask, blocked;
+    /* A 64-bit store here once corrupted the next word in GNU Make. */
+    struct
+    {
+        sigset_t mask;
+        unsigned int guard;
+    } pending = {0, 12345};
+    if (sigemptyset(&mask) || sigaddset(&mask, SIGUSR1)) return 3;
+    if (sigprocmask(SIG_BLOCK, &mask, &blocked)) return 4;
+    if (signal(SIGUSR1, record_signal) == SIG_ERR || raise(SIGUSR1)) return 5;
+    if (caught || sigpending(&pending.mask) || pending.guard != 12345) return 51;
+    if (sigismember(&pending.mask, SIGUSR1) != 1) return 55;
+    if (sigprocmask(SIG_UNBLOCK, &mask, 0) || caught != SIGUSR1) return 52;
+    if (signal(SIGUSR1, SIG_IGN) != record_signal || raise(SIGUSR1)) return 53;
+    if (sigprocmask(SIG_SETMASK, &blocked, 0)) return 54;
+    return 0;
+}
+
 static FILE *pending;
 static void finish_word(void) { fputs("g", pending); }
 static void continue_word(void) { fputs("in", pending); }
@@ -135,17 +158,8 @@ int main(void)
         unsigned int bits;
     } f;
     int exponent;
-    struct
-    {
-        sigset_t mask;
-        unsigned int guard;
-    } s;
     if (data != &zero || *data || fp(41) != 42 || table[0].fn(41) != 42) return 1;
     if (strcmp(table[0].name, "inc")) return 2;
-    s.guard = 12345;
-    if (sigemptyset(&s.mask) || sigaddset(&s.mask, SIGTERM)) return 3;
-    if (s.mask != 1U << (SIGTERM - 1) || s.guard != 12345) return 4;
-    if (sigprocmask(SIG_BLOCK, 0, &s.mask) || s.guard != 12345) return 5;
     if (time(0) <= 0 || getpid() <= 1 || getppid() <= 0 || getpgrp() <= 0) return 6;
     if (putenv("BOOT_TEST_VAR=first") || putenv("BOOT_TEST_VAR=second")) return 7;
     if (!getenv("BOOT_TEST_VAR") || strcmp(getenv("BOOT_TEST_VAR"), "second")) return 8;
@@ -191,7 +205,9 @@ int main(void)
     if (strcmp(items + 5, "abcd")) return 39;
     free(items);
 
-    int result = check_jump();
+    int result = check_signals();
+    if (result) return result;
+    result = check_jump();
     if (result) return result;
     result = check_pipe();
     if (result) return result;
@@ -200,7 +216,6 @@ int main(void)
 
     /* Leave this file open. The driver checks the final partial block
      * after main returns through the bootstrap entry point. */
-    if (kill(getpid(), 0) != 0) return 49;
     pending = fopen("on-exit", "w");
     if (!pending || fputs("pend", pending) < 0 || ftell(pending) != 4) return 30;
     if (atexit(finish_word) || atexit(continue_word)) return 50;
