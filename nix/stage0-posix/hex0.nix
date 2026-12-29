@@ -10,12 +10,8 @@
 }:
 
 let
-  ## Per-arch seed naming: the amd64 and aarch64 seeds live side by side
-  ## in seed/ at the repo root.  Each arch's src is filtered to its own files so adding
-  ## one arch's seed leaves the other arch's derivation unchanged.
   seedArch = if hostPlatform.isx86_64 then "amd64" else "aarch64";
-  otherArch = if hostPlatform.isx86_64 then "aarch64" else "amd64";
-
+  seedName = "hex0-${seedArch}-darwin";
   hex0-raw = import ./hex0-raw.nix { inherit (hostPlatform) system; };
 in
 
@@ -26,7 +22,11 @@ stdenv.mkDerivation {
   src = builtins.path {
     path = ../hex0;
     name = "hex0";
-    filter = path: type: !(lib.hasInfix otherArch (baseNameOf path));
+    filter = path: _: builtins.elem (baseNameOf path) [
+      "${seedName}.hex0"
+      "${seedName}.S"
+      "README.md"
+    ];
   };
   strictDeps = true;
   dontStrip = true;

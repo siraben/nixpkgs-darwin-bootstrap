@@ -1,14 +1,17 @@
-# Darwin hex0 seed
+# Darwin hex0 seeds
 
-`hex0-amd64-darwin.hex0` is the committed x86_64 Darwin seed binary as
-hexadecimal bytes plus comments.  It follows the stage0/live-bootstrap model:
-the trusted seed is small, auditable bytes; the next stage (`hex1`) is built by
-running those bytes as a real program.
+Each architecture has a separate starting executable in `seed/` at the
+repository root. The x86_64 seed is 4,096 bytes. The arm64 seed is 34,656
+bytes including its ad hoc signature. Neither build needs the other seed.
 
-The seed accepts `hex0 INPUT OUTPUT`, ignores whitespace and `#`/`;` comments,
-and writes bytes from pairs of hexadecimal nybbles.  It is self-host checked by
-assembling `hex0-amd64-darwin.hex0` with the resulting `hex0` and comparing the
-bytes.
+`hex0 INPUT OUTPUT` decodes pairs of hexadecimal digits. It ignores
+whitespace and comments starting with `#` or `;`. Each `.hex0` listing
+records the bytes of the corresponding executable. Check the executable's
+SHA-256 before running it, then assemble its listing and compare every byte.
+This checks consistency. Reviewing the bytes is still necessary to establish
+what the starting program does.
 
-`hex0-amd64-darwin.S` is only an audit aid for the instruction bytes in the
-hex source.  The bootstrap package does not assemble it.
+The `.S` and C files help with that review. The bootstrap never compiles
+them to obtain the seed. Import `nix/stage0-posix/hex0-raw.nix` to build the
+self-assembled executable without a Nixpkgs package set. The `hex0` package
+adds a conventional directory layout and more tests using an existing stdenv.

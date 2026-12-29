@@ -7,9 +7,9 @@ boot_check_digest() (
     echo "missing $1; run scripts/fetch-sources.sh first" >&2
     exit 1
   fi
-  sum=$(/usr/bin/shasum -a 256 < "$1") || exit 1
-  if [ "${sum%% *}" != "$2" ]; then
-    echo "$1: SHA256 mismatch (got ${sum%% *}, expected $2)" >&2
+  sum=$(/usr/bin/openssl dgst -sha256 < "$1") || exit 1
+  if [ "${sum##* }" != "$2" ]; then
+    echo "$1: SHA256 mismatch (got ${sum##* }, expected $2)" >&2
     exit 1
   fi
 )
