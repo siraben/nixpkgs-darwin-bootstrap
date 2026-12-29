@@ -49,11 +49,11 @@ rec {
   gnumakeVersion = "4.4.1";
   gnumakeTarball = archive "make-${gnumakeVersion}.tar.gz";
 
-  gnupatchVersion = "2.5.9";
+  gnupatchVersion = "2.8.1";
 
   gnupatchTarball = fetchurl {
-    url = "mirror://gnu/patch/patch-${gnupatchVersion}.tar.gz";
-    hash = "sha256-7LXGRp1zK88B1uwa/p5k8WaMq6W/2xA8KNf1N7o824o=";
+    url = "mirror://gnu/patch/patch-${gnupatchVersion}.tar.xz";
+    hash = "sha256-MkDHlZxTR8jtNH48QgHAM3v0JA1c8J1oiJ5Y7qujDhc=";
   };
 
   coreutilsVersion = "5.0";

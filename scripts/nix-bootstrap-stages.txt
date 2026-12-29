@@ -50,7 +50,6 @@ tinycc-boot2-link-candidate
 tinycc-boot3-object-probe
 tinycc-boot3-link-candidate
 bootstrap-gnumake
-gnupatch
 coreutils-boot
 gcc46-source
 gcc46-darwin-bootstrap-src
@@ -61,6 +60,7 @@ gcc46-macho-libgcc
 gcc46-cxx
 gcc10-source
 gcc10
+gnupatch
 gcc-latest-source
 gcc-latest
 bootstrap-gmp

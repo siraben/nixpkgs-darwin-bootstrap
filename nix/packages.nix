@@ -229,9 +229,8 @@ let
       tinycc-boot3-link-candidate
     ;
 
-    ## gnumake / gnupatch / coreutils
+    ## Early utilities
     bootstrap-gnumake   = callPhase ./gnumake;
-    gnupatch  = callPhase ./gnupatch;
     coreutils-boot = callPhase ./coreutils;
 
     ## bootstrap-deps — GMP/MPFR/MPC/ISL built by the chain gcc-latest
@@ -255,6 +254,7 @@ let
       tarball = gcc10Tarball;
     };
     gcc10 = callPhase ./gcc-10;
+    gnupatch = callPhase ./gnupatch;
 
     ## gcc-latest — GCC 10 builds gcc_latest + strict re-bootstrap
     gcc-latest-source = callPhase ./gcc-source.nix {
