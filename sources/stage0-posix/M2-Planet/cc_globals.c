@@ -39,6 +39,7 @@ int string_index;
 
 /* Our Target Architecture */
 int Architecture;
+int DarwinArm64;
 int register_size;
 int stack_direction;
 char* return_instruction;

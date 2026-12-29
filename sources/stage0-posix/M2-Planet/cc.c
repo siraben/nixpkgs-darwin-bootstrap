@@ -127,9 +127,10 @@ int main(int argc, char** argv)
 				init_macro_env("__arm__", "1", "--architecture", env);
 				env = env + 1;
 			}
-			else if(match("aarch64", arch))
+			else if(match("aarch64", arch) || match("aarch64-darwin", arch))
 			{
 				Architecture = AARCH64;
+				DarwinArm64 = match("aarch64-darwin", arch);
 				init_macro_env("__aarch64__", "1", "--architecture", env);
 				env = env + 1;
 			}
@@ -151,7 +152,7 @@ int main(int argc, char** argv)
 			{
 				fputs("Unknown architecture: ", stderr);
 				fputs(arch, stderr);
-				fputs(" know values are: knight-native, knight-posix, x86, amd64, armv7l, aarch64, riscv32 and riscv64\n", stderr);
+				fputs(" expected knight-native, knight-posix, x86, amd64, armv7l, aarch64, aarch64-darwin, riscv32 or riscv64\n", stderr);
 				exit(EXIT_FAILURE);
 			}
 			i = i + 2;

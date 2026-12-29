@@ -440,6 +440,21 @@ void emit_load_named_immediate(int reg, char* prefix, char* name, char* note)
 		emit_out(prefix);
 		emit_out(name);
 	}
+	else if((AARCH64 == Architecture) && DarwinArm64)
+	{
+		/* Darwin maps the code read-only at a randomized address. The
+		 * runtime keeps a writable copy at the same relative offsets.
+		 * Branches use X16. A function pointer may also be a value. */
+		if((REGISTER_TEMP == reg) || match("FUNCTION_", prefix))
+		{
+			emit_out("LD_CODE_");
+		}
+		else emit_out("LD_DATA_");
+		emit_out(reg_name);
+		emit_out("\n&");
+		emit_out(prefix);
+		emit_out(name);
+	}
 	else if(AARCH64 == Architecture)
 	{
 		emit_out("LOAD_W");
