@@ -57,6 +57,7 @@ if ! ../src/configure \
     --target=x86_64-apple-darwin \
     --with-build-sysroot="$headers" \
     --disable-bootstrap --disable-shared --disable-multilib --disable-nls \
+    --disable-plugin --disable-lto \
     --enable-languages=c,c++ --disable-threads MAKEINFO=true \
     >"$share/configure.stdout" 2>"$share/configure.stderr"; then
     tail -n 30 "$share/configure.stdout" "$share/configure.stderr" >&2

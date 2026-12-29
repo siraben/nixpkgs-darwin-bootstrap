@@ -19,6 +19,7 @@ cd "$GCC10_BUILD"
   --with-native-system-header-dir="$GCC10_SYS" \
   --with-build-sysroot="$GCC10_SYS" \
   --disable-bootstrap --disable-shared --disable-multilib --disable-nls \
+  --disable-plugin --disable-lto \
   --disable-libsanitizer --disable-libssp --disable-libquadmath --disable-libgomp \
   --disable-dependency-tracking --without-isl \
   --enable-languages=c \
