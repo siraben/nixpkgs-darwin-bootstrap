@@ -14,7 +14,7 @@ only for this invocation. The Python audit runs outside the build.
 python3 scripts/audit-stage0.py
 scripts/nix-stage0.sh tools mes -L
 scripts/nix-stage0.sh tools mes --rebuild -L
-scripts/nix-stage0.sh tinycc libc --max-jobs 2 -L
+scripts/nix-stage0.sh cc libc --max-jobs 2 -L
 ```
 
 The default system is `x86_64-darwin`. Apple silicon requires Rosetta and
@@ -32,6 +32,7 @@ the Darwin shell to drive the same recipes as `build.sh`.
 | `libc-tcc` | 26 | `mes` |
 | `tinycc-m1` | 22 and 23 | `mes`, vendored TinyCC |
 | `tinycc` | 27 through 43 | `libc-tcc` and `tinycc-m1` |
+| `cc` | 43b through 44g | `tinycc` |
 
 The regular libc build is a separate check. TinyCC uses the extended
 variant. Each stage links back to its prerequisites, so its output keeps

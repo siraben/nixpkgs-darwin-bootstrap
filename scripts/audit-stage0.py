@@ -19,6 +19,7 @@ EDGES = {
     "hex0-raw": set(),
     MES: set(),
     NYACC: set(),
+    "darwin-stage0-cc": {"darwin-stage0-tinycc"},
     "darwin-stage0-tools": {"hex0-raw"},
     "darwin-stage0-mes": {"darwin-stage0-tools", MES, NYACC},
     "darwin-stage0-libc": {"darwin-stage0-mes"},
@@ -29,6 +30,7 @@ EDGES = {
 HOST = set("""
     /bin/sh /bin/bash /usr/lib/libSystem.B.dylib
     /bin/cat /bin/chmod /bin/cp /bin/dd /bin/ln /bin/mkdir /bin/mv /bin/rm
+    /usr/bin/basename /usr/bin/cksum /usr/bin/dirname /usr/bin/mktemp /usr/bin/readlink
     /usr/bin/bsdtar /usr/bin/cmp /usr/bin/grep /usr/bin/install /usr/bin/od
     /usr/bin/openssl /usr/bin/tail /usr/bin/tar /usr/bin/tr /usr/bin/wc
 """.split())

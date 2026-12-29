@@ -29,6 +29,14 @@
     "/bin/mv"
     "/usr/bin/tr"
   ];
+  driver = [
+    "/bin/mv"
+    "/usr/bin/basename"
+    "/usr/bin/cksum"
+    "/usr/bin/dirname"
+    "/usr/bin/mktemp"
+    "/usr/bin/readlink"
+  ];
   objects = [
     "/usr/bin/od"
     "/usr/bin/tr"

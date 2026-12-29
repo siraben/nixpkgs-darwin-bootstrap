@@ -203,6 +203,44 @@ let
         "nix/tools/elf64-to-m1.M1"
       ];
     };
+    cc = stage "darwin-stage0-cc" {
+      parents = [ tinycc ];
+      tools = host.driver;
+      steps = [
+        "43b-tinycc-tools.sh"
+        "44-tinycc-darwin-cc.sh"
+        "44b-boot-ar.sh"
+        "44c-m1-split.sh"
+        "44d-select-members.sh"
+        "44e-ctor-table.sh"
+        "44f-macho-layout.sh"
+        "44g-synth-inject.sh"
+      ];
+      files = [
+        "scripts/build-tinycc-tools.sh"
+        "scripts/check-m1-split.sh"
+        "scripts/check-tinycc-driver.sh"
+        "scripts/check-tinycc-tools.sh"
+        "scripts/link-tinycc-m1.sh"
+        "scripts/pad-macho.sh"
+        "scripts/rebuild-tinycc-tool.sh"
+        "scripts/sign-bootstrap-tools.sh"
+        "sources/bootstrap-c/tinycc-sysv-libc.c"
+        "sources/bootstrap-c/tinycc-sysv-syscalls-amd64-darwin.M1"
+        "sources/stage0-posix/M2libc/amd64/MACHO-amd64-lowdata.hex2"
+        "sources/tcc-darwin"
+        "sources/tinycc-fixtures/boot1-link-crt1-tcc-sysv.M1"
+        "sources/tools"
+        "nix/bootstrap/headers/tcc-darwin-bootstrap"
+        "nix/bootstrap/m1-split.c"
+        "nix/bootstrap/tinycc-sysv-libc.c"
+        "nix/bootstrap/tinycc-sysv-syscalls-amd64-darwin.M1"
+        "nix/scripts/tinycc/crt1-tcc-sysv.M1"
+        "nix/scripts/tinycc/tcc-darwin-cc.sh"
+        "nix/tinycc/fixtures/boot1-link-crt1-tcc-sysv.M1"
+        "nix/tools/elf64-to-m1.M1"
+      ];
+    };
   };
 in
 { inherit raw; } // (if system == "x86_64-darwin" then full else { })
