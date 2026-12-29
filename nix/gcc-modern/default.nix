@@ -32,15 +32,19 @@ let
   };
 in
 runCommand "gcc-${version}${lib.optionalString strict "-strict"}"
-  {
-    __impureHostDeps = import ../scripts/darwin/orchestration-host-deps.nix;
-    BOOT_PATCH = "${boot-patch}/bin/boot-patch";
-    GCC_MODERN_SDK_PATH = "${apple-sdk}/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk";
-    GCC_MODERN_AS = "${darwinBuildTools.target}/bin/as";
-    GCC_MODERN_LD = "${darwinBuildTools.target}/bin/ld";
-    GCC_MODERN_PREPARED_SYSROOT = root + "/bootstrap/headers/gcc-modern-sysroot";
-    GCC_MODERN_SOURCE_PATCHES = patches;
-  }
+  (
+    {
+      __impureHostDeps = import ../scripts/darwin/orchestration-host-deps.nix;
+      BOOT_PATCH = "${boot-patch}/bin/boot-patch";
+      GCC_MODERN_SDK_PATH = "${apple-sdk}/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk";
+      GCC_MODERN_AS = "${darwinBuildTools.target}/bin/as";
+      GCC_MODERN_LD = "${darwinBuildTools.target}/bin/ld";
+      GCC_MODERN_SOURCE_PATCHES = patches;
+    }
+    // lib.optionalAttrs (label == "gcc10") {
+      GCC_MODERN_PREPARED_SYSROOT = root + "/bootstrap/headers/gcc-modern-sysroot";
+    }
+  )
   ''
     ${gccTools}
     ${import ../cctools/use.nix archive}

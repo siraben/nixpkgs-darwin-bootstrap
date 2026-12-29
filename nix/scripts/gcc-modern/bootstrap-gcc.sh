@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Each compiler builds its successor's programs and generators. The new
-# xgcc then builds its own target libraries, using the same staged headers.
+# xgcc then builds its own target libraries against the selected headers.
 set -euo pipefail
 
 source_dir=$1
@@ -30,6 +30,8 @@ prepare_sources() {
     if [ "$label" = gcc10 ]; then
         "$BOOT_PATCH" -p1 -d src < "$patches/gcc-$version-cxx.patch"
         "$BOOT_PATCH" -p1 -d src < "$patches/gcc-$version-static-libgcc.patch"
+        mkdir build/bootstrap-sysroot
+        cp -R "$GCC_MODERN_PREPARED_SYSROOT/." build/bootstrap-sysroot/include
     fi
 
     # GCC prefers bundled libraries to --with-* paths. Only the second
@@ -40,8 +42,6 @@ prepare_sources() {
         rm -rf src/isl
         "$BOOT_PATCH" -p1 -d src < "$patches/prerequisites.patch"
     fi
-    mkdir build/bootstrap-sysroot
-    cp -R "$GCC_MODERN_PREPARED_SYSROOT/." build/bootstrap-sysroot/include
 }
 
 mkdir -p "$bootstrap_share"
@@ -53,26 +53,31 @@ else
     prepare_sources
 fi
 cd build
-sysroot="$PWD/bootstrap-sysroot"
-includes="-isystem $sysroot/include"
 
 export NM="$cctools_bin/nm"
 export STRIP="$cctools_bin/strip" LIPO="$cctools_bin/lipo" OTOOL="$cctools_bin/otool"
 export AS="${GCC_MODERN_AS:?provide the target assembler}"
 export LD="${GCC_MODERN_LD:?provide the target linker}"
 export PATH="$compiler/bin:${AS%/*}:${LD%/*}:$PATH"
-export MACOSX_DEPLOYMENT_TARGET=10.8
 export CC="$compiler/bin/gcc" CXX="$compiler/bin/g++"
 if [ "$label" = gcc10 ]; then
+    # GCC 4.6 cannot parse the current SDK. Use the same small set of
+    # C headers for this compiler, its generators and its libraries.
+    sysroot="$PWD/bootstrap-sysroot"
+    headers=/include
+    export MACOSX_DEPLOYMENT_TARGET=10.8
     # GCC 4.6 defaults to C90. GMP 6.3 needs C99 even in generator
     # recipes which do not pass CFLAGS_FOR_BUILD.
     CC="$CC -std=gnu99"
     standard=-std=gnu++0x
 else
+    # From GCC 10 onwards, configure checks the actual Darwin interfaces.
+    sysroot="$sdk"
+    headers=/usr/include
+    export MACOSX_DEPLOYMENT_TARGET=10.15
     standard=-std=gnu++14
-    # The staged libc supplies fork and exec, but no spawn.h.
-    export ac_cv_header_spawn_h=no ac_cv_func_posix_spawn=no ac_cv_func_posix_spawnp=no
 fi
+includes="-isystem $sysroot$headers"
 export CPP="$CC -E" CXXCPP="$CXX -E" CPPFLAGS="$includes"
 export CC_FOR_BUILD="$CC $includes" CXX_FOR_BUILD="$CXX $includes"
 export CPP_FOR_BUILD="$CC_FOR_BUILD -E"
@@ -94,7 +99,7 @@ configure_compiler() {
     fi
     ../src/configure --prefix="$out" \
         --build="$target" --host="$target" --target="$target" \
-        --with-native-system-header-dir=/include --with-sysroot="$sysroot" \
+        --with-native-system-header-dir="$headers" --with-sysroot="$sysroot" \
         --enable-languages=c,c++ --disable-bootstrap --disable-multilib \
         --disable-fixincludes --disable-plugin --disable-lto --disable-analyzer \
         --disable-libatomic --disable-libgomp --disable-libitm \
@@ -105,7 +110,7 @@ configure_compiler() {
 }
 
 # Pass the targets via TARGET-gcc so they reach the recursive Make.
-# The staged headers need no fixincludes. Use GCC's own syslimits.h
+# We skip fixincludes for both header sets. Use GCC's syslimits.h
 # to finish the include_next chain before building the runtime.
 build() {
     MAKEFLAGS="" "$make_tool" -j"$jobs" MAKEINFO=true \
@@ -122,7 +127,7 @@ build_target_libraries() {
     build all-target-libgcc 2>&1 | tee "$bootstrap_share/make-target-libgcc.log"
     cp "$target/libgcc/libgcc.a" gcc/libgcc.a
     printf 'int main(void) { return 0; }\n' > target-link-probe.c
-    ./gcc/xgcc -B./gcc/ -isystem "$sysroot/include" -Wl,-adhoc_codesign,-syslibroot,"$sdk" \
+    ./gcc/xgcc -B./gcc/ -isystem "$sysroot$headers" -Wl,-adhoc_codesign,-syslibroot,"$sdk" \
         target-link-probe.c -o target-link-probe
     ./target-link-probe
     build all-target-libstdc++-v3 2>&1 | tee "$bootstrap_share/make-target-libstdcxx.log"
