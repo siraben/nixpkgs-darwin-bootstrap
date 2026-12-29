@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""Collect static review evidence with one evaluation of the flake."""
+
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+
+def closure(graph, root):
+    """Follow store references, including source paths as well as derivations."""
+    seen, todo = set(), [root]
+    while todo:
+        path = todo.pop()
+        if path not in seen:
+            seen.add(path)
+            todo.extend(graph[path]["references"])
+    return sorted(seen)
+
+
+def collect(out, system, flake):
+    stages = Path("scripts/nix-bootstrap-stages.txt").read_text().split()
+    if system == "aarch64-darwin":
+        stages.extend("native-" + name for name in (
+            "hex0", "hex1", "hex2", "m0", "catm", "macho", "cc", "return42",
+            "m2", "expand-response-params",
+        ))
+    if not stages or len(set(stages)) != len(stages) or any(
+        not re.fullmatch(r"[A-Za-z0-9._+-]+", name) for name in stages
+    ):
+        raise ValueError("missing, duplicate or invalid stage names")
+
+    names = " ".join(json.dumps(s) for s in stages)
+    expression = f"pkgs: map (n: (builtins.getAttr n pkgs).drvPath) [ {names} ]"
+    log = out / "derivations/eval.stderr"
+    with log.open("w") as stderr:
+        result = subprocess.run(
+            ["nix", "eval", "--json", f"{flake}#packages.{system}", "--apply", expression],
+            stdout=subprocess.PIPE, stderr=stderr,
+        )
+    if result.returncode or re.search(
+        "without a proper context|will not have a correct store reference", log.read_text()
+    ):
+        raise ValueError(f"Nix evaluation failed or lost store context. See {log}")
+    drvs = json.loads(result.stdout)
+    if len(drvs) != len(stages):
+        raise ValueError("incomplete flake evaluation")
+
+    raw = json.loads(subprocess.check_output(["nix", "derivation", "show", *drvs]))
+    # Newer Nix wraps the result and uses paths relative to the store.
+    wrapped = "derivations" in raw
+    records = raw["derivations"] if wrapped else raw
+    graph = json.loads(subprocess.check_output(
+        ["nix", "path-info", "--recursive", "--json", "--json-format", "1", *drvs]
+    ))
+    outputs = {}
+    for stage, drv in zip(stages, drvs):
+        key = Path(drv).name if wrapped else drv
+        record = records[key]
+        data = {key: record}
+        if wrapped:
+            data = {"version": raw["version"], "derivations": data}
+        paths = [str(Path(drv).parent / obj["path"]) for obj in record["outputs"].values()]
+        if not paths:
+            raise ValueError(f"{stage} has no outputs")
+        outputs[stage] = paths
+        (out / f"derivations/{stage}.json").write_text(json.dumps(data, sort_keys=True) + "\n")
+        (out / f"closures/{stage}.txt").write_text("\n".join(closure(graph, drv)) + "\n")
+
+    paths = sorted({p for group in outputs.values() for p in group})
+    missing = set(subprocess.check_output(
+        ["nix-store", "--check-validity", "--print-invalid", *paths], text=True
+    ).splitlines())
+    with (out / "nix-stages.tsv").open("w") as report:
+        print("stage\tderivation\toutputs_valid\tclosure_file", file=report)
+        for stage, drv in zip(stages, drvs):
+            valid = int(missing.isdisjoint(outputs[stage]))
+            print(stage, drv, valid, f"closures/{stage}.txt", sep="\t", file=report)
+
+
+if __name__ == "__main__":
+    try:
+        collect(Path(sys.argv[1]), *sys.argv[2:])
+    except (KeyError, ValueError, OSError, subprocess.CalledProcessError) as exc:
+        sys.exit(f"could not collect Nix evidence: {exc}")

@@ -188,30 +188,9 @@ for step in "$ROOT"/steps/*.sh; do
     "$(shasum -a 256 "$step" | awk '{ print $1 }')" >> "$OUTPUT_DIR/shell-stages.tsv"
 done
 
-printf 'stage\tderivation\toutputs_valid\tclosure_file\n' > "$OUTPUT_DIR/nix-stages.tsv"
-while IFS= read -r stage; do
-  [ -n "$stage" ] || continue
-  ref="${FLAKE_REF}#packages.${SYSTEM}.${stage}"
-  safe_stage="$(printf '%s' "$stage" | tr -c 'A-Za-z0-9._-' '_')"
-  eval_stderr="$OUTPUT_DIR/derivations/$safe_stage.eval.stderr"
-  if ! drv="$(cd "$ROOT" && nix path-info --derivation "$ref" 2> "$eval_stderr")"; then
-    cat "$eval_stderr" >&2
-    fail "could not evaluate Nix stage $stage"
-    continue
-  fi
-  if rg -q 'without a proper context|will not have a correct store reference' "$eval_stderr"; then
-    fail "Nix stage $stage contains a store reference without dependency context"
-  fi
-  nix derivation show "$drv" > "$OUTPUT_DIR/derivations/$safe_stage.json"
-  valid=1
-  while IFS= read -r output; do
-    nix-store --check-validity "$output" >/dev/null 2>&1 || valid=0
-  done <<EOF
-$(nix-store -q --outputs "$drv")
-EOF
-  nix-store -qR "$drv" > "$OUTPUT_DIR/closures/$safe_stage.txt" 2>/dev/null || true
-  printf '%s\t%s\t%s\t%s\n' "$stage" "$drv" "$valid" "closures/$safe_stage.txt" >> "$OUTPUT_DIR/nix-stages.tsv"
-done < "$ROOT/scripts/nix-bootstrap-stages.txt"
+# Resolve all stages from one evaluation and one store snapshot.
+bundle=$(cd "$OUTPUT_DIR" && pwd)
+(cd "$ROOT" && python3 "$TOOL_ROOT/scripts/collect-nix-stages.py" "$bundle" "$SYSTEM" "$FLAKE_REF")
 
 {
   echo "completed=$(date -Iseconds)"
