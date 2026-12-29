@@ -57,7 +57,7 @@ rec {
   };
 
   coreutilsVersion = "5.0";
-  coreutilsLiveBootstrap = "https://github.com/fosslinux/live-bootstrap/raw/a8752029f60217a5c41c548b16f5cdd2a1a0e0db/sysa/coreutils-${coreutilsVersion}";
+  coreutilsLiveBootstrap = "https://raw.githubusercontent.com/fosslinux/live-bootstrap/390b0f2633f1fbcf0da8120fae580df6ab81e178/steps/coreutils-${coreutilsVersion}";
 
   coreutilsTarball = fetchurl {
     url = "mirror://gnu/coreutils/coreutils-${coreutilsVersion}.tar.gz";
@@ -72,37 +72,36 @@ rec {
   coreutilsPatches = [
     (fetchurl {
       url = "${coreutilsLiveBootstrap}/patches/modechange.patch";
-      hash = "sha256-RddxUzLzTo/xYNDzfnu2fSv820QQYqP70NJrwYsiqhM=";
+      hash = "sha256-gsQw3dzoYtBpfFw0SWM4CrZh9gqG/vzVKc7joZ1jqIU=";
     })
     (fetchurl {
       url = "${coreutilsLiveBootstrap}/patches/mbstate.patch";
-      hash = "sha256-fo/C2F0NzlGtuV+iQwW9sr4TB1oH6V4I2bI/6jRg42c=";
+      hash = "sha256-Zt82tfrBA3aJeFklgIlutqbaqLHObnYV0O5kh99MTAQ=";
     })
     (fetchurl {
       url = "${coreutilsLiveBootstrap}/patches/ls-strcmp.patch";
-      hash = "sha256-5pZCTaMtkAKuU76/tB3leBXrJ3DS5LWY3WvgrsnPqFM=";
+      hash = "sha256-z00Tisou0/ei56/aYCpCUnxp8z4AVfg99lz5xuWC2qM=";
     })
     (fetchurl {
       url = "${coreutilsLiveBootstrap}/patches/touch-getdate.patch";
-      hash = "sha256-qhISPP99SWV1GaOdKC8q19PfWVoQ2KI3ykfOTU/5o/U=";
+      hash = "sha256-6pDB8cnmdHw3dkqFRqc9/lSR0DgptFg1qezt1f8r5Cw=";
     })
     (fetchurl {
       url = "${coreutilsLiveBootstrap}/patches/touch-dereference.patch";
-      hash = "sha256-qjnadcdkb0TSk8xWv+pjmh32O+bMm2ec5x0JMEcufnI=";
+      hash = "sha256-aVaUjT9bH5lYtUKyAq01Y7ir5PYAuHWO8A30+Sx3wcs=";
     })
     (fetchurl {
       url = "${coreutilsLiveBootstrap}/patches/expr-strcmp.patch";
-      hash = "sha256-SaVxnAzFoHLjT/95ly8Yhzxc6UnbO3H3xzyGqh0Nw6U=";
+      hash = "sha256-uRQq7+4ZzMDAiJMxoiJtOnTBYTykj/iOxPfwphgRKD8=";
     })
     (fetchurl {
       url = "${coreutilsLiveBootstrap}/patches/sort-locale.patch";
-      hash = "sha256-zEShwIcwdMa6b/jHEDJ16apLFgfaYf8M9d37W1GArC0=";
+      hash = "sha256-Y3laKPe2n9eU9nw8Fr6wYM76zaf2Jqaodi3YRlpLRzY=";
     })
     (fetchurl {
       url = "${coreutilsLiveBootstrap}/patches/uniq-fopen.patch";
-      hash = "sha256-1w2zfx+Mw2cC4b9D0SR18pGc+326yLLJgEQm2j3URmM=";
+      hash = "sha256-H7KY6se4qB4flIg/ZxqwGiPBV3NNwIcdsHfNPsuxuqk=";
     })
-    ./patches/coreutils-hash-no-float.patch
   ];
 
   nyaccVersion = "4.0.0";

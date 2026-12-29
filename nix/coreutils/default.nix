@@ -1,14 +1,13 @@
 {
   runCommand,
   darwinBuildTools,
-  source,
   coreutilsVersion,
   coreutilsTarball,
   coreutilsMakefile,
   coreutilsPatches,
   tinycc-darwin-cc,
   bootstrap-gnumake,
-  gnupatch,
+  boot-patch,
   ...
 }:
 runCommand "coreutils-${coreutilsVersion}" { inherit coreutilsPatches; } ''
@@ -18,14 +17,16 @@ runCommand "coreutils-${coreutilsVersion}" { inherit coreutilsPatches; } ''
     tar -xzf ${coreutilsTarball}
     cd coreutils-${coreutilsVersion}
 
+    # live-bootstrap adds mbstate_t.h. Supply the empty input file so
+    # boot-patch only needs to support modifications to existing files.
+    : > lib/mbstate_t.h
     for patch_file in $coreutilsPatches; do
-      ${gnupatch}/bin/patch -Np0 -i "$patch_file"
+      ${boot-patch}/bin/boot-patch -p1 < "$patch_file"
     done
+    ${boot-patch}/bin/boot-patch -p0 < ${../patches/coreutils-hash-no-float.patch}
 
     : > config.h
     cp lib/fnmatch_.h lib/fnmatch.h
-    substituteInPlace lib/fnmatch.h \
-      --replace-fail '# if !defined _POSIX_C_SOURCE || _POSIX_C_SOURCE < 2 || defined _GNU_SOURCE' '# if 1'
     cp lib/ftw_.h lib/ftw.h
     cp lib/search_.h lib/search.h
     rm src/dircolors.h
@@ -40,12 +41,16 @@ runCommand "coreutils-${coreutilsVersion}" { inherit coreutilsPatches; } ''
     } > bootstrap-coreutils.mk
 
     export CC=${tinycc-darwin-cc}/bin/tcc-darwin-cc
+    export TCC_DARWIN_CACHE_DIR="$PWD/archive-cache"
     MAKEFLAGS= ${bootstrap-gnumake}/bin/make -f bootstrap-coreutils.mk \
       CC="$CC -I lib -DNULL=0 -D_GNU_SOURCE=1 -DHAVE_SYS_TYPES_H=1 -DFILESYSTEM_PREFIX_LEN\(Filename\)=0 -DISSLASH\(C\)=\(\(C\)==47\)" \
-      AR=${darwinBuildTools.tools}/cctools/ar \
+      AR=${tinycc-darwin-cc}/libexec/boot-ar \
       PREFIX="$out" \
       > coreutils-build.stdout \
-      2> coreutils-build.stderr
+      2> coreutils-build.stderr || {
+        tail -n 30 coreutils-build.stdout coreutils-build.stderr >&2
+        exit 1
+      }
 
     ./src/echo "Hello coreutils!" > coreutils-smoke.stdout 2> coreutils-smoke.stderr
     grep -q "Hello coreutils!" coreutils-smoke.stdout
@@ -53,7 +58,10 @@ runCommand "coreutils-${coreutilsVersion}" { inherit coreutilsPatches; } ''
     MAKEFLAGS= ${bootstrap-gnumake}/bin/make -f bootstrap-coreutils.mk install \
       PREFIX="$out" \
       > coreutils-install.stdout \
-      2> coreutils-install.stderr
+      2> coreutils-install.stderr || {
+        tail -n 30 coreutils-install.stdout coreutils-install.stderr >&2
+        exit 1
+      }
 
     # Coreutils 5.0's bootstrap install program copies these Mach-O files with
     # mode 0644.  Correct the output metadata with the orchestration chmod, then
