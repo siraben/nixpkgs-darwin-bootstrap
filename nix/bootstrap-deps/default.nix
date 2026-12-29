@@ -41,6 +41,8 @@ let
       ${import ../cctools/use.nix "${cctools-ar}/bin"}
       export NM="$cctools/nm"
       export CFLAGS="-O2 -g0 -std=gnu99" CXXFLAGS="-O2 -g0"
+      # ISL checks for a separate compiler for its generators.
+      export CC_FOR_BUILD="$CC" CFLAGS_FOR_BUILD="$CFLAGS"
 
       tar -xf ${tarball}
       cd ${name}-${version}
