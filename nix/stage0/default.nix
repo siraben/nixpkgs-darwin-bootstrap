@@ -248,6 +248,7 @@ let
       ];
       files = [
         "scripts/boot-ranlib"
+        "scripts/build-gcc46-libstdcxx.sh"
         "sources/gcc46-scripts/phase36-bootstrap-as.c"
         "sources/gcc46-scripts/phase36-libgcc.sh"
         "sources/gcc46-scripts/phase36-xgcc-wrapper.sh"
