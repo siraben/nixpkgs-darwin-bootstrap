@@ -65,6 +65,12 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(self.cache.read_bytes(), b"upstream")
 
     def test_nyacc_and_make_check_before_extraction(self):
+        # Distinguish the stage's verifier from the host mirror check.
+        verifier = self.root / "target/bin/boot-sha256"
+        verifier.parent.mkdir(parents=True)
+        digest = "0" * 64
+        verifier.write_text(f"#!/bin/sh\necho {digest}\n")
+        verifier.chmod(0o755)
         shutil.copy(ROOT / "scripts/tarballs.txt", self.manifest)
         for step, archive in [("19-nyacc", "nyacc-4.0.0.tar.gz"),
                               ("45-gnumake", "make-4.4.1.tar.gz")]:
@@ -72,8 +78,8 @@ class ArchiveTests(unittest.TestCase):
                 (self.cache.parent / archive).write_bytes(b"corrupted")
                 result = self.shell(ROOT / "steps" / (step + ".sh"))
                 self.assertNotEqual(result.returncode, 0)
-                self.assertIn("SHA256 mismatch", result.stderr)
-                self.assertFalse((self.root / "target").exists())
+                self.assertIn(f"SHA256 mismatch (got {digest}", result.stderr)
+                self.assertEqual(list((self.root / "target").iterdir()), [verifier.parent])
 
 
 class SeedTests(unittest.TestCase):

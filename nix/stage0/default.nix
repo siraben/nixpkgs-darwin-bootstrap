@@ -121,6 +121,7 @@ let
         "sources/cc_amd64_darwin.M1"
         "sources/macho-patcher.M1"
         "sources/tools/boot-patch.c"
+        "sources/tools/boot-sha256.c"
         "sources/tools/m1-split.c"
         "nix/hex0/sources/hex1_AMD64_darwin.hex0"
         "nix/hex0/sources/hex2_AMD64_darwin.hex1"

@@ -19,6 +19,7 @@
 12-m1                         tools            M1
 13-hex2-linker                tools            hex2
 14-kaem                       tools            kaem
+14a-boot-sha256               tools            boot-sha256
 14b-boot-patch                tools            boot-patch
 14c-m1-split                  tools            m1-split
 14d-check-tools               tools

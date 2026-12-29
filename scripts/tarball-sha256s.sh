@@ -7,9 +7,16 @@ boot_check_digest() (
         echo "missing $1; run scripts/fetch-sources.sh first" >&2
         exit 1
     fi
-    sum=$(OPENSSL_CONF=/dev/null /usr/bin/openssl dgst -sha256 < "$1") || exit 1
-    if [ "${sum##* }" != "$2" ]; then
-        echo "$1: SHA256 mismatch (got ${sum##* }, expected $2)" >&2
+    # The mirror can be populated before the seed runs. Extraction always
+    # names the verifier built by this chain and must fail if it is missing.
+    if [ "$#" -eq 3 ]; then
+        sum=$("$3" < "$1") || exit 1
+    else
+        sum=$(OPENSSL_CONF=/dev/null /usr/bin/openssl dgst -sha256 < "$1") || exit 1
+        sum=${sum##* }
+    fi
+    if [ "$sum" != "$2" ]; then
+        echo "$1: SHA256 mismatch (got $sum, expected $2)" >&2
         exit 1
     fi
 )
@@ -17,7 +24,7 @@ boot_check_digest() (
 boot_verify_tarball() (
     while read -r hash url || [ -n "$hash$url" ]; do
         if [ "${url##*/}" = "${1##*/}" ]; then
-            boot_check_digest "$1" "$hash"
+            boot_check_digest "$1" "$hash" "$TARGET/bin/boot-sha256"
             exit $?
         fi
     done < "$ROOT/scripts/tarballs.txt"

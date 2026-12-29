@@ -161,7 +161,6 @@ HOST = {
     "/usr/bin/install",
     "/usr/bin/mktemp",
     "/usr/bin/od",
-    "/usr/bin/openssl",
     "/usr/bin/readlink",
     "/usr/bin/tail",
     "/usr/bin/tar",

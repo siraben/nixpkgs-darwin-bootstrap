@@ -21,7 +21,6 @@
   ];
   archives = [
     "/usr/bin/bsdtar"
-    "/usr/bin/openssl"
     "/usr/bin/tar"
     "/usr/bin/tail"
   ];
