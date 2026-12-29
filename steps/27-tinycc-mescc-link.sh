@@ -25,7 +25,6 @@ M1 \
 /bin/sh "$ROOT/scripts/link-hex2.sh" hex2 tcc.hex2 tcc
 install tcc "$TARGET/bin/tcc"
 
-## Smoke test
 "$TARGET/bin/tcc" -version > tcc-version.stdout 2> tcc-version.stderr
 grep -q '0.9.28-darwin-bootstrap' tcc-version.stdout
 test ! -s tcc-version.stderr
