@@ -4,16 +4,18 @@
   darwinBuildTools,
   gcc46Version,
   gcc46-all-gcc,
+  gccTools,
+  tinycc-darwin-cc,
   root,
   runCommand,
   ...
 }:
 runCommand "gcc-${gcc46Version}-macho-libgcc" { } ''
-  ${import ../scripts/darwin/gcc-tools.nix gcc46-all-gcc}
-  export MAKE="$tools/make" BOOT_GCC46_JOBS="''${NIX_BUILD_CORES:-1}"
-  export AR="$tools/cctools/ar" NM="$tools/cctools/nm" RANLIB="$tools/cctools/ranlib"
+  ${gccTools}
+  export BOOT_GCC46_JOBS="''${NIX_BUILD_CORES:-1}"
+  export AR="$cctools/ar" NM="$cctools/nm" RANLIB="$cctools/ranlib"
   export AS=${darwinBuildTools.target}/bin/as
   export LD=${darwinBuildTools.target}/bin/ld
-  "$tools/bash" ${root + "/scripts/gcc-4.6/libgcc.sh"} \
-    macho ${gcc46-all-gcc} "$tools/tinycc" "$out" ${gcc46Version}
+  "$CONFIG_SHELL" ${root + "/scripts/gcc-4.6/libgcc.sh"} \
+    macho ${gcc46-all-gcc} "${tinycc-darwin-cc}" "$out" ${gcc46Version}
 ''

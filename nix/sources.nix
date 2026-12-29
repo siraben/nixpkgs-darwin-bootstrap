@@ -46,9 +46,6 @@ rec {
   gccModernIslVersion = "0.28.1";
   gccModernIslTarball = archive "isl-${gccModernIslVersion}.tar.xz";
 
-  gnumakeVersion = "4.4.1";
-  gnumakeTarball = archive "make-${gnumakeVersion}.tar.gz";
-
   gnupatchVersion = "2.8.1";
 
   gnupatchTarball = fetchurl {

@@ -69,8 +69,6 @@ let
     gccModernMpcTarball
     gccModernIslVersion
     gccModernIslTarball
-    gnumakeVersion
-    gnumakeTarball
     gnupatchVersion
     gnupatchTarball
     coreutilsVersion
@@ -141,14 +139,15 @@ let
       sign ${name}
     '';
     inherit root;
+    gccTools = callPhase ./scripts/darwin/gcc-tools.nix;
     inherit (utils) mkDarwin;
     inherit apple-sdk darwin cctools fetchurl findutils gnutar gnumake gzip lib perl;
     inherit stdenv runCommand hostPlatform supportedSystems arch source;
     inherit stage0-posix stage0Sources mesVersion mesTarball gcc46Version gcc46Tarball;
     inherit gcc46GmpTarball gcc46MpfrTarball gcc46MpcTarball gcc10Version gcc10Tarball;
     inherit gccLatestVersion gccLatestTarball gccModernGmpVersion gccModernGmpTarball gccModernMpfrVersion;
-    inherit gccModernMpfrTarball gccModernMpcVersion gccModernMpcTarball gccModernIslVersion gccModernIslTarball gnumakeVersion;
-    inherit gnumakeTarball gnupatchVersion gnupatchTarball coreutilsVersion coreutilsLiveBootstrap coreutilsTarball;
+    inherit gccModernMpfrTarball gccModernMpcVersion gccModernMpcTarball gccModernIslVersion gccModernIslTarball;
+    inherit gnupatchVersion gnupatchTarball coreutilsVersion coreutilsLiveBootstrap coreutilsTarball;
     inherit coreutilsMakefile coreutilsPatches mesNyacc;
     inherit tinyccBootstrappableSrc tinyccMesSrc hex0;
   };
@@ -167,7 +166,7 @@ let
 
   generations = callPhase ./tinycc/generations.nix;
 
-  phaseDefs = {
+  phaseDefs = (import ./stage0/intel-packages.nix) // {
     ## stage0-posix — hex0 through kaem
     hex1                  = callPhase ./stage0-posix/hex1.nix;
     hex2-0                  = callPhase ./stage0-posix/hex2.nix;
@@ -190,7 +189,6 @@ let
     macho-patcher-early = callPhase ./mescc-tools/macho-patcher-early.nix;
     elf64-to-m1         = callPhase ./mescc-tools/elf64-to-m1.nix;
     macho-patcher       = callPhase ./mescc-tools/macho-patcher.nix;
-    boot-patch          = callPhase ./mescc-tools/boot-patch.nix;
     m1-split            = callPhase ./mescc-tools/m1-split.nix;
     synth-inject        = callPhase ./mescc-tools/synth-inject.nix;
 
@@ -216,7 +214,6 @@ let
     tinycc-self-m1-probe        = callPhase ./tinycc/self-m1.nix;
     tinycc-sysv-libc-probe      = callPhase ./tinycc/sysv-libc.nix;
     tinycc-self-compile-probe   = callPhase ./tinycc/self-compile.nix;
-    tinycc-darwin-cc            = callPhase ./tinycc/darwin-cc.nix;
 
     inherit (generations)
       tinycc-self-object-probe
@@ -230,7 +227,6 @@ let
     ;
 
     ## Early utilities
-    bootstrap-gnumake   = callPhase ./gnumake;
     coreutils-boot = callPhase ./coreutils;
 
     ## bootstrap-deps — GMP/MPFR/MPC/ISL built by the chain gcc-latest
@@ -239,12 +235,9 @@ let
     bootstrap-mpc  = callPhase ./bootstrap-deps/mpc.nix;
     bootstrap-isl  = callPhase ./bootstrap-deps/isl.nix;
 
-    ## gcc-4.6 — TCC builds GCC 4.6
+    # The first Mach-O libraries use the standalone GCC front ends.
     gcc46-source        = callPhase ./gcc-4.6/source.nix;
     gcc46DarwinBootstrapSrc     = callPhase ./gcc-4.6/darwin-bootstrap-src.nix;
-    gcc46-all-gcc       = callPhase ./gcc-4.6/all-gcc.nix;
-    gcc46-libgcc        = callPhase ./gcc-4.6/libgcc.nix;
-    gcc46     = callPhase ./gcc-4.6/bootstrap.nix;
     gcc46-macho-libgcc = callPhase ./gcc-4.6/macho-libgcc.nix;
     gcc46-cxx = callPhase ./gcc-4.6/cxx.nix;
 

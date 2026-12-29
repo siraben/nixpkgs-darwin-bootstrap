@@ -1,6 +1,6 @@
 {
   apple-sdk,
-  gcc46-all-gcc,
+  gccTools,
   darwinBuildTools,
   gcc10Version,
   perl,
@@ -17,7 +17,7 @@ runCommand "gcc-${gcc10Version}"
     __impureHostDeps = import ../scripts/darwin/orchestration-host-deps.nix;
   }
   ''
-    ${import ../scripts/darwin/gcc-tools.nix gcc46-all-gcc}
+    ${gccTools}
     export GCC_MODERN_SDK_PATH=${apple-sdk}/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk
     export GCC_MODERN_PREPARED_SYSROOT=${root + "/bootstrap/headers/gcc-modern-sysroot"}
     export GCC_MODERN_SOURCE_PATCHES=${root + "/patches/gcc-modern"}
@@ -30,11 +30,11 @@ runCommand "gcc-${gcc10Version}"
     # Supply this compiler's C++ headers and runtime to the next stage.
     export GCC_MODERN_BUILD_TARGET_LIBS=1
     export BOOTSTRAP_JOBS=$NIX_BUILD_CORES
-    "$tools/bash" ${root + "/scripts/gcc-modern/bootstrap-gcc.sh"} \
+    "$CONFIG_SHELL" ${root + "/scripts/gcc-modern/bootstrap-gcc.sh"} \
       ${gcc10-source} \
       ${gcc46-cxx} \
       ${root + "/scripts/gcc-modern/driver.sh"} \
-      "$tools/cctools" \
+      "$cctools" \
       "$out" \
       ${gcc10Version} \
       gcc10

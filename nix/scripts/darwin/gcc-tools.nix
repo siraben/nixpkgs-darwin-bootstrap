@@ -1,11 +1,10 @@
-# Use the verified copies retained by the GCC 4.6 producer. In
-# particular, $tools/make is the Make built by TinyCC.
-gcc46-all-gcc:
+# Switch to Mach-O at libgcc. Keep Make and both front ends from the
+# standalone chain. Use the signed Nixpkgs tools to assemble and link.
+{ bootstrap-gnumake, darwinBuildTools, ... }:
 ''
-  tools=${gcc46-all-gcc}/share/darwin-bootstrap/signed-build-tools
-  export DARWIN_SIGNED_BUILD_TOOLS="$tools"
-  export PATH="$tools:$tools/cctools:$PATH"
-  export CONFIG_SHELL="$tools/bash" SHELL="$tools/bash"
-  export CODESIGN_ALLOCATE="$tools/cctools/codesign_allocate"
-  export BOOTSTRAP_MAKE="$tools/make"
+  ${darwinBuildTools.setup}
+  cctools=${darwinBuildTools.tools}/cctools
+  export PATH="${bootstrap-gnumake}/bin:$cctools:$PATH"
+  export MAKE=${bootstrap-gnumake}/bin/make
+  export BOOTSTRAP_MAKE="$MAKE"
 ''

@@ -1,6 +1,6 @@
 {
   apple-sdk,
-  gcc46-all-gcc,
+  gccTools,
   darwinBuildTools,
   gccLatestVersion,
   perl,
@@ -21,7 +21,7 @@ runCommand "gcc-${gccLatestVersion}-strict"
     __impureHostDeps = import ../scripts/darwin/orchestration-host-deps.nix;
   }
   ''
-    ${import ../scripts/darwin/gcc-tools.nix gcc46-all-gcc}
+    ${gccTools}
     export GCC_MODERN_SDK_PATH=${apple-sdk}/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk
     export GCC_MODERN_PREPARED_SYSROOT=${root + "/bootstrap/headers/gcc-modern-sysroot"}
     export GCC_MODERN_SOURCE_PATCHES=${root + "/patches/gcc-modern"}
@@ -39,11 +39,11 @@ runCommand "gcc-${gccLatestVersion}-strict"
     export ac_cv_func_posix_spawn=no
     export ac_cv_func_posix_spawnp=no
     export BOOTSTRAP_JOBS=$NIX_BUILD_CORES
-    "$tools/bash" ${root + "/scripts/gcc-modern/bootstrap-gcc.sh"} \
+    "$CONFIG_SHELL" ${root + "/scripts/gcc-modern/bootstrap-gcc.sh"} \
       ${gcc-latest-source} \
       ${gcc-latest} \
       ${root + "/scripts/gcc-modern/driver.sh"} \
-      "$tools/cctools" \
+      "$cctools" \
       "$out" \
       ${gccLatestVersion} \
       gcc-latest

@@ -53,9 +53,6 @@ class HarnessSourceTests(unittest.TestCase):
         ):
             self.assertNotIn(forbidden, profile)
         for name in (
-            "gcc-4.6/all-gcc.nix",
-            "gcc-4.6/bootstrap.nix",
-            "gcc-4.6/libgcc.nix",
             "gcc-4.6/macho-libgcc.nix",
             "gcc-4.6/cxx.nix",
             "gcc-10/default.nix",
