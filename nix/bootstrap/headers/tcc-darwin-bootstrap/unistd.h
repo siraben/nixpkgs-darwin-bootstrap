@@ -32,6 +32,7 @@ gid_t getgid(void);
 int setuid(uid_t);
 int setgid(gid_t);
 int gethostname(char *, unsigned long);
+int getentropy(void *, unsigned long);
 int getpid(void);
 int getppid(void);
 int getpgrp(void);

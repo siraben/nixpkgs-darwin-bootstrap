@@ -1818,9 +1818,13 @@ char *getwd(char *b) { return getcwd(b, 1024); }
 char *getlogin(void) { return 0; }
 
 /* The name only reduces collisions. O_EXCL is what reserves the file. */
+int getentropy(void *buffer, size_t length)
+{
+    return checked(bsd_call(500, buffer, length));
+}
+
 int mkstemp(char *path)
 {
-    static unsigned serial;
     size_t length = strlen(path);
     if (length < 6 || strcmp(path + length - 6, "XXXXXX"))
     {
@@ -1828,10 +1832,10 @@ int mkstemp(char *path)
         return -1;
     }
 
-    unsigned pid = getpid();
     for (int attempt = 0; attempt < 256; ++attempt)
     {
-        unsigned value = (pid << 8) + serial++;
+        unsigned long value;
+        if (getentropy(&value, sizeof(value)) < 0) return -1;
         for (int i = 0; i < 6; ++i)
         {
             path[length - i - 1] = "0123456789abcdefghijklmnopqrstuvwxyz"[value % 36];
