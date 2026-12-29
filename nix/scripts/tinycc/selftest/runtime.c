@@ -8,6 +8,7 @@
 #include <signal.h>
 #include <unistd.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <sys/stat.h>
 #include <utime.h>
 
@@ -25,6 +26,19 @@ static int emit(const char *format, ...)
     result = vfprintf(stdout, format, args);
     va_end(args);
     return result;
+}
+
+/* Make's jobserver must distinguish an empty pipe from a closed one. */
+static int check_pipe(void)
+{
+    int fd[2];
+    char token;
+    if (pipe(fd) || fcntl(fd[0], F_SETFL, O_NONBLOCK)) return 40;
+    if (read(fd[0], &token, 1) != -1 || errno != EAGAIN) return 41;
+    if (write(fd[1], "+", 1) != 1 || close(fd[1])) return 42;
+    if (read(fd[0], &token, 1) != 1 || token != '+') return 43;
+    if (read(fd[0], &token, 1) != 0 || close(fd[0])) return 44;
+    return 0;
 }
 
 static int check_streams(void)
@@ -131,7 +145,9 @@ int main(void)
     if (strcmp(items + 5, "abcd")) return 39;
     free(items);
 
-    int result = check_streams();
+    int result = check_pipe();
+    if (result) return result;
+    result = check_streams();
     if (result) return result;
 
     /* Leave this file open. The driver checks the final partial block

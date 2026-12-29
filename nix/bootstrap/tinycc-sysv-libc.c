@@ -15,26 +15,39 @@ FILE *__stdinp = (FILE *)0;
 FILE *__stdoutp = (FILE *)1;
 FILE *__stderrp = (FILE *)2;
 
-extern long write(int fd, const void *buf, unsigned long n);
-extern long read(int fd, void *buf, unsigned long n);
-extern long sys_open(const char *path, int flags, int mode);
-/* open() must translate the kernel's -errno return into -1 + errno, like
- * stat()/execve() do.  Without this, a failed open() returns e.g. -2 with
- * errno=0, which breaks callers (notably cpp's include search, which relies
- * on errno==ENOENT to keep scanning the next -I dir instead of erroring). */
-int open(const char *path, int flags, int mode) { long r = sys_open(path, flags, mode); if (r < 0) { errno = -r; return -1; } return r; }
-extern long close(int fd);
-extern long lseek(int fd, long off, int whence);
-int unlink(const char *path);
-extern long sys_execve(const char *path, char *const argv[], char *const envp[]);
+/* The M1 adapters return -errno on carry. Translate errors exactly once
+ * at the C boundary, including for nonblocking pipes. The call numbers
+ * follow XNU's bsd/kern/syscalls.master. */
+extern long bsd_call(int number, ...);
+extern long bsd_call6(int number, ...);
 extern long sys_fork(void);
-extern long sys_wait4(int pid, int *status, int options, void *rusage);
 extern long sys_pipe(int *fds);
-extern long sys_dup(int fd);
-extern long sys_dup2(int oldfd, int newfd);
-extern long sys_fcntl(int fd, int cmd, long arg);
 extern void _exit(int code);
-extern void *mmap(void *addr, unsigned long len, int prot, int flags, int fd, long off);
+
+static long checked(long result) {
+    if (result >= 0) return result;
+    errno = -result;
+    return -1;
+}
+
+long read(int fd, void *buf, size_t n) { return checked(bsd_call(3, fd, buf, n)); }
+long write(int fd, const void *buf, size_t n) { return checked(bsd_call(4, fd, buf, n)); }
+int open(const char *path, int flags, int mode) { return checked(bsd_call(5, path, flags, mode)); }
+int close(int fd) { return checked(bsd_call(6, fd)); }
+int mknod(const char *path, int mode, int dev) { return checked(bsd_call(14, path, mode, dev)); }
+int fcntl(int fd, int cmd, long arg) { return checked(bsd_call(92, fd, cmd, arg)); }
+long lseek(int fd, long off, int whence) { return checked(bsd_call(199, fd, off, whence)); }
+int unlink(const char *path);
+
+void *mmap(void *addr, size_t len, int prot, int flags, int fd, long off) {
+    return (void *)checked(bsd_call6(197, addr, len, prot, flags, fd, off));
+}
+int munmap(void *addr, size_t len) { return checked(bsd_call(73, addr, len)); }
+int mprotect(void *addr, size_t len, int prot) { return checked(bsd_call(74, addr, len, prot)); }
+int sysctl(int *name, unsigned len, void *old, size_t *n, void *value, size_t size) {
+    return checked(bsd_call6(202, name, len, old, n, value, size));
+}
+
 void *memcpy(void *d, const void *s, size_t n);
 void *memmove(void *d, const void *s, size_t n);
 void *memset(void *d, int c, size_t n);
@@ -517,9 +530,9 @@ size_t fread(void *buf, size_t size, size_t count, FILE *f) {
         int fill = s->direction == INPUT && wanted < s->size;
         long n = fill ? read(file_fd(f), s->block, s->size)
                       : read(file_fd(f), p + done, wanted);
-        if (n == -4) continue; /* EINTR */
+        if (n < 0 && errno == 4) continue; /* EINTR */
         if (n < 0) {
-            stream_error(f, -n);
+            stream_error(f, errno);
             break;
         }
         if (!n) {
@@ -538,9 +551,9 @@ static size_t write_bytes(FILE *f, const unsigned char *p, size_t total) {
     size_t done = 0;
     while (done < total) {
         long n = write(file_fd(f), p + done, total - done);
-        if (n == -4) continue; /* EINTR */
+        if (n < 0 && errno == 4) continue; /* EINTR */
         if (n <= 0) {
-            stream_error(f, n ? -n : 5); /* EIO */
+            stream_error(f, n ? errno : 5); /* EIO */
             break;
         }
         done += n;
@@ -602,10 +615,7 @@ int fseek(FILE *f, long offset, int whence) {
     if (flush_output(f)) return -1;
     if (whence == 1) offset += adjustment(s);
     long pos = lseek(file_fd(f), offset, whence);
-    if (pos < 0) {
-        errno = -pos;
-        return -1;
-    }
+    if (pos < 0) return -1;
     s->next = s->limit = 0;
     s->eof = s->pushback = 0;
     return 0;
@@ -613,10 +623,7 @@ int fseek(FILE *f, long offset, int whence) {
 
 long ftell(FILE *f) {
     long pos = lseek(file_fd(f), 0, 1);
-    if (pos < 0) {
-        errno = -pos;
-        return -1;
-    }
+    if (pos < 0) return -1;
     return pos + adjustment(state(f));
 }
 
@@ -690,12 +697,7 @@ int fflush(FILE *f) {
 int fclose(FILE *f) {
     int result = flush_output(f);
     state(f)->direction = DIRECT;
-    long r = close(file_fd(f));
-    if (r < 0) {
-        errno = -r;
-        return -1;
-    }
-    return result;
+    return close(file_fd(f)) < 0 ? -1 : result;
 }
 
 FILE *freopen(const char *p, const char *m, FILE *f) {
@@ -850,33 +852,18 @@ int fscanf(FILE *f, const char *fmt, long a, long b, long c_arg, long d)
 
 int remove(const char *p) { return unlink(p); }
 int creat(const char *p, int mode) { return open(p, 0x601, mode); }
-int sys_stat64(const char *p, void *st);
-int sys_fstat64(int fd, void *st);
-int sys_lstat64(const char *p, void *st);
-long sys_getdirentries64(int fd, char *buf, unsigned long nbytes, long *basep);
 struct boot_timespec { long tv_sec; long tv_nsec; };
 struct boot_stat { int st_dev; unsigned short st_mode; unsigned short st_nlink; unsigned long long st_ino; unsigned int st_uid; unsigned int st_gid; int st_rdev; struct boot_timespec st_atimespec; struct boot_timespec st_mtimespec; struct boot_timespec st_ctimespec; struct boot_timespec st_birthtimespec; long st_size; long st_blocks; int st_blksize; unsigned int st_flags; unsigned int st_gen; int st_lspare; long st_qspare[2]; };
 struct darwin_stat64 { int st_dev; unsigned short st_mode; unsigned short st_nlink; unsigned long st_ino; unsigned int st_uid; unsigned int st_gid; int st_rdev; int __pad0; long st_atime; long st_atimensec; long st_mtime; long st_mtimensec; long st_ctime; long st_ctimensec; long st_birthtime; long st_birthtimensec; long st_size; long st_blocks; int st_blksize; unsigned int st_flags; unsigned int st_gen; int st_lspare; long st_qspare[2]; };
-/* The small file calls take at most three arguments. In the M1 entry
- * bsd_call, eax = 0x02000000 | edi selects the Darwin BSD syscall.
- * Shift rsi, rdx, rcx into rdi, rsi, rdx and negate errors on carry.
- * The call numbers below follow XNU's bsd/kern/syscalls.master. */
-extern long bsd_call(int number, ...);
-
-static long checked(long result) {
-    if (result >= 0) return result;
-    errno = -result;
-    return -1;
-}
 
 static int stat_result(int result) {
     return checked(result) < 0 ? -1 : 0;
 }
 
 static int copy_stat_result(int r, void *st, struct darwin_stat64 *k) { struct boot_stat *s = st; if (stat_result(r) < 0) return -1; if (s) { memset(s, 0, sizeof(*s)); s->st_dev = k->st_dev; s->st_ino = k->st_ino; s->st_mode = k->st_mode; s->st_nlink = k->st_nlink; s->st_uid = k->st_uid; s->st_gid = k->st_gid; s->st_rdev = k->st_rdev; s->st_atimespec.tv_sec = k->st_atime; s->st_atimespec.tv_nsec = k->st_atimensec; s->st_mtimespec.tv_sec = k->st_mtime; s->st_mtimespec.tv_nsec = k->st_mtimensec; s->st_ctimespec.tv_sec = k->st_ctime; s->st_ctimespec.tv_nsec = k->st_ctimensec; s->st_birthtimespec.tv_sec = k->st_birthtime; s->st_birthtimespec.tv_nsec = k->st_birthtimensec; s->st_size = k->st_size; s->st_blocks = k->st_blocks; s->st_blksize = k->st_blksize; s->st_flags = k->st_flags; s->st_gen = k->st_gen; s->st_lspare = k->st_lspare; s->st_qspare[0] = k->st_qspare[0]; s->st_qspare[1] = k->st_qspare[1]; } return 0; }
-int fstat(int fd, void *st) { struct darwin_stat64 k; return copy_stat_result(sys_fstat64(fd, &k), st, &k); }
-int stat(const char *p, void *st) { struct darwin_stat64 k; return copy_stat_result(sys_stat64(p, &k), st, &k); }
-int lstat(const char *p, void *st) { struct darwin_stat64 k; return copy_stat_result(sys_lstat64(p, &k), st, &k); }
+int fstat(int fd, void *st) { struct darwin_stat64 k; return copy_stat_result(bsd_call(339, fd, &k), st, &k); }
+int stat(const char *p, void *st) { struct darwin_stat64 k; return copy_stat_result(bsd_call(338, p, &k), st, &k); }
+int lstat(const char *p, void *st) { struct darwin_stat64 k; return copy_stat_result(bsd_call(340, p, &k), st, &k); }
 int link(const char *from, const char *to) { return checked(bsd_call(9, from, to)); }
 int unlink(const char *path) { return checked(bsd_call(10, path)); }
 int chdir(const char *path) { return checked(bsd_call(12, path)); }
@@ -926,9 +913,9 @@ char *getenv(const char *n) { size_t len; char **e; if (!n || !*n) return 0; len
 char *getcwd(char *b, size_t n) {
   char cwd_tmp[1024];
   size_t len;
-  long fd = sys_open(".", 0, 0);
+  long fd = open(".", 0, 0);
   if (fd < 0) return 0;
-  if (sys_fcntl((int)fd, 50 /* F_GETPATH */, (long)cwd_tmp) < 0) { close((int)fd); return 0; }
+  if (fcntl((int)fd, 50 /* F_GETPATH */, (long)cwd_tmp) < 0) { close((int)fd); return 0; }
   close((int)fd);
   len = strlen(cwd_tmp) + 1;
   if (!b) {
@@ -1019,7 +1006,7 @@ void *readdir(void *dir) {
     struct boot_DIR *d = dir;
     if (dirfd(d) < 0) return 0;
     if (d->pos == d->size) {
-        long n = checked(sys_getdirentries64(d->fd, d->buf, sizeof(d->buf), &d->base));
+        long n = checked(bsd_call(344, d->fd, d->buf, sizeof(d->buf), &d->base));
         if (n <= 0) return 0;
         d->size = n;
         d->pos = 0;
@@ -1042,12 +1029,14 @@ void *readdir(void *dir) {
 int closedir(void *dir) {
     int fd = dirfd(dir);
     if (fd < 0) return -1;
-    int result = checked(close(fd));
+    int result = close(fd);
     free(dir);
     return result;
 }
 
-int execve(const char *path, char *const argv[], char *const envp[]) { long r = sys_execve(path, argv, envp); if (r < 0) { errno = -r; return -1; } return r; }
+int execve(const char *path, char *const argv[], char *const envp[]) {
+    return checked(bsd_call(59, path, argv, envp));
+}
 int execv(const char *path, char *const argv[]) { return execve(path, argv, environ); }
 int execl(const char *path, const char *arg, ...) { char *argv[2]; argv[0] = (char *)arg; argv[1] = 0; return execv(path, argv); }
 int execvp(const char *file, char *const argv[]);
@@ -1081,11 +1070,13 @@ int execvp(const char *file, char *const argv[]) {
     errno = denied ? 13 : 2;
     return -1;
 }
-int fork(void) { long r = sys_fork(); if (r < 0) { errno = -r; return -1; } return r; }
-int pipe(int *fds) { long r = sys_pipe(fds); if (r < 0) { errno = -r; return -1; } return r; }
-int dup(int fd) { long r = sys_dup(fd); if (r < 0) { errno = -r; return -1; } return r; }
-int dup2(int oldfd, int newfd) { long r = sys_dup2(oldfd, newfd); if (r < 0) { errno = -r; return -1; } return r; }
-int wait4(int pid, int *status, int options, void *rusage) { long r = sys_wait4(pid, status, options, rusage); if (r < 0) { errno = -r; return -1; } return r; }
+int fork(void) { return checked(sys_fork()); }
+int pipe(int *fds) { return checked(sys_pipe(fds)); }
+int dup(int fd) { return checked(bsd_call(41, fd)); }
+int dup2(int oldfd, int newfd) { return checked(bsd_call(90, oldfd, newfd)); }
+int wait4(int pid, int *status, int options, void *rusage) {
+    return checked(bsd_call(7, pid, status, options, rusage));
+}
 int wait(int *status) { return wait4(-1, status, 0, 0); }
 int waitpid(int pid, int *status, int options) { return wait4(pid, status, options, 0); }
 int kill(int pid, int sig) { return -1; }
@@ -1097,16 +1088,13 @@ int sigaddset(unsigned int *set, int sig) {
     *set |= 1U << (sig - 1);
     return 0;
 }
-extern long sys_sigprocmask(int how, const unsigned int *set, unsigned int *oldset);
 int sigprocmask(int how, const unsigned int *set, unsigned int *oldset) {
-    return stat_result(sys_sigprocmask(how, set, oldset));
+    return stat_result(bsd_call(48, how, set, oldset));
 }
-int fcntl(int fd, int cmd, long arg) { long r = sys_fcntl(fd, cmd, arg); if (r < 0) { errno = -r; return -1; } return r; }
 void sync(void) { }
 /* Darwin syscall 116 takes an optional third output for mach_absolute_time. */
-extern long sys_gettimeofday(void *tv, void *tz, void *absolute);
 int gettimeofday(void *tv, void *tz) {
-    return stat_result(sys_gettimeofday(tv, tz, 0));
+    return stat_result(bsd_call(116, tv, tz, 0));
 }
 int settimeofday(const void *tv, const void *tz) { return 0; }
 struct boot_tm { int tm_sec; int tm_min; int tm_hour; int tm_mday; int tm_mon; int tm_year; int tm_wday; int tm_yday; int tm_isdst; };

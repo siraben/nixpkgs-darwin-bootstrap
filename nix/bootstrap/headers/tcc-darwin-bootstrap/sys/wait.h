@@ -5,6 +5,13 @@ extern "C" {
 #endif
 #include <sys/resource.h>
 #define WNOHANG 1
+/* The low seven bits hold the terminating signal. A normal exit
+   stores the child's status in the next byte. */
+#define WTERMSIG(status) ((status) & 0x7f)
+#define WIFEXITED(status) (WTERMSIG(status) == 0)
+#define WEXITSTATUS(status) (((status) >> 8) & 0xff)
+#define WIFSIGNALED(status) (WTERMSIG(status) != 0 && WTERMSIG(status) != 0x7f)
+#define WCOREDUMP(status) ((status) & 0x80)
 int wait(int *);
 int wait4(int, int *, int, struct rusage *);
 int waitpid(int, int *, int);

@@ -20,6 +20,7 @@ int execl(const char *, const char *, ...);
 int execlp(const char *, const char *, ...);
 int execve(const char *, char *const *, char *const *);
 int execvp(const char *, char *const *);
+void _exit(int);
 int fork(void);
 char *getcwd(char *, unsigned long);
 char *getlogin(void);
