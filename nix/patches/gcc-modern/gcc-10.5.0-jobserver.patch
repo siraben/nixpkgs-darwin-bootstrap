@@ -1,0 +1,28 @@
+--- a/gcc/opts-common.c
++++ b/gcc/opts-common.c
+@@ -1811,2 +1811,3 @@
+ jobserver_info::jobserver_info ()
++  : rfd (-1), wfd (-1), is_active (false)
+ {
+--- a/gcc/opts-jobserver.h
++++ b/gcc/opts-jobserver.h
+@@ -32,13 +32,13 @@
+   /* Error message if there is a problem.  */
+-  string error_msg = "";
++  string error_msg;
+   /* Skipped MAKEFLAGS where --jobserver-auth is skipped.  */
+-  string skipped_makeflags = "";
++  string skipped_makeflags;
+   /* File descriptor for reading used for jobserver communication.  */
+-  int rfd = -1;
++  int rfd;
+   /* File descriptor for writing used for jobserver communication.  */
+-  int wfd = -1;
++  int wfd;
+   /* Named pipe path.  */
+-  string pipe_path = "";
++  string pipe_path;
+   /* Return true if jobserver is active.  */
+-  bool is_active = false;
++  bool is_active;
+ };
