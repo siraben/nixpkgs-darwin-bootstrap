@@ -1,38 +1,17 @@
-{
-  padAndSign,
-  hex2,
-  m1,
-  root,
-  runCommand,
-  ...
-}:
-runCommand "elf64-to-m1" { } ''
-  mkdir -p $out/bin $out/share/darwin-bootstrap
-
-  ## Assemble the hand-written ELF→M1 converter through the existing
-  ## stage0-derived M1+hex2 pipeline. No Python; no C compiler.
-  ${m1}/bin/M1 \
-    --architecture amd64 \
-    --little-endian \
-    -f ${root + "/M2libc/amd64/amd64_defs.M1"} \
-    -f ${root + "/tools/elf64-to-m1.M1"} \
-    -o elf64-to-m1.hex2 \
-    > m1.stdout \
-    2> m1.stderr
-
-  ${hex2}/bin/hex2 \
-    --architecture amd64 \
-    --little-endian \
-    --base-address 0x1000000 \
-    -f ${root + "/M2libc/amd64/MACHO-amd64.hex2"} \
-    -f elf64-to-m1.hex2 \
-    -o elf64-to-m1 \
-    > hex2.stdout \
-    2> hex2.stderr
-
-  ${padAndSign "elf64-to-m1" 16777216}
-
-  install -Dm755 elf64-to-m1 $out/bin/elf64-to-m1
-  cp elf64-to-m1.hex2 m1.stdout m1.stderr hex2.stdout hex2.stderr \
-    $out/share/darwin-bootstrap/
-''
+context:
+import ./m2-tool.nix context {
+  pname = "elf64-to-m1";
+  src = ../bootstrap/elf64-to-m1.c;
+  description = "Convert TinyCC ELF64 objects and relocations to M1";
+  checkPhase = ''
+    runHook preCheck
+    # A Mach-O executable is not a relocatable object. The TinyCC link
+    # probes exercise the successful path using actual TinyCC output.
+    if ./elf64-to-m1 --symbols ./elf64-to-m1 2>format.err; then
+      echo "accepted a Mach-O executable as ELF" >&2
+      exit 1
+    fi
+    grep -Fq 'expected ELF magic' format.err
+    runHook postCheck
+  '';
+}

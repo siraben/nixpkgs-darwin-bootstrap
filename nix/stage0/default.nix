@@ -196,14 +196,15 @@ let
         "scripts/link-tinycc-m1.sh"
         "scripts/tinycc-generation.sh"
         "sources/bootstrap-c"
-        "sources/tools/elf64-to-m1.M1"
+        "scripts/build-m2-tool.sh"
+        "sources/tools/elf64-to-m1.c"
         "sources/tinycc-fixtures"
+        "nix/bootstrap/elf64-to-m1.c"
         "nix/bootstrap/hex2-data-relocs.c"
         "nix/bootstrap/m1-to-hex2.c"
         "nix/bootstrap/tinycc-sysv-libc.c"
         "nix/bootstrap/tinycc-sysv-syscalls-amd64-darwin.M1"
         "nix/tinycc/fixtures"
-        "nix/tools/elf64-to-m1.M1"
       ];
     };
     gcc46-frontends = stage "darwin-stage0-gcc46-frontends" {
@@ -301,6 +302,7 @@ let
         "sources/tcc-darwin"
         "sources/tinycc-fixtures/boot1-link-crt1-tcc-sysv.M1"
         "sources/tools"
+        "nix/bootstrap/elf64-to-m1.c"
         "nix/bootstrap/headers/tcc-darwin-bootstrap"
         "nix/bootstrap/m1-split.c"
         "nix/bootstrap/tinycc-sysv-libc.c"
@@ -309,7 +311,6 @@ let
         "nix/scripts/tinycc/selftest"
         "nix/scripts/tinycc/tcc-darwin-cc.sh"
         "nix/tinycc/fixtures/boot1-link-crt1-tcc-sysv.M1"
-        "nix/tools/elf64-to-m1.M1"
       ];
     };
   };
