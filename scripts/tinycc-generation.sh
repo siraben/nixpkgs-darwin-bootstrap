@@ -73,6 +73,15 @@ case "$generation" in
 esac
 
 if [ "$generation" = boot3 ]; then
+    # TinyCC uses setjmp for error recovery. A syntax error must produce
+    # an ordinary diagnostic, even after the switch from the Mes runtime.
+    printf '#error bootstrap-diagnostic\n' > reject.c
+    status=0
+    "./$program" -c reject.c -o reject.o 2> reject.log || status=$?
+    test "$status" = 1
+    grep -q bootstrap-diagnostic reject.log
+    test ! -e reject.o
+
     # The driver signs installed copies with different identifiers. Compare
     # the full unsigned files here while both work directories still exist.
     reference="$TARGET/work/tinycc-boot2-link"

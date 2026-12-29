@@ -10,6 +10,9 @@ mkdir include
 cp -R "$mes_source/include/." include/
 chmod -R u+w include
 cp -R "$tinycc_src/include/." include/
+# Each self-built compiler links the SysV runtime. Its setjmp saves
+# eight words. The Mes header has room for only three.
+cp "$SOURCES/tcc-darwin/headers/setjmp.h" include/
 # Use a relative input name so the ELF FILE symbol is just "tcc.c".
 work=$PWD
 cd "$tinycc_src"
@@ -19,6 +22,7 @@ exec "$cc" -c \
     -DBOOTSTRAP=1 \
     -DHAVE_LONG_LONG=1 \
     -DHAVE_FLOAT=1 \
+    -DHAVE_SETJMP=1 \
     -DTCC_TARGET_X86_64=1 \
     -Dinline= \
     -D'CONFIG_TCCDIR=""' \
