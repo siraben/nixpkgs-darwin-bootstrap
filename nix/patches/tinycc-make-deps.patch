@@ -1,0 +1,98 @@
+--- a/tcc.h
++++ b/tcc.h
+@@ -849,4 +849,7 @@
+     int gen_deps; /* option -MD  */
+     char *deps_outfile; /* option -MF */
++    const char *deps_target; /* -MT or -MQ */
++    int deps_quote;
++    int deps_phony; /* -MP */
+     int option_pthread; /* -pthread option */
+     int argc;
+--- a/libtcc.c
++++ b/libtcc.c
+@@ -1534,4 +1534,7 @@
+     TCC_OPTION_MD,
+     TCC_OPTION_MF,
++    TCC_OPTION_MT,
++    TCC_OPTION_MQ,
++    TCC_OPTION_MP,
+     TCC_OPTION_x,
+     TCC_OPTION_ar,
+@@ -1599,4 +1602,7 @@
+     { "MD", TCC_OPTION_MD, 0},
+     { "MF", TCC_OPTION_MF, TCC_OPTION_HAS_ARG },
++    { "MT", TCC_OPTION_MT, TCC_OPTION_HAS_ARG },
++    { "MQ", TCC_OPTION_MQ, TCC_OPTION_HAS_ARG },
++    { "MP", TCC_OPTION_MP, 0 },
+     { "x", TCC_OPTION_x, TCC_OPTION_HAS_ARG },
+     { "ar", TCC_OPTION_ar, 0},
+@@ -2002,4 +2008,12 @@
+             s->gen_deps = 1;
+             break;
++        case TCC_OPTION_MT:
++        case TCC_OPTION_MQ:
++            s->deps_target = optarg;
++            s->deps_quote = popt->index == TCC_OPTION_MQ;
++            break;
++        case TCC_OPTION_MP:
++            s->deps_phony = 1;
++            break;
+         case TCC_OPTION_MF:
+             s->deps_outfile = tcc_strdup(optarg);
+--- a/tcc.c
++++ b/tcc.c
+@@ -339,4 +339,6 @@
+         if (s->outfile)
+             fclose(s->ppfp);
++        if (!ret && s->gen_deps)
++            gen_makedeps(s, s->outfile ? s->outfile : first_file, s->deps_outfile);
+     } else if (0 == ret) {
+         if (s->output_type == TCC_OUTPUT_MEMORY) {
+--- a/tcctools.c
++++ b/tcctools.c
+@@ -522,4 +522,15 @@
+ /* generate xxx.d file */
+ 
++static void make_name(FILE *out, const char *name)
++{
++    while (*name) {
++        if (*name == ' ' || *name == '\t' || *name == '#')
++            fputc('\\', out);
++        if (*name == '$')
++            fputc('$', out);
++        fputc(*name++, out);
++    }
++}
++
+ ST_FUNC void gen_makedeps(TCCState *s, const char *target, const char *filename)
+ {
+@@ -543,8 +554,24 @@
+         tcc_error("could not open '%s'", filename);
+ 
+-    fprintf(depout, "%s: \\\n", target);
+-    for (i=0; i<s->nb_target_deps; ++i)
+-        fprintf(depout, " %s \\\n", s->target_deps[i]);
+-    fprintf(depout, "\n");
+-    fclose(depout);
++    if (s->deps_target && !s->deps_quote)
++        fputs(s->deps_target, depout);
++    else
++        make_name(depout, s->deps_target ? s->deps_target : target);
++    fputc(':', depout);
++    for (i = 0; i < s->nb_target_deps; i++) {
++        fputs(" \\\n ", depout);
++        make_name(depout, s->target_deps[i]);
++    }
++    fputc('\n', depout);
++
++    /* The first prerequisite is the source. Only headers get empty
++       rules, so a removed include need not exist to rebuild the object. */
++    if (s->deps_phony) {
++        for (i = 1; i < s->nb_target_deps; i++) {
++            make_name(depout, s->target_deps[i]);
++            fputs(":\n", depout);
++        }
++    }
++    if (fclose(depout))
++        tcc_error("could not write '%s'", filename);
+ }

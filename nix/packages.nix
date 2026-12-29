@@ -109,6 +109,7 @@ let
     cd $out
 
     ${phaseDefs.boot-patch}/bin/boot-patch -p1 < ${./patches/tinycc-mes-bootstrap.patch}
+    ${phaseDefs.boot-patch}/bin/boot-patch -p1 < ${./patches/tinycc-make-deps.patch}
     : > config.h
   '';
 

@@ -167,6 +167,7 @@ let
         "sources/tinycc"
         "nix/vendor/tinycc-bootstrappable"
         "nix/patches/tinycc-mes-bootstrap.patch"
+        "nix/patches/tinycc-make-deps.patch"
       ];
     };
     tinycc = stage "darwin-stage0-tinycc" {

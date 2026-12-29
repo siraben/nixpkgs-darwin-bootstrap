@@ -26,11 +26,6 @@ objects=()
 archives=()
 library_dirs=()
 libraries=()
-include_dirs=("$include")
-emit_deps=0
-dep_file=
-dep_target=
-dep_dummy_headers=0
 
 while (($#)); do
   case "$1" in
@@ -61,50 +56,30 @@ while (($#)); do
       explicit_output=1
       shift
       ;;
+    # With -nostdinc all search directories are explicit. Let TinyCC
+    # record the headers it reads, including nested and computed includes.
     -MD|-MMD)
-      emit_deps=1
+      args+=(-MD)
       shift
       ;;
-    -MP)
-      dep_dummy_headers=1
-      shift
-      ;;
-    -MF)
-      emit_deps=1
-      dep_file="$2"
+    -MF|-MT|-MQ)
+      args+=("$1" "$2")
       shift 2
       ;;
-    -MF*)
-      emit_deps=1
-      dep_file="${1#-MF}"
+    -MF*|-MT*|-MQ*)
+      args+=("$1")
       shift
       ;;
-    -MT|-MQ)
-      dep_target="$2"
-      shift 2
-      ;;
-    -MT*|-MQ*)
-      dep_target="${1#-M?}"
-      shift
-      ;;
-    -Wp,-MD,*)
-      emit_deps=1
-      dep_file="${1#-Wp,-MD,}"
-      shift
-      ;;
-    -Wp,-MMD,*)
-      emit_deps=1
-      dep_file="${1#-Wp,-MMD,}"
+    -Wp,-MD,*|-Wp,-MMD,*)
+      args+=(-MD -MF "${1#-Wp,*D,}")
       shift
       ;;
     -I)
       args+=("-I$2")
-      include_dirs+=("$2")
       shift 2
       ;;
     -I*)
       args+=("$1")
-      include_dirs+=("${1#-I}")
       shift
       ;;
     *.c)
@@ -245,77 +220,6 @@ select_archives() {
   done < "$tmp/selected"
 }
 
-add_dependency() {
-  local dep="$1"
-  local existing
-  for existing in "${deps[@]}"; do
-    [ "$existing" = "$dep" ] && return 0
-  done
-  deps+=("$dep")
-}
-
-collect_dependency_headers() {
-  local input line header resolved dir input_dir
-  deps=()
-  for input in "${inputs[@]}"; do
-    test -f "$input" || continue
-    add_dependency "$input"
-    input_dir="$(dirname "$input")"
-    while IFS= read -r line; do
-      case "$line" in
-        *'#include "'*'"'*)
-          header="${line#*#include \"}"
-          header="${header%%\"*}"
-          resolved=
-          if [ -f "$input_dir/$header" ]; then
-            resolved="$input_dir/$header"
-          else
-            for dir in "${include_dirs[@]}"; do
-              if [ -f "$dir/$header" ]; then
-                resolved="$dir/$header"
-                break
-              fi
-            done
-          fi
-          [ -n "$resolved" ] && add_dependency "$resolved"
-          ;;
-      esac
-    done < "$input"
-  done
-}
-
-write_dependency_file() {
-  ((emit_deps)) || return 0
-  [ -n "$dep_file" ] || return 0
-  local target="$dep_target"
-  local dep
-  if [ -z "$target" ]; then
-    if [ -n "$out" ] && ((compile_only)); then
-      target="$out"
-    elif [ "${#inputs[@]}" -eq 1 ]; then
-      target="$(basename "${inputs[0]}")"
-      target="${target%.c}.o"
-    else
-      target="a.out"
-    fi
-  fi
-  mkdir -p "$(dirname "$dep_file")"
-  collect_dependency_headers
-  {
-    printf '%s:' "$target"
-    for dep in "${deps[@]}"; do
-      printf ' %s' "$dep"
-    done
-    printf '\n'
-    if ((dep_dummy_headers)); then
-      for dep in "${deps[@]}"; do
-        [ "$dep" = "${inputs[0]:-}" ] && continue
-        printf '%s:\n' "$dep"
-      done
-    fi
-  } > "$dep_file"
-}
-
 # TinyCC resolves quoted headers from the source directory. Pass it the
 # original file so the caller's directory stays free of header symlinks.
 if ((compile_only || preprocess_only)); then
@@ -326,9 +230,7 @@ if ((compile_only || preprocess_only)); then
     out="${source_base%.c}.o"
     args+=("-o" "$out")
   fi
-  "$tools/tcc-boot3" "${args[@]}" -I"$include" "${inputs[@]}" "${objects[@]}"
-  write_dependency_file
-  exit 0
+  exec "$tools/tcc-boot3" "${args[@]}" -I"$include" "${inputs[@]}" "${objects[@]}"
 fi
 
 if ((${#inputs[@]} == 0 && ${#objects[@]} == 0 && ${#archives[@]} == 0)); then
@@ -386,4 +288,3 @@ mkdir "$tmp/signed"
 mv "$tmp/program" "$tmp/signed/${out##*/}"
 "$tools/sign" "$tmp/signed/${out##*/}"
 mv -f "$tmp/signed/${out##*/}" "$out"
-write_dependency_file

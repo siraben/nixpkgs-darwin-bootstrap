@@ -2,7 +2,7 @@ source = https://gitlab.com/janneke/tinycc
 branch = mes-0.28
 rev = bb3a5029420c79220b7794ae45b728274661d752
 
-The files here are upstream sources. The build applies the Darwin changes
-from nix/patches/tinycc-mes-bootstrap.patch with the seed-built patcher.
+The build applies tinycc-mes-bootstrap.patch and tinycc-make-deps.patch
+from nix/patches with the seed-built patcher. Keep upstream files unchanged.
 The upstream configure probe conftest.c and the Windows header link are
 unused on Darwin and omitted from this tree.

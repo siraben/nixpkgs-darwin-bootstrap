@@ -30,12 +30,16 @@ printf '#error read host header\n' > ambient/stdio.h
 printf '#include <stdio.h>\nint main(void) { return 42; }\n' > include-test.c
 CPATH="$PWD/ambient" C_INCLUDE_PATH="$PWD/ambient" "$cc" -c include-test.c -o include-test.o
 printf '#define LOCAL 40\n' > 'src dir/local.h'
-printf '#define OTHER 2\n' > include/value.h
+printf '#include "other.h"\n' > include/value.h
+printf '#define OTHER 2\n' > include/other.h
 printf '#include "local.h"\n#include "value.h"\nint two(void) { return LOCAL+OTHER; }\n' > 'src dir/two.c'
 printf 'int two(void); int one(void) { return two(); }\n' > one.c
 printf 'int missing(void); int unused(void) { return missing(); }\n' > unused.c
 printf 'int one(void); int main(void) { return one(); }\n' > main.c
-"$cc" -o two.o -c -I include 'src dir/two.c'
+"$cc" -o two.o -c -I include -MD -MF two.d -MP -MT two.lo 'src dir/two.c'
+grep -q '^two.lo:' two.d
+grep -Fxq 'src\ dir/local.h:' two.d
+grep -Fxq 'include/other.h:' two.d
 "$cc" -c one.c
 "$cc" -c unused.c
 test ! -e local.h
