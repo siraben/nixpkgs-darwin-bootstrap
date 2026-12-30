@@ -67,6 +67,14 @@ configuration, installation and the compiler test. The command took
 in the original [linker configuration](#llvm-target-selection-on-30-december-2026).
 Verifying the 100 store outputs through LLVM took another 18.73 s.
 
+That Clang built the runtimes for both targets. Each Nix job used
+three cores. The C++ times include the shared library exception test.
+
+| From the Nix-built Clang | Intel | Arm |
+| --- | ---: | ---: |
+| compiler-rt builtins and profiling | 50.15 s | 54.79 s |
+| libunwind, libc++abi and libc++ | 230.62 s | 102.42 s |
+
 For an early test of the handoff we supplied Clang, LLD, Python and
 CMake from a separate build. Nix ran two jobs with three cores each.
 The runtime builds overlapped. The wall time from the start of the

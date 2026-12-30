@@ -36,6 +36,13 @@ can pass before its last compiler has been built.
   The [store audit](../scripts/inspect-darwin-stdenv.py) verified all
   40 ordinary builds and 60 fixed outputs through LLVM. This build
   predates the change to keep just the Mach-O linker.
+* **Runtimes built by that Clang.** Nix built compiler-rt, libunwind
+  and libc++ with libc++abi for both targets. On each architecture a
+  client loaded a Mach-O bundle with `dlopen`. A worker caught a C++
+  exception thrown from the bundle. Cleanup ran first in the bundle,
+  then in the caller and finally in a thread-local destructor.
+  `llvm-dwarfdump` verified the debug information for the client and
+  bundle. `llvm-symbolizer` found the source line for the entry point.
 * **From a separately built Clang.** We used the seed GCC chain to
   build Clang and LLD 21.1.8 outside Nix. We supplied these tools,
   Python and CMake to Nix as local inputs to test the later steps.
