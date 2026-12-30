@@ -20,12 +20,21 @@ let
     export NM=${nm}/bin/nm STRIP=false BOOT_PATCH=${seed.tools}/bin/boot-patch
   '';
 
+  # The shared recipes save logs, member lists and test programs for
+  # a local replay. Parallel Make records the order of jobs and the
+  # temporary directory. Leave these records in the build tree.
+  keepBuildRecords = ''
+    mv "$out/share/darwin-bootstrap" build-records
+    rmdir "$out/share"
+  '';
+
   runtime = stage1.stdenv.mkDerivation {
     name = "darwin-seed-libgcc-${version}";
     buildCommand = ''
       ${tools}
       "$BASH" ${../../scripts/build-gcc46-libgcc.sh} \
           macho ${gcc} ${tcc} "$out" ${version} ${../patches/gcc-modern/darwin-unwind.patch}
+      ${keepBuildRecords}
     '';
   };
 
@@ -38,6 +47,7 @@ let
           ${runtime} ${tcc}/include/tcc-darwin-bootstrap ${version} ${sdk.sdkroot} \
           ${../../scripts/build-gcc46-libstdcxx.sh} ${../scripts/gcc-4.6/macho-driver.sh}
       source ${./check-runtime.sh}
+      ${keepBuildRecords}
     '';
   };
 in
