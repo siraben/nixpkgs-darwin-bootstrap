@@ -1,17 +1,26 @@
 # Retain Nixpkgs' seven Darwin stages and their bootstrap assertions.
 # Supply the tools and SDK before the first stage creates its wrappers.
-{ nixpkgs, seed }:
+{
+  nixpkgs,
+  seed,
+  system ? "x86_64-darwin",
+  seedNixpkgs ? nixpkgs,
+}:
 let
-  system = "x86_64-darwin";
-  early = import ../darwin-seed.nix { inherit nixpkgs; };
+  early = import ../darwin-seed.nix { nixpkgs = seedNixpkgs; };
   source = seed.seed-sdk-source;
   sdk = seed.seed-apple-sdk;
   headers = seed.seed-libcxx-headers;
+  libcxxVersion =
+    if system == "aarch64-darwin" then "22.1.6+apple-sdk-27.0" else "21.1.6+apple-sdk-26.4";
   bootstrapFiles = {
     bootstrapTools = seed.seed-bootstrap-tools;
     unpack = seed.seed-bootstrap-unpack;
   };
-  fetch = import ./fetch.nix { inherit (early) stdenv; };
+  fetch = import ./fetch.nix {
+    inherit (early) stdenv;
+    xz = seed.seed-xz;
+  };
 
   # Adapt the internal package sets. Changes to the final package set
   # arrive too late to affect the first compiler wrapper.
@@ -73,7 +82,7 @@ let
                   darwin = original.darwin.overrideScope (
                     _: previous: {
                       libcxx =
-                        assert previous.libcxx.version == "21.1.6+apple-sdk-26.4";
+                        assert previous.libcxx.version == libcxxVersion;
                         previous.libcxx.overrideAttrs { src = headers; };
                     }
                   );

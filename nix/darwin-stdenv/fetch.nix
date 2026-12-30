@@ -1,7 +1,7 @@
 # Keep Nixpkgs' fixed output names and hashes. Nix can fetch a file
 # directly when its hash covers the download. For a tree or an edited
 # patch, check the transport bytes and the final result separately.
-{ stdenv }:
+{ stdenv, xz }:
 let
   inherit (import ./sources.nix) pins download;
 
@@ -17,10 +17,31 @@ let
     else
       "https://raw.githubusercontent.com/chipp/gnu-config/${builtins.elemAt config 1}/${builtins.head config}";
 
+  # Debian distributes the ten UnZip patches in one source archive.
+  # Keep each normalized patch as a separate checked Nixpkgs output.
+  unzipPatches = stdenv.mkDerivation {
+    name = "darwin-seed-unzip-patches";
+    src = (builtins.head (builtins.filter (p: p.format == "unzip") (builtins.attrValues pins))).file;
+    allowedReferences = [ ];
+    buildCommand = ''
+      set -o pipefail
+      ${xz}/bin/xz -dc "$src" | tar xf - debian/patches
+      mv debian/patches "$out"
+    '';
+  };
+
   transform =
     drv: url:
     let
-      pin = pins.${url} or (throw "unrecorded Darwin source: ${url}");
+      debian = builtins.match "https://sources[.]debian[.]org/data/main/u/unzip/6[.]0-31/debian/patches/([-a-z0-9.]+[.]patch)" url;
+      pin =
+        if debian != null then
+          {
+            format = "unzip";
+            file = "${unzipPatches}/${builtins.head debian}";
+          }
+        else
+          pins.${url} or (throw "unrecorded Darwin source: ${url}");
       archive = pin.format == "tar";
       raw = pin.file;
     in

@@ -1,9 +1,11 @@
-# Reproduce fetchpatch for the six pinned diffs. Each starts with Git
-# headers, lists paths in order and needs no timestamp or function names.
-# The final hash still comes from the Nixpkgs recipe.
+# Keep the file headers and hunks selected by the pinned fetchpatch
+# recipes. The caller verifies each normalized patch against Nixpkgs.
+# Debian diffs start with a mail header instead of a Git file record.
+package == "unzip" && /^--- a\// { emit = header = 1 }
 /^diff --git / {
     emit = 0
     path = substr($3, 3)
+    if (package == "tcl") emit = path == "unix/tcl.m4" || path == "unix/configure.ac"
     if (package == "cups") emit = path != "CHANGES.md"
     if (package == "sqlite") emit = path == "test/testrunner.tcl"
     if (package == "locale") emit = path ~ /^(colldef|mklocale)\//
@@ -11,6 +13,8 @@
     next
 }
 !emit { next }
+# The Tcl mirror renamed configure.in after the patch was pinned.
+header && package == "tcl" { sub(/configure[.]ac$/, "configure.in") }
 header && /^--- / {
     # Apple's update deleted colldef and mklocale. Nixpkgs reverses
     # those deletions so the older tools can use the original files.
