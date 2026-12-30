@@ -85,7 +85,7 @@ let
 in
 assert pkgs.stdenv.name == "bootstrap-stage0-stdenv-darwin";
 {
-  inherit bootstrapFiles;
+  inherit bootstrapFiles seed;
   inherit (pkgs) stdenv;
   bzip2 = pkgs.stdenv.mkDerivation {
     pname = "bzip2";

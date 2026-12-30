@@ -6,7 +6,7 @@ let
   early = import ../darwin-seed-stage1.nix { inherit nixpkgs; };
   target = lib.systems.elaborate "aarch64-darwin";
   tools = import ./tools.nix {
-    inherit (early) stdenv;
+    stage1 = early;
     inherit nixpkgs seed target;
     compilerRT = runtime.compiler-rt;
   };

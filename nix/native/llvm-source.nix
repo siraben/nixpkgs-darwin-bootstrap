@@ -2,7 +2,7 @@
 # already pins the full Git archive for LLVM's later rebuild.
 { stage1 }:
 let
-  seed = import ../stage0 { system = "x86_64-darwin"; };
+  inherit (stage1) seed;
   inherit (import ../darwin-stdenv/sources.nix) pins;
   version = "21.1.8";
   url = "https://github.com/llvm/llvm-project/archive/llvmorg-${version}.tar.gz";

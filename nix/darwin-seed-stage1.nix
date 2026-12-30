@@ -3,8 +3,9 @@
 { nixpkgs }:
 let
   system = "x86_64-darwin";
-  inherit (import ./darwin-seed.nix { inherit nixpkgs; }) bootstrapFiles;
-  seed = import ./stage0 { inherit system; };
+  # Keep the C tools, the unpack script and each later use of boot-patch
+  # on the same path back to hex0.
+  inherit (import ./darwin-seed.nix { inherit nixpkgs; }) bootstrapFiles bzip2 seed;
 
   # Expose the first stage's driver and archive tools to Nixpkgs. The
   # driver resolves its own symlink to find the bootstrap headers.
@@ -71,6 +72,7 @@ let
 in
 {
   inherit (pkgs) stdenv;
+  inherit bzip2 seed;
 
   # Compile the pinned wrapper helper exactly as Nixpkgs does. Compare
   # its NUL-delimited output with the earlier M2 implementation.

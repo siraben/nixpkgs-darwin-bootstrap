@@ -2,7 +2,7 @@
 # dispatches to Clang by default, which would introduce a bootstrap cycle.
 { stage1 }:
 let
-  seed = import ../stage0 { system = "x86_64-darwin"; };
+  inherit (stage1) seed;
   inherit (import ../darwin-stdenv/sources.nix) pins;
   version = "1010.6";
   url = "https://github.com/apple-oss-distributions/cctools/archive/cctools-${version}.tar.gz";

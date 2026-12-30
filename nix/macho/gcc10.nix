@@ -11,7 +11,7 @@
   source,
 }:
 let
-  seed = import ../stage0 { system = "x86_64-darwin"; };
+  inherit (stage1) seed;
   version = (import ../sources.nix).gcc10Version;
 in
 stage1.stdenv.mkDerivation {

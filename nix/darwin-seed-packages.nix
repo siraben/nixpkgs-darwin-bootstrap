@@ -9,7 +9,7 @@ let
   assembler = import ./macho/assembler.nix { inherit stage1; };
   linker = import ./macho/linker.nix { inherit stage1; };
   nm = import ./macho/nm.nix { inherit assembler stage1; };
-  bzip2 = (import ./darwin-seed.nix pin).bzip2;
+  inherit (stage1) bzip2;
   xz = import ./xz { inherit stage1; };
   findutils = import ./findutils { inherit stage1; };
   tools = {
@@ -87,8 +87,7 @@ let
   };
   wrapped = import ./macho/native-stdenv.nix { inherit nixpkgs stage1 packages; };
   programs = import ./native/tools.nix {
-    inherit nixpkgs;
-    inherit (stage1) stdenv;
+    inherit nixpkgs stage1;
     seed = packages;
     target = stage1.stdenv.hostPlatform;
     compilerRT = native.compiler-rt;

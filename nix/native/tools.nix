@@ -2,7 +2,7 @@
 # programs on the build Mac, starting with a full Bash.
 {
   nixpkgs,
-  stdenv,
+  stage1,
   seed,
   target,
   compilerRT,
@@ -10,7 +10,8 @@
 let
   inherit (seed) seed-llvm seed-apple-sdk seed-build-tools;
   inherit (target) darwinArch;
-  source = (import ../stage0 { }).bash;
+  inherit (stage1) stdenv;
+  source = stage1.seed.bash;
   build =
     attrs:
     stdenv.mkDerivation (

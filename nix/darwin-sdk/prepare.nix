@@ -7,7 +7,7 @@
 }:
 let
   inherit (stage1) stdenv;
-  seed = import ../stage0 { system = "x86_64-darwin"; };
+  inherit (stage1) seed;
   apple = nixpkgs + "/pkgs/by-name/ap/apple-sdk";
   asset = file: builtins.path { path = apple + "/${file}"; };
   read = file: builtins.readFile (apple + "/${file}");

@@ -1,7 +1,7 @@
 # The release tarball contains the gnulib revision used by live-bootstrap.
 { stage1 }:
 let
-  seed = import ../stage0 { system = "x86_64-darwin"; };
+  inherit (stage1) seed;
 in
 stage1.stdenv.mkDerivation {
   pname = "darwin-seed-findutils";

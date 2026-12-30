@@ -9,7 +9,7 @@
   sdk,
 }:
 let
-  seed = import ../stage0 { system = "x86_64-darwin"; };
+  inherit (stage1) seed;
   gcc = "${seed.gcc46-frontends}/gcc46-all-gcc";
   tcc = "${seed.cc}/tcc-darwin-cc-root";
   version = (import ../sources.nix).gcc46Version;

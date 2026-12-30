@@ -7,7 +7,7 @@
   version ? "26.4",
 }:
 let
-  seed = import ../stage0 { };
+  inherit (stage1) seed;
   releases = {
     "26.4" = {
       sdk = "26.5";
