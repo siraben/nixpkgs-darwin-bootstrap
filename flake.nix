@@ -86,6 +86,11 @@
             seed-nm = nm;
             seed-ld = linker;
             seed-libgcc = nativeGcc.runtime;
+            seed-gcc10-source = import ./nix/macho/gcc-source.nix {
+              inherit stage1;
+              version = (import ./nix/sources.nix).gcc10Version;
+              archive = (import ./nix/sources.nix).gcc10Tarball;
+            };
             seed-gcc46 = nativeGcc.compiler;
             seed-sdk-source = source;
             seed-libcxx-headers = import ./nix/darwin-sdk/libcxx.nix {

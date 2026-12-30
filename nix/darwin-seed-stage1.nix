@@ -121,6 +121,32 @@ in
     allowedReferences = [ ];
   };
 
+  # GCC's release archives need a streaming decoder with CRC64. Keep
+  # the SDK reader's single-block library independent of this executable.
+  xzminidec = pkgs.stdenv.mkDerivation {
+    pname = "xzminidec";
+    version = builtins.substring 0 7 xzRev;
+    src = (import ./archives.nix)."${xzRev}.tar.gz";
+    sourceRoot = "xz-embedded-${xzRev}/userspace";
+    inherit unpackPhase;
+    dontConfigure = true;
+    makeFlags = [
+      "CC=cc"
+      "CFLAGS="
+      "BCJ_CPPFLAGS="
+    ];
+    preBuild = ''
+      makeFlagsArray+=("CPPFLAGS=-DXZ_USE_CRC64 -DXZ_DEC_CONCATENATED -DXZ_DEC_DYNALLOC")
+    '';
+    buildFlags = [ "xzminidec" ];
+    installPhase = ''
+      mkdir -p "$out/bin"
+      cp xzminidec "$out/bin/"
+    '';
+    dontFixup = true;
+    allowedReferences = [ ];
+  };
+
   # PBZX carries independent LZMA2 streams. Each block supplies its own
   # output size, so use the single-call decoder and its CRC32 frame checks.
   xz-embedded = pkgs.stdenv.mkDerivation {
