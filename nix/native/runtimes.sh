@@ -43,11 +43,11 @@ make -C build -j"$NIX_BUILD_CORES" install-unwind install-unwind-headers \
 
 # Throw across a dylib boundary on a second thread. Check both the
 # recorded library paths and the signatures before running the client.
-cat >exception.cc <<'EOF_CXX'
+cat > exception.cc << 'EOF_CXX'
 #include <stdexcept>
 void raise_exception() { throw std::runtime_error("darwin"); }
 EOF_CXX
-cat >client.cc <<'EOF_CXX'
+cat > client.cc << 'EOF_CXX'
 #include <filesystem>
 #include <stdexcept>
 #include <string>
@@ -76,11 +76,11 @@ link() {
 link -dynamiclib exception.cc -install_name "$PWD/libexception.dylib" -o libexception.dylib
 link client.cc ./libexception.dylib -o client
 for file in "$out"/lib/*.1.dylib libexception.dylib client; do
-    llvm-otool -l "$file" >commands
+    llvm-otool -l "$file" > commands
     grep -q LC_CODE_SIGNATURE commands
 done
-llvm-otool -L client >libraries
+llvm-otool -L client > libraries
 grep -Fq "$out/lib/libc++.1.dylib" libraries
-llvm-otool -L "$out/lib/libc++.dylib" >libraries
+llvm-otool -L "$out/lib/libc++.dylib" > libraries
 grep -Fq "$out/lib/libunwind.1.dylib" libraries
 ./client
