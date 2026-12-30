@@ -7,7 +7,7 @@
   version ? "26.4",
 }:
 let
-  inherit (stage1) seed;
+  inherit (stage1) seed seedTag;
   releases = {
     "26.4" = {
       sdk = "26.5";
@@ -36,7 +36,9 @@ let
   };
 in
 stage1.stdenv.mkDerivation {
-  pname = "darwin-seed-libcxx-headers";
+  # Fixed outputs keep their store paths when their builders change.
+  # A fresh timing run must exercise the new SDK reader and patcher too.
+  pname = "darwin-seed-libcxx-headers" + (if seedTag == "" then "" else "-${seedTag}");
   inherit version;
   allowedReferences = [ ];
   preferLocalBuild = true;

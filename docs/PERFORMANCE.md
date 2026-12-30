@@ -37,9 +37,10 @@ Read `cache.tsv` alongside `stages.tsv`. A stage includes any missing
 prerequisites. A cached result measures reuse.
 
 Use `MODE=fresh` to time the chain from hex0 again. The harness gives
-the same verified seed a new store name. All its consumers rebuild,
-while pinned downloads can stay in the store. Each invocation chooses
-a new name, including on Arm. To time both targets with one Intel
+the same verified seed a new store name. It also renames the fixed
+output containing the libc++ headers and stubs, so the SDK reader
+runs again. Pinned downloads can stay in the store. Each invocation
+chooses a new name, including on Arm. To time both targets with one Intel
 compiler, run in `build` mode with the Intel list first. Use
 `MODE=rebuild` to ask Nix to compare each stage with its existing output.
 

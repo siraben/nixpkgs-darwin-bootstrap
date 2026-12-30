@@ -75,7 +75,7 @@ let
 in
 {
   inherit (pkgs) stdenv;
-  inherit bzip2 seed;
+  inherit bzip2 seed seedTag;
 
   # Compile the pinned wrapper helper exactly as Nixpkgs does. Compare
   # its NUL-delimited output with the earlier M2 implementation.
