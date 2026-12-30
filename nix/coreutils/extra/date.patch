@@ -1,0 +1,65 @@
+--- lib/getdate.c
++++ lib/getdate.c
+@@ -2229,2 +2229,25 @@
+ 
++  /* Parse the integer Unix timestamps used by SOURCE_DATE_EPOCH.
++     strtol in the bootstrap libc does not diagnose overflow.  */
++  if (*p == '@')
++    {
++      long seconds = 0;
++      int negative = *++p == '-';
++      if (negative || *p == '+')
++        p++;
++      if (!ISDIGIT (*p))
++        return -1;
++      while (ISDIGIT (*p))
++        {
++          int digit = *p++ - '0';
++          if (seconds > (LONG_MAX - digit) / 10)
++            return -1;
++          seconds = seconds * 10 + digit;
++        }
++      while (*p == ' ' || *p == '\t' || *p == '\n')
++        p++;
++      Start = negative ? -seconds : seconds;
++      return *p || !localtime (&Start) ? -1 : Start;
++    }
++
+   pc.input = p;
+--- src/date.c
++++ src/date.c
+@@ -45,2 +45,5 @@
+ 
++/* The bootstrap libc uses UTC throughout.  */
++char *tzname[] = { "UTC", "UTC" };
++
+ static void show_date (const char *format, struct timespec when);
+@@ -118,7 +121,6 @@
+ Usage: %s [OPTION]... [+FORMAT]\n\
+-  or:  %s [-u|--utc|--universal] [MMDDhhmm[[CC]YY][.ss]]\n\
+ "),
+-	      program_name, program_name);
++	      program_name);
+       fputs (_("\
+-Display the current time in the given FORMAT, or set the system date.\n\
++Display the current time in the given FORMAT. Use @SECONDS for Unix timestamps.\n\
+ \n\
+@@ -135,4 +137,4 @@
+   -R, --rfc-822             output RFC-822 compliant date string\n\
+-  -s, --set=STRING          set time described by STRING\n\
+-  -u, --utc, --universal    print or set Coordinated Universal Time\n\
++  -s, --set=STRING          unavailable in this bootstrap build\n\
++  -u, --utc, --universal    print Coordinated Universal Time\n\
+ "), stdout);
+@@ -462,10 +464,2 @@
+       if (set_date)
+-	{
+-	  /* Set the system clock to the specified date, then regardless of
+-	     the success of that operation, format and print that date.  */
+-	  if (settime (&when) != 0)
+-	    {
+-	      error (0, errno, _("cannot set date"));
+-	      status = 1;
+-	    }
+-	}
++	error (EXIT_FAILURE, 0, _("cannot set the system clock"));

@@ -17,13 +17,18 @@ ln -s readlink "$out/bin/realpath"
 build_coreutil ln "${paths[@]}" relative.c \
     lib/{addext,argmatch,backupfile,dirname,isdir,quote,rpmatch,same,stpcpy,stripslash,yesno,xstrdup}.c
 
+# Only the C locale is available. Its collation order is bytewise.
+build_coreutil comm -Dstrcoll=strcmp lib/{hard-locale,linebuffer,memcoll,xmemcoll}.c
 build_coreutil cut lib/{getstr,quote,xstrdup}.c
 build_coreutil head "${count[@]}"
 build_coreutil tail "${count[@]}" \
     lib/{argmatch,memrchr,offtostr,quote,xnanosleep,xstrtod,xstrtoul}.c
 # Coreutils 5.0 includes both the generated date parser and nstrftime.
 # The earlier touch omits the parser to keep the compiler path small.
-build_coreutil touch lib/{argmatch,getdate,posixtm,posixver,quote}.c
+dates=(lib/{argmatch,getdate,posixtm,posixver,quote}.c)
+build_coreutil touch "${dates[@]}"
+build_coreutil date "${dates[@]}" -Dmy_strftime=nstrftime -DHAVE_TZNAME=1 \
+    lib/{getline,getstr,gettime,strftime}.c
 build_coreutil stat -Dmy_strftime=nstrftime lib/{file-type,filemode,quote,strftime,xreadlink,xstrdup}.c
 build_coreutil cp src/{copy,cp-hash}.c \
     lib/{acl,addext,argmatch,backupfile,basename,dirname,euidaccess,full-write,hash,hash-pjw}.c \

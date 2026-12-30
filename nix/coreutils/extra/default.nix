@@ -18,7 +18,7 @@ stage1.stdenv.mkDerivation {
     cp ${./mktemp.c} mktemp.c
     cp ${./relative.c} relative.c
     for patch in ${../../patches/coreutils-hash-no-float.patch} \
-        ${./cp.patch} ${./cut.patch} ${./head.patch} \
+        ${./cp.patch} ${./cut.patch} ${./date.patch} ${./head.patch} \
         ${./paths.patch} ${./stat.patch} ${./tail.patch}; do
         ${seed.tools}/bin/boot-patch -s "$patch"
     done
@@ -52,6 +52,13 @@ stage1.stdenv.mkDerivation {
     touch --date "$(stat --printf '%y' original)" rewritten
     stat --printf '%Y' rewritten > actual
     printf %s 951827696 | cmp - actual
+
+    # Perl timestamps config.over from the source epoch, then compares
+    # the compiler's preprocessor symbols with its own list.
+    test "$(date -d @951827696)" = 'Tue Feb 29 12:34:56 UTC 2000'
+    printf 'A\nB\n' > names
+    printf 'B\nC\n' | comm -13 names - > actual
+    printf 'C\n' | cmp - actual
 
     test -d "$(mktemp -d)"
     test -f "$(mktemp configure.mtime.reference.XXXXXX)"
