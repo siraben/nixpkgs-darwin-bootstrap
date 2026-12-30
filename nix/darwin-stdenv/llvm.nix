@@ -1,0 +1,39 @@
+# Each LLVM component normally has a separate store copy of part of
+# the release. Do that selection when unpacking the consumer instead.
+# The same project can then be built twice from one checked archive.
+{
+  lib,
+  llvm,
+  withRuntimes,
+}:
+let
+  source = llvm.callPackage ({ monorepoSrc }: monorepoSrc) { };
+  projects = [
+    "tblgen"
+    "libllvm"
+    "libclang"
+  ]
+  ++ lib.optionals withRuntimes [
+    "compiler-rt-no-libc"
+    "compiler-rt-libc"
+  ];
+
+  # The Nixpkgs scripts choose the projects and place Polly under llvm/tools.
+  # Preserve store timestamps for the SOURCE_DATE_EPOCH hook.
+  copy = builtins.replaceStrings [ "cp -r " ] [ "cp -r --preserve=timestamps " ];
+  unpack =
+    package:
+    package.overrideAttrs (old: {
+      src = source;
+      unpackPhase = ''
+        runHook preUnpack
+        (
+          out="$PWD/${source.name}"
+          ${copy old.src.buildCommand}
+        )
+        chmod -R u+w -- "$sourceRoot"
+        runHook postUnpack
+      '';
+    });
+in
+llvm.overrideScope (_: previous: lib.genAttrs projects (name: unpack previous.${name}))

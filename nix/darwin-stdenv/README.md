@@ -119,6 +119,16 @@ Arm recipe removes mail headers. Both use the same source archive.
 Nix reuses fixed outputs already in the store. Use a clean store to
 test each builder.
 
+## Keeping one LLVM source tree
+
+TableGen, LLVM, Clang and compiler-rt use different parts of the same
+release. Nixpkgs normally makes a separate store copy of each selection
+before unpacking it in another build directory. Instead, [run the same
+copy commands](llvm.nix) during each component's unpack phase. This
+keeps the project layout, including Polly under `llvm/tools`, and
+preserves source timestamps. The build still needs space for its own
+writable tree.
+
 ## What the comparison establishes
 
 The counts include each stdenv itself. Both routes keep the seven
@@ -126,8 +136,8 @@ stages of the corresponding Nixpkgs revision.
 
 | Target | Stock derivations | With seed tools | Stock fixed outputs with the same path, hash and mode |
 | --- | ---: | ---: | ---: |
-| Intel | 505 | 640 | 142 of 153 |
-| Apple silicon | 516 | 683 | 158 of 169 |
+| Intel | 505 | 633 | 142 of 153 |
+| Apple silicon | 516 | 676 | 158 of 169 |
 
 On each target, 11 fixed outputs change. They supply the stock bootstrap
 files, SDK extractions, cpio, pbzx and patchutils. The new graph counts

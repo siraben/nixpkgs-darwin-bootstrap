@@ -7,6 +7,7 @@
 }:
 let
   source = seed.seed-sdk-source;
+  llvmName = if system == "aarch64-darwin" then "llvmPackages_23" else "llvmPackages_21";
   sdk = seed.seed-apple-sdk;
   headers = seed.seed-libcxx-headers;
   libcxxVersion =
@@ -83,6 +84,13 @@ let
                   gmp = (original.gmp or super.gmp).overrideAttrs (old: {
                     patches = (old.patches or [ ]) ++ [ ./gmp-alt-entry.patch ];
                   });
+                }
+                // upstream.lib.optionalAttrs (xclang || stdenv.name == "bootstrap-stage3-stdenv-darwin") {
+                  ${llvmName} = import ./llvm.nix {
+                    inherit (upstream) lib;
+                    llvm = original.${llvmName} or super.${llvmName};
+                    withRuntimes = xclang;
+                  };
                 }
                 // upstream.lib.optionalAttrs xclang {
                   darwin = original.darwin.overrideScope (
