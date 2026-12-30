@@ -13,9 +13,11 @@ paths for this invocation. The audit and log monitor run outside the build.
 
 ```sh
 scripts/audit-stage0.py gcc46
+scripts/audit-stage0.py bash
+scripts/audit-stage0.py file-tools
 log=$(mktemp -d)
 scripts/guard-build.py --report "$log/guard.tsv" -- \
-    scripts/nix-stage0.sh gcc46 coreutils -L --max-jobs 1 --cores 4
+    scripts/nix-stage0.sh gcc46 bash file-tools -L --max-jobs 1 --cores 4
 ```
 
 On Apple silicon the Intel programs run under Rosetta. For a shorter
@@ -38,12 +40,22 @@ column for the execution order and its second for the Nix derivation.
 | `gcc46-frontends` | 46–48 | GCC 4.6 C and C++ front ends and drivers |
 | `gcc46` | 49–52b | Bootstrap libgcc, G++ and static libstdc++ |
 
-Two branches feed Nixpkgs directly. M2-Planet builds
-`expand-response-params` before Mes. Make and TinyCC build
-[Coreutils](../coreutils) alongside the text tools. The
-[stdenv experiment](../darwin-stage0.nix) selects these programs by
-name. Adding a stage's entire `bin` would also bring its earlier
-compiler onto the search path.
+Several tools can build without waiting for GCC. M2-Planet builds
+`expand-response-params` before Mes. Once TinyCC has built Make, the
+[graph](default.nix) splits again.
+
+| Output | What the preceding tools make possible |
+| --- | --- |
+| [`coreutils`](../coreutils) | Make and TinyCC build 61 Coreutils programs. |
+| [`byacc`](../byacc) | Gawk regenerates the Berkeley Yacc parser skeleton. |
+| [`bash`](../bash) | Berkeley Yacc generates the parser for a noninteractive Bash 5.3.20. |
+| [`file-tools`](../file-tools) | gzip and tar unpack a test archive. cmp and diff check the result. |
+
+The [Nixpkgs wrapper test](../darwin-stage0.nix) uses the response-file
+helper on both architectures. On Intel it also selects Make, Coreutils
+and text utilities by name. Adding a stage's entire `bin` directory
+would put its earlier compiler on the search path. The test still uses
+the Nixpkgs shell, compiler and SDK.
 
 The [builder](builder.sh) checks for conflicts when two parents supply
 the same path. It keeps the inputs needed by later stages and discards

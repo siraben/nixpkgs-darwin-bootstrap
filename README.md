@@ -13,13 +13,14 @@ M2-Planet and a tool used by Nixpkgs' compiler wrapper.
 | Build | Starting point | Endpoint |
 | --- | --- | --- |
 | [Shell](build.sh) | 4,096-byte Intel hex0 | GCC 10.5.0 C compiler and core libgcc |
-| [Nix before stdenv](nix/stage0) | The same Intel seed | GCC 4.6.4 C and C++, Make, Coreutils and text tools |
+| [Nix before stdenv](nix/stage0) | The same Intel seed | GCC 4.6.4 C and C++, Make, Bash, Coreutils, text and archive tools |
 | [Nix with Nixpkgs](nix/packages.nix) | The Intel stages above | GCC 10, GCC 16.2.0, a rebuild with GCC 16 and a GNU Hello comparison |
 | [Native Apple silicon](nix/stage0/aarch64) | 34,656-byte arm64 hex0 | M2-Planet and `expand-response-params` |
 
-The table lists the build targets. See [the build log](docs/STATUS.md)
-for verified results. The Nixpkgs integration still depends on its
-bootstrap tools and SDK.
+The table lists the build targets. The [verification log](docs/STATUS.md)
+identifies which revisions passed. The last complete signed shell run
+took [55 minutes on an M1 Pro](docs/PERFORMANCE.md). The Nixpkgs
+integration still depends on its binary bootstrap tools and SDK.
 
 ## Build and run a C program
 
@@ -139,7 +140,9 @@ scripts/guard-build.py --report "$log/hello.tsv" -- \
 
 [The comparison](nix/gnu-hello.nix) builds GNU Hello 2.12.3 with both
 passes of GCC 16. The second compiler uses separately built GMP, MPFR,
-MPC and ISL. The two executables must agree byte for byte. The Nixpkgs
+MPC and ISL. The two executables must agree byte for byte and match the
+recorded bootstrap hash. That hash is from the GCC 15 run. The GCC 16
+comparison still needs [verification](docs/STATUS.md). The Nixpkgs
 default GCC has its own baseline because its wrapper and flags differ.
 The flake default is the second compiler, `gcc-latest-strict`.
 

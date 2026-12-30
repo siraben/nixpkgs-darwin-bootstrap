@@ -1,5 +1,8 @@
 # Reconstructed proposal-final
 
+> This reconstruction records the November 2026 proposal. See
+> [the verification log](STATUS.md) for later runs.
+
 ## Base and preserved work
 
 The remote has no `master` branch. `proposal-final` is based on `origin/main`

@@ -1,34 +1,45 @@
-# Shell-track status log
+# Darwin bootstrap verification
 
-> CURRENT LAYOUT NOTE (2026-07): this file is an append-only chronological
-> log; entries cite paths as they existed when written.  The shell track
-> lived under `bake/` until 2026-07 and now sits at the repo root: read
-> `bake/steps/` as `steps/`, `bake/sources/` as `sources/`, `bake/scripts/`
-> as `scripts/`, and `bake/target/` as `target/`.  The TinyCC wrapper + awk
-> are `sources/tcc-darwin/{tcc-darwin-cc.sh,synth-inject.awk}`; the archiver
-> is `scripts/boot-ar` backed by chain-built C `sources/tools/boot-ar.c`;
-> committed shell-track patches are applied by chain-built
-> `sources/tools/boot-patch.c` from step 14b;
-> there are 64 numbered step scripts in `steps/` (01–55 plus 44b–g, 52b,
-> 53b).  "Blocked"/"one remaining blocker" sections below pre-date the
-> gcc-4.6 + gcc-10 resolution and are superseded.
+## 29 December 2026
 
-A no-Nix, no-bootstrap-tools Darwin chain that builds, from a 4 KB
-Mach-O seed:
+The last complete signed shell run was at `721d791`. All 57 steps
+passed from a [committed source archive](../scripts/package-source.py)
+on an Apple M1 Pro running the Intel programs under Rosetta. GCC 10.5.0
+built a 120-member core `libgcc.a`. The [goal test](../scripts/gcc10-goal-test.sh)
+ran recursion and signed and unsigned 128-bit division. Both programs
+returned 7. The link map showed `_divdi3.o` and `_udivdi3.o` from the
+bootstrap archive.
 
-```
-hex0 → hex1 → hex2 → catm → M0 → macho-patcher → cc-arch → M2
-→ blood-elf → M1-0 → hex2-1 → M1 → hex2 → kaem → M2-Planet
-→ mes-source → mes-m2 → nyacc → mescc-trivial
-→ libmescc → libc → libc+tcc
-→ tcc → tcc-self → tcc-boot1 → tcc-boot2 → tcc-boot3
-→ tcc-darwin-cc (native Darwin C compiler)
-→ gnumake (GNU Make 4.4.1)
-→ gcc-4.6 source + patches → all-gcc → libgcc → bootstrap ✅
-  (full GCC 4.6.4: `gcc hello.c` compiles & runs)
-→ gcc-10.4.0 source + patches → all-gcc → cc1 + xgcc ✅
-  (`xgcc hello.c` compiles & runs, returns 7)
-```
+The run took 55m 09s. See the [verification record](verification/shell-2026-12-29.json)
+and [timings](PERFORMANCE.md). A later run at `620ef3c` was stopped
+during step 55. Changes since the last pass include memory allocation,
+temporary files and executable padding. They still need a complete run.
+
+### Nix checkpoints
+
+These checks ran separately while the recipes were changing.
+
+* **Intel before stdenv.** The independent graph reached GCC 4.6.4
+  with C and C++. The Coreutils and noninteractive Bash builds also
+  passed. The new `file-tools` derivation still needs a clean build.
+* **Native Apple silicon.** M2-Planet rebuilt itself twice with identical
+  output. Starting from the Intel and arm64 seeds produced the same
+  arm64 `expand-response-params` executable. Its SHA-256 was
+  `cdc332b1788d699f22bdd8a54637c3ceb7285682d40ea152424a40d5400c38a8`.
+* **Nixpkgs.** Both [compiler wrapper tests](../nix/darwin-stage0.nix)
+  passed with the seed-built response-file helper. Nixpkgs supplied
+  Clang, the SDK and the Darwin bootstrap tools. Replacing the full
+  binary bundle remains open.
+* **Later GCC releases.** Individual builds reached GCC 10 and GCC 16.2.0.
+  The strict GCC 16 rebuild and [GNU Hello comparison](../nix/gnu-hello.nix)
+  remain unverified together. The retained bootstrap hash comes from the
+  older GCC 15 comparison. The Nixpkgs reference is checked separately.
+
+## Earlier runs
+
+Entries below describe the versions, step numbers and paths at the time.
+The shell recipes moved from `bake/` to the repository root in July.
+Use [the manifest](../steps/manifest) for today's build order.
 
 ## Fresh `e2e-rework` full shell verification (2026-11-24)
 

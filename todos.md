@@ -1,4 +1,22 @@
-# Darwin Bootstrap Todos
+# Darwin bootstrap work remaining
+
+[Verified checkpoints](docs/STATUS.md) and [the trust policy](scripts/trust-policy.tsv)
+describe the current boundaries.
+
+- Repeat the signed shell build after the runtime and padding changes.
+  Check the GCC 10 link map and compare [step timings](docs/PERFORMANCE.md).
+- Build `file-tools` from scratch and exercise the archive round trip.
+  Trace the remaining [host utilities](nix/stage0/host-tools.nix) back
+  to the first step that needs each one.
+- Replace the Nixpkgs Darwin unpacker and bootstrap archive, then follow
+  the dependency graph through Clang, the linker and SDK extraction.
+- Rebuild GCC 16 with itself. Compare both GNU Hello executables, check
+  their provenance and investigate any drift from the GCC 15 baseline.
+
+## Historical notes
+
+Earlier entries record what worked at the time. The bootstrap recipes,
+trust boundaries and versions have since changed.
 
 > LAYOUT NOTE (2026-07): this is an append-only working log; entries cite
 > paths as they existed when written.  The repo was restructured in 2026-07:
@@ -8,7 +26,7 @@
 > `nix/scripts/gcc-4.6/`, `bootstrap/headers/` as `nix/bootstrap/headers/`,
 > and so on).  `bake-ar`/`BAKE_*` are now `boot-ar`/`BOOT_*`.
 
-## CURRENT STATUS (2026-06-24) — authoritative
+## June 2026 results (historical)
 
 The amd64 Nix chain builds cold from the 4 KB hex0 seed through
 gcc-4.6 → gcc-10 → gcc-15 (15.2.0) → strict re-host; `gnu-hello-hash-comparison`

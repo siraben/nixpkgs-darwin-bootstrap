@@ -1,11 +1,8 @@
 # Darwin bootstrap review
 
-> Historical proposal evidence, imported from `f86aedc`. Host descriptions,
-> store paths, benchmark observations and revisions below refer to that review,
-> not to a fresh validation of this branch. See [PROPOSAL-FINAL.md](PROPOSAL-FINAL.md)
-> for integration changes and current verification/remaining work. Existing shell
-> correctness fixes and October benchmark evidence are retained separately in
-> [STATUS.md](STATUS.md) and [PERFORMANCE.md](PERFORMANCE.md).
+> This review was imported from `f86aedc`. The [reconstruction](PROPOSAL-FINAL.md)
+> records how the fixes were integrated. See [the verification log](STATUS.md)
+> for current results and [the timing notes](PERFORMANCE.md) for measurements.
 
 Review target: commit `8bfbe07f010b866d4c869edc784d8c2ab907ad8e`
 (`speed up gcc46 cxx frontend build`) plus the correctness fixes and review
