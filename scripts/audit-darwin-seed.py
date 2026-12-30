@@ -47,7 +47,14 @@ PACKAGES = (
     "seed-libcxx-headers",
 )
 
-ARM_PACKAGES = ("seed-compiler-rt", "seed-runtimes", "seed-llvm", "seed-bash", "seed-sigtool")
+ARM_PACKAGES = (
+    "seed-compiler-rt",
+    "seed-runtimes",
+    "seed-llvm",
+    "seed-bash",
+    "seed-sigtool",
+    "seed-libcxx-headers",
+)
 UNPACK = "darwin-seed-unpack"
 TOOLS = "bootstrap-tools"
 STAGE0 = "bootstrap-stage0-stdenv-darwin"
@@ -60,7 +67,9 @@ PREPARED = "darwin-seed-apple-sdk-14.4"
 HEADERS = "24c87c23664b3ee05dc7a5a87d647ae476a680e4.tar.gz"
 INSTALLER = "CLTools_macOSNMOS_SDK.pkg"
 CXX_INSTALLER = "macOS-26.5.pkg"
-CXX_HEADERS = "darwin-seed-libcxx-headers-26.5"
+CXX_HEADERS = "darwin-seed-libcxx-headers-26.4"
+ARM_CXX_INSTALLER = "macOS-27.3.pkg"
+ARM_CXX_HEADERS = "darwin-seed-libcxx-headers-27.0"
 XZ = "xz-embedded-52f2742"
 XZ_MINI = "xzminidec-52f2742"
 FIND = "darwin-seed-findutils-4.2.33"
@@ -117,6 +126,7 @@ SOURCES = {
     **dict.fromkeys(GCC10_ARCHIVES),
     INSTALLER: None,
     CXX_INSTALLER: None,
+    ARM_CXX_INSTALLER: None,
     HEADERS: None,
     "which-2.23.tar.gz": "https://mirrors.kernel.org/gnu/which/which-2.23.tar.gz",
     CCTOOLS: None,
@@ -212,6 +222,7 @@ EDGES = {
     SDK: {TOOLS, STAGE1, READER, INSTALLER},
     PREPARED: {TOOLS, STAGE1, SDK, HEADERS, "darwin-stage0-tools"},
     CXX_HEADERS: {TOOLS, STAGE1, READER, CXX_INSTALLER},
+    ARM_CXX_HEADERS: {TOOLS, STAGE1, READER, ARM_CXX_INSTALLER, "darwin-stage0-tools"},
 }
 HOST = {
     "/bin/sh",
@@ -304,6 +315,10 @@ def audit(drvs):
         return env(name)["out"]
 
     pins = {
+        ARM_CXX_INSTALLER: (
+            "c83c0a30f02c70b1b36bc0b82aa8216ae8e0fb51fd768ce09072d7a1d4b356ec",
+            "https://swcdn.apple.com/content/downloads/08/36/142-28105-A_F0FG4R1Z8A/izhlhjech0hbdntjjczgxtbxekul3hbw4l/CLTools_macOSNMOS_SDK.pkg",
+        ),
         CXX_INSTALLER: (
             "5f044578cd78a3a9b9c965a42d56bad609ee5d252e1d4e6aa7c42fc3f35fee7b",
             "https://swcdn.apple.com/content/downloads/09/08/047-91568-A_Y1CFZWQCD4/4xekpyz43i26dbp4enxfro8eb1q7wiujh5/CLTools_macOSNMOS_SDK.pkg",
@@ -385,6 +400,7 @@ def audit(drvs):
             READER,
             SDK,
             CXX_HEADERS,
+            ARM_CXX_HEADERS,
             AS,
             LD,
             SIGN,
@@ -396,13 +412,17 @@ def audit(drvs):
         set(env(TAR)["allowedReferences"].split()) == {out(seed["FILE_TOOLS"]), out(BZIP)},
         "unexpected tar helper references",
     )
-    headers = env(CXX_HEADERS)
-    check(
-        headers["outputHashMode"] == "recursive"
-        and headers["outputHash"] == "sha256-e5TSAlFssxVBLvg68jMt7+fpiu4Hy97TJ9GY0TLB9dw="
-        and not headers["allowSubstitutes"],
-        "C++ headers and stubs must reproduce the SDK 26.4 subset",
-    )
+    for name, digest in (
+        (CXX_HEADERS, "sha256-e5TSAlFssxVBLvg68jMt7+fpiu4Hy97TJ9GY0TLB9dw="),
+        (ARM_CXX_HEADERS, "sha256-jDsSpJosY8alWhDcD09hPzAuSMf7+9+C/bPsqsYDdRk="),
+    ):
+        headers = env(name)
+        check(
+            headers["outputHashMode"] == "recursive"
+            and headers["outputHash"] == digest
+            and not headers["allowSubstitutes"],
+            f"{name} must reproduce the pinned SDK headers and stubs",
+        )
     for name in (PREPARED, RUNTIMES, ARM_RUNTIMES):
         check(env(name)["allowedReferences"] == "out", f"{name} allows external references")
     for arch, builtins, runtimes in (

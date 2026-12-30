@@ -36,6 +36,11 @@ let
   };
 in
 {
+  seed-libcxx-headers = import ../darwin-sdk/libcxx.nix {
+    stage1 = early;
+    inherit (seed.seed-sdk-source) reader;
+    version = "27.0";
+  };
   seed-bash = tools.bash;
   seed-sigtool = tools.sigtool;
   seed-llvm = llvm;

@@ -1,0 +1,28 @@
+--- usr/include/c++/v1/__type_traits/make_transparent.h
++++ usr/include/c++/v1/__type_traits/make_transparent.h
+@@ -36,4 +36,3 @@
+           class _Comparator,
+-          __enable_if_t<is_same<_Comparator, __make_transparent_t<_Tp, _Comparator> >::value ||
+-                        !is_empty<_Comparator>::value, int> = 0>
++          __enable_if_t<is_same<_Comparator, __make_transparent_t<_Tp, _Comparator> >::value, int> = 0>
+ _LIBCPP_HIDE_FROM_ABI _Comparator& __as_transparent(_Comparator& __comp) {
+@@ -44,4 +43,3 @@
+           class _Comparator,
+-          __enable_if_t<!is_same<_Comparator, __make_transparent_t<_Tp, _Comparator> >::value &&
+-                        is_empty<_Comparator>::value, int> = 0>
++          __enable_if_t<!is_same<_Comparator, __make_transparent_t<_Tp, _Comparator> >::value, int> = 0>
+ _LIBCPP_HIDE_FROM_ABI __make_transparent_t<_Tp, _Comparator> __as_transparent(_Comparator&) {
+--- usr/lib/libc++.1.tbd
++++ usr/lib/libc++.1.tbd
+@@ -5,3 +5,3 @@
+ install-name:    '/usr/lib/libc++.1.dylib'
+-current-version: 2200.32
++current-version: 2200.27
+ exports:
+--- usr/lib/libc++abi.tbd
++++ usr/lib/libc++abi.tbd
+@@ -5,3 +5,3 @@
+ install-name:    '/usr/lib/libc++abi.dylib'
+-current-version: 2200.32
++current-version: 2200.27
+ exports:

@@ -27,8 +27,13 @@ normally starts by running Bash from `unpack.nar.xz` to extract
    [Darwin libcxx recipe](https://github.com/NixOS/nixpkgs/blob/932ad98504cf9f3a99eb737068769f8639afcdfa/pkgs/os-specific/darwin/by-name/li/libcxx/package.nix)
    reads only `usr/include/c++`, `libc++abi.tbd` and `libc++.1.tbd` from
    SDK 26.4. The signed 26.5 installer provides the same 1,687 files.
-   A recursive output hash checks that subset against 26.4. No library
-   implementation is included. A stub describes symbols for the linker.
+   The [Apple silicon recipe](https://github.com/NixOS/nixpkgs/blob/dc6ea0273c338051f4e9a3cbfc6f6525e1a04aa0/pkgs/os-specific/darwin/by-name/li/libcxx/package.nix)
+   takes the same three paths from 27.0. Apple now serves 27.3.
+   Of 1,685 files, three differ. A [small patch](libcxx-27.patch)
+   restores the two constraints on comparator types and the version
+   numbers in both stubs. Nix checks each subset against the recursive
+   hash of the original files. The stubs describe symbols for the
+   linker. The library implementation comes from the LLVM sources.
 
 ## Check the graph
 
