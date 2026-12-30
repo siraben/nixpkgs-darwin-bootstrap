@@ -1,5 +1,15 @@
 --- src/list.c
 +++ src/list.c
+@@ -87,3 +87,3 @@
+ 
+-	      if (current_header->oldgnu_header.isextended)
++	      if (HAS_SPARSE_EXTENSIONS (current_header))
+ 		isextended = 1;
+@@ -231,3 +231,3 @@
+ 
+-  if (current_header->oldgnu_header.isextended)
++  if (HAS_SPARSE_EXTENSIONS (current_header))
+     isextended = 1;
 @@ -270,6 +270,32 @@
      assign_string (&save_name, NULL);
  }
@@ -55,3 +65,71 @@
  	  next_long_link = next_long_name = 0;
  	  return HEADER_SUCCESS;
  	}
+--- src/tar.h
++++ src/tar.h
+@@ -212,2 +212,7 @@
+ 
++/* In USTAR, byte 482 belongs to the path prefix.  Only a GNU sparse
++   member can use it to announce another block of extents.  */
++#define HAS_SPARSE_EXTENSIONS(h) \
++  ((h)->header.typeflag == GNUTYPE_SPARSE && (h)->oldgnu_header.isextended)
++
+ /* This file is a tape/volume header.  Ignore it on extraction.  */
+--- src/compare.c
++++ src/compare.c
+@@ -214,3 +214,3 @@
+ 
+-  if (current_header->oldgnu_header.isextended)
++  if (HAS_SPARSE_EXTENSIONS (current_header))
+     {
+@@ -471,3 +471,3 @@
+ 	{
+-	  if (current_header->oldgnu_header.isextended)
++	  if (HAS_SPARSE_EXTENSIONS (current_header))
+ 	    skip_extended_headers ();
+@@ -522,3 +522,3 @@
+ 	  ERROR ((0, errno, _("Cannot open %s"), current_file_name));
+-	  if (current_header->oldgnu_header.isextended)
++	  if (HAS_SPARSE_EXTENSIONS (current_header))
+ 	    skip_extended_headers ();
+--- src/delete.c
++++ src/delete.c
+@@ -157,3 +157,3 @@
+ 	      set_next_block_after (current_header);
+-	      if (current_header->oldgnu_header.isextended)
++	      if (HAS_SPARSE_EXTENSIONS (current_header))
+ 		skip_extended_headers ();
+@@ -218,3 +218,3 @@
+   set_next_block_after (current_header);
+-  if (current_header->oldgnu_header.isextended)
++  if (HAS_SPARSE_EXTENSIONS (current_header))
+     skip_extended_headers ();
+--- src/extract.c
++++ src/extract.c
+@@ -392,3 +392,3 @@
+     {
+-      if (current_header->oldgnu_header.isextended)
++      if (HAS_SPARSE_EXTENSIONS (current_header))
+ 	skip_extended_headers ();
+@@ -426,3 +426,3 @@
+ 		CURRENT_FILE_NAME));
+-	if (current_header->oldgnu_header.isextended)
++	if (HAS_SPARSE_EXTENSIONS (current_header))
+ 	  skip_extended_headers ();
+@@ -467,3 +467,3 @@
+ 
+-      if (current_header->oldgnu_header.isextended)
++      if (HAS_SPARSE_EXTENSIONS (current_header))
+ 	{
+@@ -581,3 +581,3 @@
+ 		  CURRENT_FILE_NAME));
+-	  if (current_header->oldgnu_header.isextended)
++	  if (HAS_SPARSE_EXTENSIONS (current_header))
+ 	    skip_extended_headers ();
+--- src/update.c
++++ src/update.c
+@@ -135,3 +135,3 @@
+ 	    set_next_block_after (current_header);
+-	    if (current_header->oldgnu_header.isextended)
++	    if (HAS_SPARSE_EXTENSIONS (current_header))
+ 	      skip_extended_headers ();
