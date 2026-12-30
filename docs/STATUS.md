@@ -11,19 +11,29 @@ can pass before its last compiler has been built.
 
 * **From the Intel seed.** Nix built the file tools and Bash, prepared
   SDK 14.4, and produced GCC 4.6.4 with the Mach-O assembler and linker.
-  The compiler built GNU Which through Nixpkgs' wrappers. A separate
-  build used GCC 4.6 to build GCC 10.5.0, its C++ library and GNU Hello.
-* **Runtime checks with a comparison compiler.** An existing Clang
-  and LLD stood in for the first LLVM build. The recipes built
-  compiler-rt, libunwind, libc++abi and libc++ on both architectures.
-  A worker thread threw an exception from a shared library and caught
-  it in the caller. The Intel Nixpkgs wrapper compiled a profiled C++
-  program that calls CoreFoundation. A separate Apple silicon test
-  started a Nix builder with the new arm64 Bash.
-* **Still to verify.** Repeat the wrapper check using only the
-  source-built compilers. Then build through the final Darwin stdenv
-  and check its closure. The default flake still uses Nixpkgs'
-  bootstrap files.
+  The compiler built GNU Which through Nixpkgs' wrappers. GCC 4.6 then
+  built GCC 10.5.0 and libstdc++. The [C++17 test](../nix/macho/check-threads.sh)
+  started a thread, waited for its result and checked the filesystem.
+* **From a separately built Clang.** We used the seed GCC chain to
+  build Clang and LLD 21.1.8 outside Nix. We supplied these tools,
+  Python and CMake to Nix as local inputs to test the later steps.
+  Clang built compiler-rt, libunwind, libc++abi and libc++ for Intel
+  and Arm. On each, a worker thread threw an exception from a shared
+  library and caught it in the caller.
+* **Intel stage 1.** The [Nixpkgs compiler wrapper](../nix/darwin-stdenv/check.nix)
+  read a response file, compiled C, archived it and linked a profiled
+  C++ program against CoreFoundation. It printed 42. LLVM reported
+  one call to `main`. We verified 105 Mach-O signatures across the
+  installed tools and the test. The executable's only direct store
+  reference was the new runtime package.
+* **Source checks.** Both package graphs exclude the stock downloads.
+  We verified the hashes of 200 distinct downloads for the later
+  stages. Nix also verified the prepared Intel sources, including
+  LLVM 21, against the hashes in Nixpkgs.
+* **Still to verify.** Build the Arm payload with the first Clang.
+  Repeat both handoffs with every compiler built inside Nix. Build
+  through the final Darwin stdenv and check its closure. The default
+  flake still uses Nixpkgs' bootstrap files.
 
 ## 29 December 2026
 

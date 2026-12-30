@@ -26,6 +26,30 @@ Read `cache.tsv` alongside `stages.tsv`. A stage includes any missing
 prerequisites. A cached result measures reuse. The `fresh` mode belongs
 to the default compiler chain and takes a different set of packages.
 
+### Compiler and runtime checks on 30 December 2026
+
+We measured the steps separately on an M1 Pro while other builds ran.
+At `350cf31`, the Nix build of `seed-gcc10` took 2 h 41 min 53 s. It
+included eight missing derivations, among them the SDK, the GCC 4.6
+front ends and the GCC 10 source. The system-wide guard observed a
+peak of four detached-signature lookups in a minute.
+
+For an early test of the handoff we supplied Clang, LLD, Python and
+CMake from a separate build. Nix ran two jobs with three cores each.
+The runtime builds overlapped. The wall time from the start of the
+command to the first Intel wrapper test finishing was 662.91 s.
+
+| Step | Intel | Arm |
+| --- | ---: | ---: |
+| compiler-rt builtins and profiling | 168.95 s | 174.54 s |
+| libunwind, libc++abi and libc++ | 411.14 s | 407.75 s |
+| Install bootstrap tools | 24.16 s | — |
+| Compile, link and run the wrapper test | 16.55 s | — |
+
+The command also built Nixpkgs' wrappers and response-file helper.
+The timings exclude the first LLVM build. Use the stage lists above
+to measure the entire chain.
+
 ### LLVM target selection on 30 December 2026
 
 A Make command with separate targets for Clang, LLD and each tool
