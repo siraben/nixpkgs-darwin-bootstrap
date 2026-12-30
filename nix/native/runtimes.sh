@@ -1,7 +1,8 @@
 # shellcheck shell=bash
 # Darwin clients link just -lc++. LLD does not implement the system
 # linker's symbol re-export lists, so link libc++abi's objects into
-# libc++. Keep the unwinder separate and fix its install name at link time.
+# libc++. Re-export libunwind so a client's cleanup code finds the same
+# unwinder as the library that threw the exception.
 set -eu -o pipefail
 : "${arch:?}" "${out:?}" "${src:?}" "${compilerRT:?}" "${NIX_BUILD_CORES:?}"
 export PYTHONDONTWRITEBYTECODE=1
@@ -39,6 +40,7 @@ cmake -S "$src/runtimes" -B build -G 'Unix Makefiles' \
     -DLLVM_INCLUDE_TESTS=OFF -DLLVM_INCLUDE_DOCS=OFF -DLLVM_ENABLE_PER_TARGET_RUNTIME_DIR=OFF \
     -DLIBUNWIND_ENABLE_STATIC=OFF -DLIBCXXABI_ENABLE_STATIC=OFF -DLIBCXX_ENABLE_STATIC=OFF \
     -DLIBUNWIND_USE_COMPILER_RT=ON -DLIBCXXABI_USE_COMPILER_RT=ON -DLIBCXX_USE_COMPILER_RT=ON \
+    '-DLIBCXX_ADDITIONAL_LIBRARIES=-Wl,-reexport_library,$<TARGET_FILE:unwind_shared>' \
     -DLIBCXX_ABI_NAMESPACE=__bootstrap \
     -DLIBCXXABI_USE_LLVM_UNWINDER=ON -DLIBCXX_ENABLE_ABI_LINKER_SCRIPT=OFF \
     -DLIBCXX_STATICALLY_LINK_ABI_IN_SHARED_LIBRARY=ON -DLIBCXX_INSTALL_MODULES=OFF \
@@ -65,18 +67,28 @@ cat > client.cc << 'EOF_CXX'
 
 void raise_exception();
 
+static void unwind(bool& cleaned)
+{
+    struct Cleanup {
+        bool& done;
+        ~Cleanup() { done = true; }
+    } guard{cleaned};
+    raise_exception();
+}
+
 int main()
 {
+    bool cleaned = false;
     std::string message;
     std::thread worker([&] {
         try {
-            raise_exception();
+            unwind(cleaned);
         } catch (const std::runtime_error& error) {
             message = error.what();
         }
     });
     worker.join();
-    return message != "darwin" || !std::filesystem::is_regular_file("client.cc");
+    return !cleaned || message != "darwin" || !std::filesystem::is_regular_file("client.cc");
 }
 EOF_CXX
 link() {
@@ -93,4 +105,6 @@ llvm-otool -L client > libraries
 grep -Fq "$out/lib/libc++.1.dylib" libraries
 llvm-otool -L "$out/lib/libc++.dylib" > libraries
 grep -Fq "$out/lib/libunwind.1.dylib" libraries
+llvm-nm -m client > imports
+grep -Fq '__Unwind_Resume (from libc++)' imports
 ./client

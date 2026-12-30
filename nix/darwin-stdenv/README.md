@@ -24,8 +24,10 @@ already knows where every program lives.
 5. Clang's integrated assembler and LLD take over. Build the [compiler
    builtins and profiling archives](../native/compiler-rt.sh), then
    [libunwind, libc++abi and libc++](../native/runtimes.sh). The ABI objects
-   go into libc++. A test catches an exception thrown from a separate
-   library on another thread.
+   go into libc++. It re-exports libunwind so an ordinary C++ link
+   finds the same unwinder for throwing an exception and resuming it
+   after cleanup. Test both paths on a worker thread across a library
+   boundary.
 6. On Apple silicon, [build a second Clang](../native/arm64.nix).
    The first Clang emits arm64 code. Its integrated assembler handles
    the assembly files. LLD links each program against the Arm libraries
@@ -102,6 +104,13 @@ final compilers. Each wrapper must compile C, archive the object and
 link a profiled C++ client against CoreFoundation. At stage 1 the
 client needs the seed libc++. At stage 2 and in the final environment,
 it should use the system libc++ named by the Apple stub.
+
+Darwin records the provider of each imported symbol. In the first
+runtime test, `llvm-nm -m` must report `__Unwind_Resume (from libc++)`.
+That entry reaches the private unwinder through the re-export.
+An explicit `-lm` or `-lpthread` can put libSystem first because the SDK
+aliases both to libSystem. Use `-lc++` before those flags when checking
+the private runtime by hand.
 
 GNU Hello exercises the full Nixpkgs package recipe, including its
 tests and install checks. Its Darwin link flags request `-liconv`.
