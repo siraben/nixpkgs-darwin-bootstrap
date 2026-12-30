@@ -49,6 +49,24 @@ already knows where every program lives.
    Darwin stages](default.nix) as the pinned Nixpkgs. Nixpkgs builds
    its response-file helper with the new Clang and wraps the compiler.
 
+### Where does the build change machines?
+
+Before step 5 on Arm, [cross-compile a build shell](../native/arm64-stdenv.nix).
+Bash needs to generate some of its own C code. Use `CC_FOR_BUILD` to make
+the generators for Intel and `CC` to make the shell for Arm. An Intel Mac
+can do this whole step because it never starts the resulting shell.
+
+Nix now requests an `aarch64-darwin` builder. The Arm shell can start
+the Intel Clang under Rosetta and run the Arm programs that Clang
+produces. The first such tests link compiler-rt and record a profile.
+Step 7 configures Bash again on Arm, so the installed shell benefits
+from running its own configure checks.
+
+Both shells use `/dev/fd` for process substitution. The Nixpkgs Xcode
+project check uses `readarray` to split the expected hash. That read
+intermittently hung on this Mac when Bash used a named pipe. The shell
+test exercises the same operation.
+
 ## Run one step at a time
 
 Both routes start from Intel hex0. Apple silicon uses Rosetta until
@@ -320,7 +338,7 @@ stages of the corresponding Nixpkgs revision.
 | Target | Stock derivations | With seed tools | Stock fixed outputs with the same path, hash and mode |
 | --- | ---: | ---: | ---: |
 | Intel | 505 | 658 | 142 of 153 |
-| Apple silicon | 516 | 676 | 158 of 169 |
+| Apple silicon | 516 | 678 | 158 of 169 |
 
 On each target, 11 fixed outputs change. They supply the stock bootstrap
 files, SDK extractions, cpio, pbzx and patchutils. The new graph counts

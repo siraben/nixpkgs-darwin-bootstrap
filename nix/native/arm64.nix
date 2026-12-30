@@ -1,5 +1,5 @@
-# The Intel seed builds Clang with both Darwin targets. Run its arm64
-# output tests on Apple silicon, where the build tools run under Rosetta.
+# The Intel Clang targets both Darwin architectures. As soon as a
+# recipe needs to run Arm code, ask Nix for an Apple silicon builder.
 {
   nixpkgs,
   seed,
@@ -7,8 +7,11 @@
 }:
 let
   lib = import (nixpkgs + "/lib");
-  early = import ../darwin-seed-stage1.nix { inherit nixpkgs seedTag; };
+  intel = import ../darwin-seed-stage1.nix { inherit nixpkgs seedTag; };
   target = lib.systems.elaborate "aarch64-darwin";
+  early = intel // {
+    stdenv = import ./arm64-stdenv.nix { inherit intel seed target; };
+  };
   tools = import ./tools.nix {
     stage1 = early;
     inherit nixpkgs seed target;
@@ -41,7 +44,7 @@ let
   packages = {
     inherit (seed) seed-sdk-source seed-apple-sdk;
     seed-libcxx-headers = import ../darwin-sdk/libcxx.nix {
-      stage1 = early;
+      stage1 = intel;
       inherit (seed.seed-sdk-source) reader;
       version = "27.0";
     };

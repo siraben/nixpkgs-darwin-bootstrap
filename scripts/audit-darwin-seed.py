@@ -65,6 +65,8 @@ UNPACK = "darwin-seed-unpack"
 TOOLS = "bootstrap-tools"
 STAGE0 = "bootstrap-stage0-stdenv-darwin"
 STAGE1 = "bootstrap-stage1-stdenv-darwin"
+ARM_SHELL = "darwin-seed-build-shell-arm64-5.3.20"
+ARM_ENV = "darwin-seed-arm64-stdenv"
 COMPILER = "darwin-seed-cc"
 LOCALE = "bootstrap-stage0-locale"
 READER = "darwin-seed-unpack-sdk"
@@ -167,8 +169,10 @@ SOURCES = {
     "cmake-4.1.6.tar.gz": None,
 }
 NATIVE = {TOOLS, STAGE1, AS, LD, NM, GCC10, PREPARED, FIND, UNAME}
-CLANG = {TOOLS, STAGE1, LLVM, LLVM_SOURCE, CMAKE, PREPARED}
-NATIVE_C = {TOOLS, STAGE1, LLVM, PREPARED, NATIVE_TOOLS}
+INTEL_BUILD = {TOOLS, STAGE1}
+ARM_BUILD = {ARM_SHELL, ARM_ENV}
+CLANG = {LLVM, LLVM_SOURCE, CMAKE, PREPARED}
+NATIVE_C = {LLVM, PREPARED, NATIVE_TOOLS}
 WRAPPERS = {TOOLS, WRAPPER_ENV, NATIVE_TOOLS, PREPARED, "expand-response-params"}
 
 
@@ -193,12 +197,13 @@ def file_programs(arch):
 
 
 def file_tools(arch, builtins, files):
-    compiler = {*NATIVE_C, builtins}
+    build = ARM_BUILD if arch == "arm64" else INTEL_BUILD
+    compiler = {*build, *NATIVE_C, builtins}
     bash = bash_package(arch)
     edges = {
         bash: {*compiler, "bash-5.3.tar.gz", *seed["BASH_PATCHES"]},
         allocator(arch): {*compiler, CCTOOLS},
-        files: {TOOLS, STAGE1, LLVM, *file_programs(arch)},
+        files: {*build, LLVM, *file_programs(arch)},
     }
     for tool, source in GNU_SOURCES.items():
         parents = {*compiler, bash, source}
@@ -210,8 +215,8 @@ def file_tools(arch, builtins, files):
 
 # Naming each program in allowedRequisites makes it a direct input to
 # both the unpacker and the bundle, even though they use the links in FILES.
-UNPACK_INPUTS = {TOOLS, STAGE1, FILES, *file_programs("x86_64")}
-ARM_UNPACK_INPUTS = {TOOLS, STAGE1, ARM_FILES, *file_programs("arm64")}
+UNPACK_INPUTS = {*INTEL_BUILD, FILES, *file_programs("x86_64")}
+ARM_UNPACK_INPUTS = {*ARM_BUILD, ARM_FILES, *file_programs("arm64")}
 
 EDGES = {
     UNPACK: {
@@ -224,6 +229,8 @@ EDGES = {
     COMPILER: {TOOLS, STAGE0},
     LOCALE: {TOOLS, STAGE0},
     STAGE1: {TOOLS, COMPILER, LOCALE},
+    ARM_SHELL: {*INTEL_BUILD, *NATIVE_C, "bash-5.3.tar.gz", *seed["BASH_PATCHES"]},
+    ARM_ENV: {ARM_SHELL, TOOLS, COMPILER, LOCALE},
     "expand-response-params": {TOOLS, STAGE1, seed["EXPAND"]},
     ZLIB: {TOOLS, STAGE1, "darwin-stage0-tools", ZLIB + ".tar.gz"},
     XZ: {TOOLS, STAGE1, "hex0-raw", XZ_SOURCE},
@@ -256,9 +263,9 @@ EDGES = {
     **file_tools("arm64", ARM_COMPILER_RT, ARM_FILES),
     BUNDLE: {*UNPACK_INPUTS, SIGN, LLVM, RUNTIMES, COMPILER_RT, PREPARED},
     BUNDLE_UNPACK: UNPACK_INPUTS,
-    COMPILER_RT: CLANG,
-    ARM_COMPILER_RT: CLANG,
-    ARM_SIGN: {*NATIVE_C, ARM_COMPILER_RT},
+    COMPILER_RT: INTEL_BUILD | CLANG,
+    ARM_COMPILER_RT: ARM_BUILD | CLANG,
+    ARM_SIGN: {*ARM_BUILD, *NATIVE_C, ARM_COMPILER_RT},
     ARM_BUNDLE: {
         *ARM_UNPACK_INPUTS,
         ARM_SIGN,
@@ -268,9 +275,9 @@ EDGES = {
         PREPARED,
     },
     ARM_UNPACK: ARM_UNPACK_INPUTS,
-    ARM_LLVM: {*CLANG, PYTHON, UNAME, ARM_COMPILER_RT, ARM_RUNTIMES},
-    ARM_RUNTIMES: {*CLANG, PYTHON, UNAME, ARM_COMPILER_RT},
-    RUNTIMES: {*CLANG, PYTHON, UNAME, COMPILER_RT},
+    ARM_LLVM: {*ARM_BUILD, *CLANG, PYTHON, UNAME, ARM_COMPILER_RT, ARM_RUNTIMES},
+    ARM_RUNTIMES: {*ARM_BUILD, *CLANG, PYTHON, UNAME, ARM_COMPILER_RT},
+    RUNTIMES: {*INTEL_BUILD, *CLANG, PYTHON, UNAME, COMPILER_RT},
     LLVM: {*NATIVE, CMAKE, PYTHON, LLVM_SOURCE},
     LLVM_SOURCE: {TOOLS, STAGE1, "darwin-stage0-tools", LLVM_ARCHIVE},
     CMAKE: {*NATIVE, "cmake-4.1.6.tar.gz"},
@@ -459,9 +466,11 @@ def audit(drvs):
                 source.is_file() and b"\0" not in source.read_bytes(),
                 f"unexpected binary {source}",
             )
-        shell = {UNPACK: seed["BASH"], TOOLS: UNPACK}.get(name, TOOLS)
+        arm = ARM_SHELL in parents
+        system = "aarch64-darwin" if arm else SYSTEM
+        shell = ARM_SHELL if arm else {UNPACK: seed["BASH"], TOOLS: UNPACK}.get(name, TOOLS)
         check(
-            drv["system"] == SYSTEM and drv["builder"] == out(shell) + "/bin/bash",
+            drv["system"] == system and drv["builder"] == out(shell) + "/bin/bash",
             f"builder for {name}",
         )
         if name in (
@@ -480,6 +489,7 @@ def audit(drvs):
             LLVM_SOURCE,
             COMPILER_RT,
             ARM_COMPILER_RT,
+            ARM_SHELL,
             bash_package("arm64"),
             bash_package("x86_64"),
             ARM_SIGN,

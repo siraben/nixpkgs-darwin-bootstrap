@@ -1,5 +1,6 @@
 # shellcheck shell=bash
-# The first Nixpkgs builder and all its tools need the same target shell.
+# Bootstrap the Arm build shell first. The payload gets a second Bash
+# configured on the target, where the feature checks can run.
 set -eu -o pipefail
 : "${triple:?}" "${src:?}" "${out:?}" "${releases:?}" "${version:?}" "${NIX_BUILD_CORES:?}"
 gzip -dc "$src" | tar xf -
@@ -15,8 +16,9 @@ INSTALL=$(type -P install)
 # The Xcode project check reads a process substitution. Use Darwin's
 # open descriptors so the reader never has to wait for a named pipe.
 export INTLBISON=: bash_cv_dev_fd=standard bash_cv_dev_stdin=absent
+buildTriple=${buildTriple:-$triple}
 "$BASH" ./configure --prefix="$out" \
-    --build="$triple" --host="$triple" \
+    --build="$buildTriple" --host="$triple" \
     --without-bash-malloc --disable-command-timing \
     --disable-nls --disable-readline --disable-history --enable-job-control \
     --disable-progcomp --disable-bang-history --disable-restricted \
@@ -30,6 +32,11 @@ ln -s bash "$out/bin/sh"
 
 llvm-otool -l "$out/bin/bash" > commands
 grep -q LC_CODE_SIGNATURE commands
+if [[ $buildTriple != "$triple" ]]; then
+    # An Intel builder can produce this shell. Its first user runs on Arm.
+    llvm-lipo "$out/bin/bash" -verify_arch arm64
+    return
+fi
 "$out/bin/bash" --noprofile --norc -es -- "$version" "$triple" << 'EOF'
     [[ $MACHTYPE == "$2"* && $BASH_VERSION == "$1"\(* ]]
     set -o pipefail
