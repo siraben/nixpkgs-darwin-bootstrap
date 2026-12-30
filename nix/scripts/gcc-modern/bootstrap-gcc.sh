@@ -136,11 +136,13 @@ configure_compiler() {
 # Pass the targets via TARGET-gcc so they reach the recursive Make.
 # We skip fixincludes for both header sets. Use GCC's syslimits.h
 # to finish the include_next chain before building the runtime.
+# libgcc adds -g after our -g0. Drop it to keep the build directory
+# and temporary assembly file names out of the target archives.
 build() {
     MAKEFLAGS="" "$make_tool" -j"$jobs" MAKEINFO=true \
         "TARGET-gcc=cc1 cc1plus xgcc xg++ collect2 libgcc-support STMP_FIXINC=" \
         CFLAGS_FOR_TARGET="-O2 -g0 $target_includes" CXXFLAGS_FOR_TARGET="-O2 -g0 $target_includes" \
-        CRTSTUFF_T_CFLAGS="$target_includes" LIBGCC2_INCLUDES="$target_includes" \
+        CRTSTUFF_T_CFLAGS="$target_includes" LIBGCC2_INCLUDES="$target_includes" LIBGCC2_DEBUG_CFLAGS= \
         LDFLAGS_FOR_TARGET="-Wl,-adhoc_codesign,-syslibroot,$sdk" "$@"
 }
 

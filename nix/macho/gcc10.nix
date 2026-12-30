@@ -34,5 +34,12 @@ stage1.stdenv.mkDerivation {
     "$BASH" ${../scripts/gcc-modern/bootstrap-gcc.sh} \
         ${source} ${compiler} ${../scripts/gcc-modern/driver} "" "$out" ${version} gcc10
     source ${./check-threads.sh}
+
+    # Keep the driver configuration. Leave the smoke test, Make logs
+    # and libstdc++ build rules in the temporary directory.
+    mv "$out/share/darwin-bootstrap" build-records
+    mkdir "$out/share/darwin-bootstrap"
+    mv build-records/{darwin.specs,sys} "$out/share/darwin-bootstrap/"
+    mv "$out/include/c++/${version}/"{Makefile,stamp-*} build-records/
   '';
 }
