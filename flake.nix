@@ -70,6 +70,7 @@
             seed-bzip2 = (import ./nix/darwin-seed.nix pin).bzip2;
             seed-response-params = stage1.expand-response-params;
             seed-as = import ./nix/macho/assembler.nix { inherit stage1; };
+            seed-ld = import ./nix/macho/linker.nix { inherit stage1; };
             seed-sdk-source = source;
             seed-libcxx-headers = import ./nix/darwin-sdk/libcxx.nix {
               inherit stage1;

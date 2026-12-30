@@ -1,0 +1,132 @@
+/* Objects and archives made by the Intel assembler and boot-ar.
+ * Keep file offsets relative to the start of the member, even when the
+ * archive stores an extended name just before the Mach-O header. */
+#include "ld.h"
+
+Object *objects;
+static Object **tail = &objects;
+
+static const void *table(const char *path, const char *data, unsigned size,
+                         unsigned start, uint64_t count, unsigned width)
+{
+    if (start > size || count > (size - start) / width) fail("truncated object", path);
+    return data + start;
+}
+
+static void object(const char *path, const char *data, unsigned size, int selected)
+{
+    const struct header *h = table(path, data, size, 0, 1, sizeof(*h));
+    if (h->magic != MH_MAGIC_64 || h->cpu != CPU_X86_64 || h->type != MH_OBJECT)
+        fail("expected x86_64 Mach-O object", path);
+
+    Object *obj = allocate(1, sizeof(Object));
+    obj->path = path;
+    obj->selected = selected;
+    const char *p = table(path, data, size, sizeof(*h), h->size, 1);
+    const char *end = p + h->size;
+    for (unsigned i = 0; i < h->count; i++)
+    {
+        const struct command *cmd = (const void *)p;
+        if ((size_t)(end - p) < sizeof(*cmd) || cmd->size < sizeof(*cmd) ||
+            cmd->size > end - p)
+            fail("bad load command size", path);
+        if (cmd->kind == LC_SEGMENT_64)
+        {
+            const struct segment *seg = (const void *)p;
+            if (obj->sections || cmd->size < sizeof(*seg) || seg->count > 255 ||
+                (cmd->size - sizeof(*seg)) / sizeof(struct section) < seg->count)
+                fail("bad section table", path);
+            obj->nsections = seg->count;
+            obj->sections = allocate(seg->count, sizeof(Input));
+            const struct section *s = (const void *)(seg + 1);
+            for (unsigned j = 0; j < seg->count; j++, s++)
+            {
+                Input *in = &obj->sections[j];
+                in->header = s;
+                if (s->align > 28 || s->size > LIMIT) fail("invalid section", path);
+                if ((s->flags & 255) != S_ZEROFILL)
+                    in->bytes = table(path, data, size, s->offset, s->size, 1);
+                in->relocs = table(path, data, size, s->relocations, s->count,
+                                   sizeof(struct relocation));
+            }
+        }
+        else if (cmd->kind == LC_SYMTAB)
+        {
+            const struct symtab *tab = (const void *)p;
+            if (obj->names || cmd->size < sizeof(*tab)) fail("bad symbol table", path);
+            obj->strings = table(path, data, size, tab->strings, tab->size, 1);
+            obj->names =
+                table(path, data, size, tab->symbols, tab->count, sizeof(struct nlist));
+            obj->count = tab->count;
+            if (tab->size && obj->strings[tab->size - 1])
+                fail("unterminated string table", path);
+            for (unsigned j = 0; j < obj->count; j++)
+                if (obj->names[j].name >= tab->size) fail("bad symbol name", path);
+        }
+        p += cmd->size;
+    }
+    if (p != end) fail("incorrect load command count", path);
+    *tail = obj;
+    tail = &obj->next;
+}
+
+static unsigned decimal(const char *p, int width, const char *path)
+{
+    unsigned n = 0;
+    if (*p < '0' || *p > '9') fail("bad archive field", path);
+    while (width-- && *p != ' ')
+    {
+        if (*p < '0' || *p > '9' || n > (LIMIT - 10) / 10)
+            fail("bad archive field", path);
+        n = n * 10 + *p++ - '0';
+    }
+    return n;
+}
+
+void add_file(const char *path)
+{
+    unsigned size;
+    char *data = read_file(path, &size);
+    if (size < 8 || memcmp(data, "!<arch>\n", 8))
+    {
+        object(path, data, size, 1);
+        return;
+    }
+
+    for (unsigned pos = 8; pos < size;)
+    {
+        char *header = data + pos;
+        if (size - pos < 60 || header[58] != 96 || header[59] != '\n')
+            fail("bad archive header", path);
+        unsigned len = decimal(header + 48, 10, path);
+        pos += 60;
+        if (len > size - pos) fail("truncated archive member", path);
+        const char *member = data + pos;
+        pos += len + (len & 1);
+        char *name;
+        if (!memcmp(header, "#1/", 3))
+        {
+            unsigned n = decimal(header + 3, 13, path);
+            if (n > len) fail("bad archive name", path);
+            name = allocate(n + 1, 1);
+            memcpy(name, member, n);
+            member += n;
+            len -= n;
+        }
+        else
+        {
+            name = allocate(17, 1);
+            unsigned n = 0;
+            while (n < 16 && header[n] != ' ' && header[n] != '/')
+                n++;
+            memcpy(name, header, n);
+        }
+        if (strncmp(name, "__.SYMDEF", 9) && *name)
+        {
+            char *label = join(path, "(", name);
+            object(join(label, ")", ""), member, len, 0);
+            free(label);
+        }
+        free(name);
+    }
+}
