@@ -50,6 +50,36 @@ static const void *table(const char *path, const char *data, unsigned size,
     return data + start;
 }
 
+static Object *add_object(const char *path, int selected)
+{
+    Object *obj = allocate(1, sizeof(Object));
+    obj->path = path;
+    obj->selected = selected;
+    *tail = obj;
+    tail = &obj->next;
+    return obj;
+}
+
+/* -sectcreate gives Clang its embedded Info.plist. A raw file acts
+ * like an object containing one section, no symbols and no fixups. */
+void add_section(const char *segment, const char *name, const char *path)
+{
+    struct section *h = allocate(1, sizeof(*h));
+    if (!*segment || strlen(segment) > sizeof(h->segment))
+        fail("bad segment name", segment);
+    if (!*name || strlen(name) > sizeof(h->name)) fail("bad section name", name);
+    strncpy(h->segment, segment, sizeof(h->segment));
+    strncpy(h->name, name, sizeof(h->name));
+
+    Object *obj = add_object(path, 1);
+    obj->nsections = 1;
+    obj->sections = allocate(1, sizeof(Input));
+    obj->sections->header = h;
+    unsigned size;
+    obj->sections->bytes = read_file(path, &size);
+    h->size = size;
+}
+
 static void object(const char *path, const char *data, unsigned size, int selected)
 {
     const struct header *h = table(path, data, size, 0, 1, sizeof(*h));
@@ -57,9 +87,7 @@ static void object(const char *path, const char *data, unsigned size, int select
         (h->type != MH_OBJECT && !(selected && h->type == MH_DYLIB)))
         fail("expected x86_64 Mach-O input", path);
 
-    Object *obj = allocate(1, sizeof(Object));
-    obj->path = path;
-    obj->selected = selected && h->type == MH_OBJECT;
+    Object *obj = add_object(path, selected && h->type == MH_OBJECT);
     const char *p = table(path, data, size, sizeof(*h), h->size, 1);
     const char *end = p + h->size;
     for (unsigned i = 0; i < h->count; i++)
@@ -121,8 +149,6 @@ static void object(const char *path, const char *data, unsigned size, int select
     }
     if (p != end) fail("incorrect load command count", path);
     if (h->type == MH_DYLIB && !obj->library) fail("missing library ID", path);
-    *tail = obj;
-    tail = &obj->next;
 }
 
 static unsigned decimal(const char *p, int width, const char *path)

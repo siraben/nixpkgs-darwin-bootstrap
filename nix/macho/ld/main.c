@@ -141,6 +141,12 @@ int main(int argc, char **argv)
             input(a);
         else if (!strcmp(a, "-o"))
             output_path = argument(a, argv + ++i);
+        else if (!strcmp(a, "-sectcreate"))
+        {
+            const char *segment = argument(a, argv + ++i);
+            const char *name = argument(a, argv + ++i);
+            add_section(segment, name, argument(a, argv + ++i));
+        }
         else if (!strcmp(a, "-dylib"))
         {
             dylib = 1;

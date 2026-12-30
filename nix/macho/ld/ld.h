@@ -119,6 +119,7 @@ unsigned command_space(void);
 void string(Buffer *b, const char *s);
 void expand_arguments(int *argc, char ***argv);
 void add_file(const char *path);
+void add_section(const char *segment, const char *name, const char *path);
 Symbol *lookup(const char *name, int create);
 void resolve(void);
 unsigned version(const char *s);
