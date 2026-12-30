@@ -133,20 +133,20 @@ configure_compiler() {
         --disable-dependency-tracking "${libs[@]}" MAKEINFO=true
 }
 
-# Pass the targets via TARGET-gcc so they reach the recursive Make.
-# We skip fixincludes for both header sets. Use GCC's syslimits.h
-# to finish the include_next chain before building the runtime.
-# libgcc adds -g after our -g0. Drop it to keep the build directory
-# and temporary assembly file names out of the target archives.
+# GCC clears MAKEOVERRIDES. Pass each setting to the make that uses
+# it. Skip fixincludes in gcc and stop libgcc from adding -g after
+# our -g0, which would record temporary names in both archives.
 build() {
     MAKEFLAGS="" "$make_tool" -j"$jobs" MAKEINFO=true \
         "TARGET-gcc=cc1 cc1plus xgcc xg++ collect2 libgcc-support STMP_FIXINC=" \
+        "TARGET-target-libgcc=all LIBGCC2_DEBUG_CFLAGS=" \
         CFLAGS_FOR_TARGET="-O2 -g0 $target_includes" CXXFLAGS_FOR_TARGET="-O2 -g0 $target_includes" \
-        CRTSTUFF_T_CFLAGS="$target_includes" LIBGCC2_INCLUDES="$target_includes" LIBGCC2_DEBUG_CFLAGS= \
+        CRTSTUFF_T_CFLAGS="$target_includes" LIBGCC2_INCLUDES="$target_includes" \
         LDFLAGS_FOR_TARGET="-Wl,-adhoc_codesign,-syslibroot,$sdk" "$@"
 }
 
 build_target_libraries() {
+    # Without fixincludes, syslimits.h finishes the include_next chain.
     if [ -f gcc/include-fixed/limits.h ] && [ ! -f gcc/include-fixed/syslimits.h ]; then
         cp ../src/gcc/gsyslimits.h gcc/include-fixed/syslimits.h
     fi
@@ -180,6 +180,10 @@ package_modern_compiler() {
     local cxx_include="$out/include/c++/$version"
     mkdir -p "$cxx_include"
     cp "$target/libgcc/libgcc.a" "$target/libgcc/libgcov.a" "$gcc_runtime_dir/"
+    if LC_ALL=C grep -Fq "$PWD/" "$gcc_runtime_dir"/lib{gcc,gcov}.a; then
+        echo "libgcc or libgcov records the build directory" >&2
+        return 1
+    fi
     cp "$libstdcxx_build_dir/src/.libs/libstdc++.a" \
         "$libstdcxx_build_dir/libsupc++/.libs/libsupc++.a" "$out/lib/"
     cp -RL "$libstdcxx_build_dir/include/." "$cxx_include/"
