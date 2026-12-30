@@ -1,28 +1,57 @@
-# Shell bootstrap performance
+# Timing the shell bootstrap
 
-## Measurement policy
+## Signed builds on 29 December 2026
 
-Keep compiler/source provenance and executable tests as gates; elapsed time
-alone does not justify a shortcut. Use separate targets for signed/unsigned
-runs and include signing overhead in the stage timings. For small experiments,
-`scripts/bench-executable.py` requires at least five alternating baseline/candidate
-pairs, successful exits, and byte-identical stdout/stderr. It records individual
-wall/user/system times, command arguments, and executable hashes.
+Each run started with an empty target and a [source archive](../scripts/package-source.py)
+of the revision shown. The upstream downloads were already verified. The
+host was a 10-core Apple M1 Pro with 32 GiB of RAM running macOS 27.3.1.
+Rosetta ran the Intel programs. MesCC, GCC 4.6 and GCC 10 each had four
+workers. Other Nix builds ran on the same Mac.
 
-Do not reuse GCC backend objects across differently configured checkpoints
-without proving compiler, flags, generated headers and dependency equivalence.
-In particular, C-only TinyCC objects are not automatically equivalent to the
-GCC-built C++ checkpoint in the Nix track. The shell C++ stage continues to
-rebuild its own objects; no unproved backend reuse is enabled here.
+| Revision | Steps | Wall time | MesCC builds TinyCC (23) | GCC 4.6 (48) | GCC 10 (55) | Peak lookups/min |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `4cb1802` | 56 | 51m 49s | 204 s | 602 s | 1,713 s | 160 |
+| `3a5cca8` | 55 | 51m 39s | 205 s | 711 s | 1,590 s | 209 |
+| `721d791` | 57 | 55m 09s | 197 s | 902 s | 1,587 s | 167 |
+
+At `721d791` the two GCC steps took 41m 29s, **75% of the run**.
+Start there when profiling. Step 48 also varies the most. Both the
+sources and the competing workloads changed between these runs, so the
+times cannot isolate the effect of any one change.
+
+The [records](verification/shell-2026-12-29.json) include source archive
+hashes, CPU times and counts of `DetachedSignatures` lookups. The
+[guard](../scripts/guard-build.py) observes system-wide log messages.
+Available Mach vouchers cannot be inferred from those counts.
+
+## Repeating the measurement
+
+On an otherwise idle Mac, run this from the repository root.
+
+```sh
+BOOT_JOBS=4 scripts/time-shell-e2e.sh
+```
+
+The [harness](../scripts/time-shell-e2e.sh) verifies downloads before
+timing, builds a fresh target with signing enabled and times the GCC
+goal test separately. It records per-step timings, host load and the
+source manifest. The guard covers the build and the goal test. Leave
+signing on. Use `RUNS=5` for a series on one revision. Set
+`MAX_ATTEMPTS` above `RUNS` to allow for rejected samples.
+
+For small experiments, [bench-executable.py](../scripts/bench-executable.py)
+requires at least five alternating baseline/candidate pairs, successful
+exits and identical output. Compare the generated files too. Reusing
+GCC objects across stages requires matching compilers, flags, generated
+headers and dependencies.
 
 ## 2026-10-07 component benchmarks
 
-Host: MacBookPro18,3, 32 GiB RAM, 10 CPUs, x86-64 tools under Rosetta 2.
+The MacBookPro18,3 had 32 GiB of RAM and ran x86-64 tools under Rosetta 2.
 OS information and all five raw pairs are retained in
 [`benchmarks/2026-10-07/`](benchmarks/2026-10-07/). The Make/TinyCC experiments
 finished before the signed bootstrap began. The catm experiment overlapped
-an early signed bootstrap, so these are component measurements, not a controlled
-end-to-end comparison. `pmset -g therm` reported no thermal/performance warning.
+an early signed bootstrap. `pmset -g therm` reported no thermal/performance warning.
 
 | Workload | Baseline median wall | Candidate median wall | Baseline / candidate |
 |---|---:|---:|---:|
@@ -30,76 +59,42 @@ end-to-end comparison. `pmset -g therm` reported no thermal/performance warning.
 | 20 TinyCC `-v` launches, unsigned vs signed | 0.2063 s | 0.1962 s | 1.051x |
 | Build catm, smoke-test and hash output, bytewise vs sparse padding | 19.8746 s | 1.4230 s | 13.966x |
 
-The launch differences are small and do **not** establish an end-to-end gain.
-System CPU was not reduced in those launch samples. Signed execution is opt-in
-(`BOOT_SIGN_EXECUTABLES=1`), primarily to avoid the unsigned-code validation
-path, not a claim of fewer vouchers or a quantified kernel-resource saving.
-The shell already uses Apple-signed orchestration utilities.
+These small launch differences did not predict the result for a complete
+build. Signing was optional for this experiment. It is now the default.
 
-Sparse catm padding removes millions of one-byte read/write calls: median
+Sparse catm padding removes millions of one-byte read/write calls. Median
 system CPU fell from 16.3819 s to 0.0362 s, with identical executable SHA-256
-across all ten builds. This saves roughly 18 seconds in a stage, not hours
-from the full chain. Each measured wrapper included the concatenation smoke
-test and an executable hash; the hashes in the JSON's `executables` fields
-identify those measurement wrappers.
+across all ten builds. This saved about 18 seconds in one stage. The
+wrapper ran the concatenation test and hashed the resulting program.
+The JSON `executables` fields identify the wrappers themselves.
 
 The single-segment macho-patcher and ELF converter now end at their declared
-16 MiB LINKEDIT boundary rather than an unowned 40 MiB extent. Chain rebuilds
-confirmed that the declared bytes were unchanged and only trailing zeros were
-removed. Both passed strict ad-hoc signing; the converter's symbol output
-matched the original. This is a signing-layout fix, not an algorithmic speedup.
+16 MiB LINKEDIT boundary. Rebuilding both confirmed that trimming the
+trailing zeros preserved all bytes within the declared segments. Both passed strict ad hoc signing and the converter produced the
+same symbols as before.
 
-## End-to-end validation
-
-```sh
-sh scripts/bench-shell-e2e.sh /tmp/darwin-e2e-pair
-# For stronger timing evidence (many hours per build, substantial disk use):
-BOOT_BENCH_SAMPLES=5 sh scripts/bench-shell-e2e.sh /tmp/darwin-e2e-five-pairs
-```
-
-The harness checks out a detached committed-source worktree, verifies pinned
-inputs before timing, resets inherited cache/resume/debug settings, and builds
-unsigned and signed variants into independent fresh targets. It alternates
-order between pairs, records full logs (without background-log truncation),
-checks compiler/runtime goals, and stops on failure or insufficient disk space.
-Its default single pair is descriptive only, not statistically conclusive.
-
-
-### Completed clean pair (2026-10-07/08)
+## Completed clean pair (2026-10-07/08)
 
 Both variants built from seed using the same isolated source revision
 `4cefc2cbb75b5c94cb291f9ce8a7c3557382f252`, with fresh per-variant targets and
-caches. Both include sparse catm padding and the corrected Mach-O extents;
-this pair isolates signed execution, not all optimization changes.
+caches. Both include sparse catm padding and the corrected Mach-O extents.
 
 | Variant | Full build wall time | User CPU | System CPU | Goal checks |
 |---|---:|---:|---:|---:|
 | Unsigned | 29,450.30 s (8h10m50s) | 14,035.26 s | 14,952.98 s | 9.97 s, passed |
 | Signed | 29,733.03 s (8h15m33s) | 14,097.47 s | 15,432.32 s | 9.72 s, passed |
 
-Signed execution took **282.73 s longer (+0.96%)** in this pair. There is no
-measured end-to-end speedup here; the small launch-only differences did not
-translate into a faster complete bootstrap. Keep signing opt-in rather than
-promoting it as a speed optimization. This is one descriptive pair: run order,
-host state and ordinary variation prevent a statistically conclusive claim
-about a difference this small.
+Signed execution took **282.73 s longer (+0.96%)** in this pair.
+A single pair cannot distinguish this small difference from variation
+in run order and host load.
 
 Both builds produced 134-member core runtime archives, passed recursion and
 signed/unsigned 128-bit division tests with bootstrap-archive link-map checks,
 and left their tracked source tree unchanged. The signed TinyCC, GCC 10 `cc1`
 and `xgcc` also passed strict signature verification after the build.
 
-The initial harness stopped after the successful unsigned build and tests
-because its restricted PATH hid `git-lfs` during the source audit. That audit
-was rerun successfully with the maintainer PATH, and the signed variant was
-started later from the unchanged source revision. The gap between runs is not
-included in the reported build times. Fetching/verifying inputs is also outside
-the timing boundary; signing work is inside it. The harness now preserves the
-maintainer PATH for Git audits without exposing it to bootstrap commands.
-
-Raw per-stage timings, total resource usage, test logs, exit statuses and source
-revision are retained under
-[`benchmarks/2026-10-07/e2e/`](benchmarks/2026-10-07/e2e/). Full build logs and
-both output trees remain at `/tmp/darwin-e2e-pair-2026-10-07/` on the test host.
-The earlier approximately eight-hour run in [STATUS.md](STATUS.md) is historical
-context, not an additional matched timing sample.
+The unsigned build passed before a restricted PATH hid `git-lfs` from
+the source audit. The audit passed when repeated with the maintainer
+PATH. The signed run started later from the same revision. Build times
+include signing and exclude download verification and the gap between
+runs. See the [per-stage times, test logs and exit statuses](benchmarks/2026-10-07/e2e/).

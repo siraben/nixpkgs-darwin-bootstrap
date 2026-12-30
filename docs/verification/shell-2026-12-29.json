@@ -1,0 +1,82 @@
+{
+  "host": "Apple M1 Pro, 10 cores, 32 GiB, macOS 27.3.1 (26C91), Rosetta",
+  "system": "x86_64-darwin",
+  "signing": true,
+  "jobs": {
+    "mescc": 4,
+    "gcc46": 4,
+    "gcc10": 4
+  },
+  "conditions": "Fresh shell targets from committed archives with verified downloads. Other Nix builds ran concurrently.",
+  "runs": [
+    {
+      "revision": "4cb1802c2d390ba722db134d5128d2b955243ca2",
+      "source_archive_sha256": "63414eec3d75185434d191aeb58198c2255dc95b9ee5adc62d383a3b0009d62d",
+      "started": "2026-12-29T13:27:34-05:00",
+      "steps_passed": 56,
+      "wall_seconds": 3109.32,
+      "user_seconds": 4862.55,
+      "system_seconds": 3039.41,
+      "selected_stage_seconds": {
+        "23-tinycc-mescc-m1": 203.73,
+        "48-gcc46-all-gcc": 601.83,
+        "55-gcc10-all-gcc": 1712.96
+      },
+      "libgcc_objects": 120,
+      "detached_signatures": {
+        "peak_per_minute": 160,
+        "during_run": 951
+      }
+    },
+    {
+      "revision": "3a5cca816b68d538b1cd5815fc5f56b8e2d97514",
+      "source_archive_sha256": "b3e1abdbef2055c0599136ba878e446ac04edf0a921241fa080dce3cc6baa832",
+      "started": "2026-12-29T15:55:35-05:00",
+      "steps_passed": 55,
+      "wall_seconds": 3099.04,
+      "user_seconds": 4457.41,
+      "system_seconds": 2829.74,
+      "selected_stage_seconds": {
+        "23-tinycc-mescc-m1": 204.63,
+        "48-gcc46-all-gcc": 711.23,
+        "55-gcc10-all-gcc": 1589.55
+      },
+      "libgcc_objects": 120,
+      "detached_signatures": {
+        "peak_per_minute": 209,
+        "during_run": 1122
+      }
+    },
+    {
+      "revision": "721d79126ec4e9caee3450b0a745db31d0270ad9",
+      "source_archive_sha256": "b97a224285724499737fc57c5b6ed93af52d8408e6a482e68ea0116ada9cc677",
+      "started": "2026-12-29T17:15:49-05:00",
+      "steps_passed": 57,
+      "wall_seconds": 3308.68,
+      "user_seconds": 4696.15,
+      "system_seconds": 3008.36,
+      "selected_stage_seconds": {
+        "23-tinycc-mescc-m1": 196.95,
+        "48-gcc46-all-gcc": 901.7,
+        "55-gcc10-all-gcc": 1586.88
+      },
+      "libgcc_objects": 120,
+      "detached_signatures": {
+        "peak_per_minute": 167,
+        "during_run": 866
+      },
+      "gcc10_sha256": {
+        "cc1": "92545533deaad886959e802d8c2f46b4d50f6339c4398317c4b9fd9e659e6724",
+        "xgcc": "9627989a339d88d450b652d316c2052d6eb73e2e08d0eebfaa116d94485fd68a"
+      },
+      "goal_test": {
+        "recursion_exit": 7,
+        "division_exit": 7,
+        "link_map_members": [
+          "_divdi3.o",
+          "_udivdi3.o"
+        ]
+      }
+    }
+  ]
+}
