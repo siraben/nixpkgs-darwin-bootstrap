@@ -5,6 +5,18 @@
 let
   inherit (import ./sources.nix) pins download;
 
+  # Savannah redirects the two GNU config scripts through a CGI server
+  # that can time out. Read the same commit and keep Nixpkgs' file hashes.
+  directUrl =
+    url:
+    let
+      config = builtins.match "https://git[.]savannah[.]gnu[.]org/cgit/config[.]git/plain/(config[.][a-z]+)[?]id=([0-9a-f]{40})" url;
+    in
+    if config == null then
+      url
+    else
+      "https://raw.githubusercontent.com/chipp/gnu-config/${builtins.elemAt config 1}/${builtins.head config}";
+
   transform =
     drv: url:
     let
@@ -56,7 +68,7 @@ fetch
     if drv.postFetch == "" then
       assert drv.outputHashMode == "flat" && !drv.downloadToTemp;
       assert builtins.length drv.nativeBuildInputs == 1;
-      download drv.name (builtins.head urls) drv.outputHash // { inherit (drv) urls; }
+      download drv.name (directUrl (builtins.head urls)) drv.outputHash // { inherit (drv) urls; }
     else
       assert builtins.length drv.urls == 1;
       transform drv (builtins.head drv.urls);
