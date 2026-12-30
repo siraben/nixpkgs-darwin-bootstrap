@@ -24,13 +24,15 @@ stage1.stdenv.mkDerivation {
     inherit version;
     label = "gcc10";
   };
+  GCC_MODERN_THREADS = "posix";
   GCC_MODERN_PREPARED_SYSROOT = ../bootstrap/headers/gcc-modern-sysroot;
   buildCommand = ''
     export CONFIG_SHELL="$BASH" SHELL="$BASH" SDKROOT="$GCC_MODERN_SDK_PATH"
     export MAKE="$(type -P make)" BOOTSTRAP_JOBS="$NIX_BUILD_CORES"
-    export BOOTSTRAP_MAKE="$MAKE" PATH="${findutils}/bin:$PATH"
+    export BOOTSTRAP_MAKE="$MAKE" PATH="${nm}/bin:${findutils}/bin:$PATH"
     export NM=${nm}/bin/nm
     "$BASH" ${../scripts/gcc-modern/bootstrap-gcc.sh} \
         ${source} ${compiler} ${../scripts/gcc-modern/driver} "" "$out" ${version} gcc10
+    source ${./check-threads.sh}
   '';
 }

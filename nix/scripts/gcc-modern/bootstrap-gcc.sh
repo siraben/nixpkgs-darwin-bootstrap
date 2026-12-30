@@ -68,8 +68,8 @@ export LD="${GCC_MODERN_LD:?provide the target linker}"
 export PATH="$compiler/bin:${AS%/*}:${LD%/*}:$PATH"
 export CC="$compiler/bin/gcc" CXX="$compiler/bin/g++"
 if [ "$label" = gcc10 ]; then
-    # GCC 4.6 cannot parse the current SDK. Use the same small set of
-    # C headers for this compiler, its generators and its libraries.
+    # GCC 4.6 cannot parse the current SDK. Give it the bootstrap
+    # headers while it compiles the next compiler and its generators.
     sysroot="$PWD/bootstrap-sysroot"
     headers=/include
     export MACOSX_DEPLOYMENT_TARGET=10.8
@@ -94,6 +94,20 @@ export CXXFLAGS="$CFLAGS $standard --param ggc-min-heapsize=131072 --param ggc-m
 export CFLAGS_FOR_BUILD="$CFLAGS" CXXFLAGS_FOR_BUILD="$CXXFLAGS"
 export GMP_CONFIGURE_ARGS=--disable-assembly
 
+# The new compiler can read the SDK, including the actual pthread types.
+# Keep its target headers separate from the ones still needed by GCC 4.6.
+threads=--disable-threads
+target_includes=$includes
+if [ "${GCC_MODERN_THREADS:-single}" = posix ]; then
+    threads=--enable-threads=posix
+    sysroot=$sdk
+    headers=/usr/include
+    target_includes="-isystem $driver -isystem $sdk/usr/include"
+    # Only the build-time generators are short-lived. Keep the installed
+    # compiler optimized for subsequent C++ builds.
+    export CFLAGS_FOR_BUILD="-O0 -g0" CXXFLAGS_FOR_BUILD="-O0 -g0 $standard"
+fi
+
 configure_compiler() {
     local libs=(--without-isl)
     if [ -n "${GCC_MODERN_EXTERNAL_GMP:-}" ]; then
@@ -112,7 +126,7 @@ configure_compiler() {
         --disable-libatomic --disable-libgomp --disable-libitm \
         --disable-libquadmath --disable-libsanitizer --disable-libssp \
         --disable-vtable-verify --disable-decimal-float --disable-float128 \
-        --disable-libstdcxx-pch --disable-nls --disable-shared --disable-threads \
+        --disable-libstdcxx-pch --disable-nls --disable-shared "$threads" \
         --disable-dependency-tracking "${libs[@]}" MAKEINFO=true
 }
 
@@ -122,8 +136,8 @@ configure_compiler() {
 build() {
     MAKEFLAGS="" "$make_tool" -j"$jobs" MAKEINFO=true \
         "TARGET-gcc=cc1 cc1plus xgcc xg++ collect2 libgcc-support STMP_FIXINC=" \
-        CFLAGS_FOR_TARGET="-O2 -g0 $includes" CXXFLAGS_FOR_TARGET="-O2 -g0 $includes" \
-        CRTSTUFF_T_CFLAGS="$includes" LIBGCC2_INCLUDES="$includes" \
+        CFLAGS_FOR_TARGET="-O2 -g0 $target_includes" CXXFLAGS_FOR_TARGET="-O2 -g0 $target_includes" \
+        CRTSTUFF_T_CFLAGS="$target_includes" LIBGCC2_INCLUDES="$target_includes" \
         LDFLAGS_FOR_TARGET="-Wl,-adhoc_codesign,-syslibroot,$sdk" "$@"
 }
 
