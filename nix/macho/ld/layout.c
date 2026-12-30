@@ -87,8 +87,8 @@ static void collect(Object *obj, Input *in)
         fail("unsupported segment", obj->path);
     unsigned flags = s->flags & 255;
     if (flags == S_COALESCED) flags = 0;
-    if (flags > 5 && flags != S_MOD_INIT_FUNC_POINTERS &&
-        flags != S_MOD_TERM_FUNC_POINTERS)
+    if (flags > S_LITERAL_POINTERS && flags != S_16BYTE_LITERALS &&
+        flags != S_MOD_INIT_FUNC_POINTERS && flags != S_MOD_TERM_FUNC_POINTERS)
         fail("unsupported section type", obj->path);
     if (flags == S_ZEROFILL && (text || s->count)) fail("bad zero-fill", obj->path);
     flags |= s->flags & (S_ATTR_PURE_INSTRUCTIONS | S_ATTR_SOME_INSTRUCTIONS);
