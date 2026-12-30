@@ -77,6 +77,7 @@ PACKAGE_FILES = {
         "script": ("nix/bash/build.sh",),
         "converter": ("nix/bash/context.awk",),
         "grammar": ("nix/bash/byacc.patch",),
+        "jobControl": ("nix/bash/job-control.c",),
         "compat": ("nix/bash/bootstrap.patch",),
         "ranlib": ("scripts/boot-ranlib",),
     },

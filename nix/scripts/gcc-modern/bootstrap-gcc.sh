@@ -54,8 +54,15 @@ else
 fi
 cd build
 
-export NM="$cctools_bin/nm"
-export STRIP="$cctools_bin/strip" LIPO="$cctools_bin/lipo" OTOOL="$cctools_bin/otool"
+if [ -n "$cctools_bin" ]; then
+    export NM="$cctools_bin/nm"
+    export STRIP="$cctools_bin/strip" LIPO="$cctools_bin/lipo" OTOOL="$cctools_bin/otool"
+else
+    # A single architecture, no stripping, no shared target libraries.
+    # Do not let configure search the host for optional cctools.
+    : "${NM:?provide the seed symbol reader}"
+    export STRIP=false LIPO=false OTOOL=false
+fi
 export AS="${GCC_MODERN_AS:?provide the target assembler}"
 export LD="${GCC_MODERN_LD:?provide the target linker}"
 export PATH="$compiler/bin:${AS%/*}:${LD%/*}:$PATH"

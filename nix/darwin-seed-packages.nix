@@ -1,0 +1,55 @@
+# The first Nixpkgs stdenv uses TinyCC. Its tools assemble, link and
+# sign the first Mach-O compiler. GCC 4.6 can then build GCC 10 in C++.
+{ nixpkgs }:
+let
+  pin = { inherit nixpkgs; };
+  stage1 = import ./darwin-seed-stage1.nix pin;
+  source = import ./darwin-sdk (pin // { inherit stage1; });
+  sdk = import ./darwin-sdk/prepare.nix (pin // { inherit source stage1; });
+  assembler = import ./macho/assembler.nix { inherit stage1; };
+  linker = import ./macho/linker.nix { inherit stage1; };
+  nm = import ./macho/nm.nix { inherit assembler stage1; };
+  findutils = import ./findutils { inherit stage1; };
+  tools = {
+    inherit
+      stage1
+      assembler
+      linker
+      nm
+      sdk
+      ;
+  };
+  gcc46 = import ./macho/gcc46.nix tools;
+  sources = import ./sources.nix;
+  gcc10Source = import ./macho/gcc-source.nix {
+    inherit stage1;
+    version = sources.gcc10Version;
+    archive = sources.gcc10Tarball;
+  };
+in
+{
+  seed-bzip2 = (import ./darwin-seed.nix pin).bzip2;
+  seed-response-params = stage1.expand-response-params;
+  seed-findutils = findutils;
+  seed-patch = import ./gnupatch/seed.nix { inherit stage1; };
+  seed-as = assembler;
+  seed-nm = nm;
+  seed-ld = linker;
+  seed-libgcc = gcc46.runtime;
+  seed-gcc46 = gcc46.compiler;
+  seed-gcc10-source = gcc10Source;
+  seed-gcc10 = import ./macho/gcc10.nix (
+    tools
+    // {
+      inherit findutils;
+      compiler = gcc46.compiler;
+      source = gcc10Source;
+    }
+  );
+  seed-sdk-source = source;
+  seed-libcxx-headers = import ./darwin-sdk/libcxx.nix {
+    inherit stage1;
+    inherit (source) reader;
+  };
+  seed-apple-sdk = sdk;
+}

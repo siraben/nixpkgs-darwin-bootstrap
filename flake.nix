@@ -59,48 +59,7 @@
           default = packages.gcc-latest-strict;
         }
         // nixpkgs.lib.optionalAttrs (system == "x86_64-darwin") (
-          let
-            pin = {
-              nixpkgs = nixpkgs-intel.outPath;
-            };
-            stage1 = import ./nix/darwin-seed-stage1.nix pin;
-            source = import ./nix/darwin-sdk (pin // { inherit stage1; });
-            sdk = import ./nix/darwin-sdk/prepare.nix (pin // { inherit source stage1; });
-            assembler = import ./nix/macho/assembler.nix { inherit stage1; };
-            linker = import ./nix/macho/linker.nix { inherit stage1; };
-            nm = import ./nix/macho/nm.nix { inherit assembler stage1; };
-            nativeGcc = import ./nix/macho/gcc46.nix {
-              inherit
-                stage1
-                assembler
-                linker
-                nm
-                sdk
-                ;
-            };
-          in
-          {
-            seed-bzip2 = (import ./nix/darwin-seed.nix pin).bzip2;
-            seed-response-params = stage1.expand-response-params;
-            seed-findutils = import ./nix/findutils { inherit stage1; };
-            seed-patch = import ./nix/gnupatch/seed.nix { inherit stage1; };
-            seed-as = assembler;
-            seed-nm = nm;
-            seed-ld = linker;
-            seed-libgcc = nativeGcc.runtime;
-            seed-gcc10-source = import ./nix/macho/gcc-source.nix {
-              inherit stage1;
-              version = (import ./nix/sources.nix).gcc10Version;
-              archive = (import ./nix/sources.nix).gcc10Tarball;
-            };
-            seed-gcc46 = nativeGcc.compiler;
-            seed-sdk-source = source;
-            seed-libcxx-headers = import ./nix/darwin-sdk/libcxx.nix {
-              inherit stage1;
-              inherit (source) reader;
-            };
-            seed-apple-sdk = sdk;
-          }
+          import ./nix/darwin-seed-packages.nix { nixpkgs = nixpkgs-intel.outPath; }
         )
         // nixpkgs.lib.optionalAttrs (system == "aarch64-darwin") {
           native-hex0 = native.raw;

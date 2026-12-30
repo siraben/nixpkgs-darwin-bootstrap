@@ -25,6 +25,7 @@ PACKAGES = (
     "seed-libgcc",
     "seed-gcc46",
     "seed-gcc10-source",
+    "seed-gcc10",
     "seed-sdk-source",
     "seed-apple-sdk",
     "seed-libcxx-headers",
@@ -47,7 +48,8 @@ XZ = "xz-embedded-52f2742"
 XZ_MINI = "xzminidec-52f2742"
 FIND = "darwin-seed-findutils-4.2.33"
 PATCH = "darwin-seed-patch-2.5.9"
-GCC10_SOURCE = "darwin-seed-gcc-10.5.0-source"
+GCC10 = "darwin-seed-gcc-10.5.0"
+GCC10_SOURCE = GCC10 + "-source"
 GCC10_ARCHIVES = {"gcc-10.5.0.tar.xz", "gmp-6.3.0.tar.xz", "mpfr-4.2.2.tar.xz", "mpc-1.4.1.tar.xz"}
 XZ_SOURCE = "52f2742ffcc8e19ad8fed94c03b8b16337b28bd0.tar.gz"
 ZLIB = "zlib-1.3.2"
@@ -117,6 +119,7 @@ EDGES = {
         "darwin-stage0-cc",
         "darwin-stage0-gcc46-frontends",
     },
+    GCC10: {TOOLS, STAGE1, AS, LD, NM, GCC46, GCC10_SOURCE, PREPARED, FIND, "darwin-stage0-tools"},
     SDK: {TOOLS, STAGE1, READER, INSTALLER},
     PREPARED: {TOOLS, STAGE1, SDK, HEADERS, "darwin-stage0-tools"},
     CXX_HEADERS: {TOOLS, STAGE1, READER, CXX_INSTALLER},
@@ -145,6 +148,40 @@ def graph():
     refs = [f".#packages.{SYSTEM}.{name}" for name in PACKAGES]
     result = json.loads(subprocess.check_output(args + refs, cwd=ROOT))
     return {store_path(k): v for k, v in result.get("derivations", result).items()}
+
+
+def check_gcc_inputs(files):
+    """Tie the only directory inputs to the driver, bootstrap headers and patches."""
+    directories = {
+        "gcc-modern-sysroot": ROOT / "nix/bootstrap/headers/gcc-modern-sysroot",
+        "driver": ROOT / "nix/scripts/gcc-modern/driver",
+        "gcc-10.5.0-patches": ROOT / "nix/patches/gcc-modern",
+    }
+    for source in files:
+        if not source.is_dir():
+            continue
+        local = directories.pop(source.name[33:])
+        expected = {p.relative_to(local) for p in local.rglob("*") if p.is_file()}
+        if local.name == "gcc-modern":
+            expected = {
+                p
+                for p in expected
+                if p.name.startswith("gcc-10.5.0-")
+                or p.name in {"darwin-unwind.patch", "prerequisites.patch"}
+            }
+        for path in source.rglob("*"):
+            check(not path.is_symlink(), f"unexpected symlink {path}")
+            if not path.is_file():
+                continue
+            name = path.relative_to(source)
+            data = path.read_bytes()
+            check(
+                name in expected and b"\0" not in data and data == (local / name).read_bytes(),
+                f"unexpected GCC input {name}",
+            )
+            expected.remove(name)
+        check(not expected, f"missing files from {local}")
+    check(not directories, f"missing GCC inputs {sorted(directories)}")
 
 
 def audit(drvs):
@@ -211,6 +248,9 @@ def audit(drvs):
             continue
         check(host <= HOST, f"{name} requests {sorted(host - HOST)}")
         hosts.update(host)
+        if name == GCC10:
+            check_gcc_inputs(files)
+            files = [source for source in files if not source.is_dir()]
         for source in files:
             check(
                 source.is_file() and b"\0" not in source.read_bytes(),

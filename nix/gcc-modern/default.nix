@@ -21,16 +21,7 @@
 let
   strict = libraries != null;
   archive = if label == "gcc10" then "${darwinBuildTools.tools}/cctools" else "${cctools-ar}/bin";
-  patches = builtins.path {
-    path = root + "/patches/gcc-modern";
-    name = "gcc-${version}-patches";
-    filter =
-      path: type:
-      type == "directory"
-      || lib.hasPrefix "gcc-${version}-" (baseNameOf path)
-      || baseNameOf path == "prerequisites.patch"
-      || (label == "gcc10" && baseNameOf path == "darwin-unwind.patch");
-  };
+  patches = import ./patches.nix { inherit version label; };
 in
 runCommand "gcc-${version}${lib.optionalString strict "-strict"}"
   (
