@@ -35,6 +35,7 @@ in
   seed-findutils = findutils;
   seed-jq = import ./jq { inherit stage1; };
   seed-patch = import ./gnupatch/seed.nix { inherit stage1; };
+  seed-coreutils-extra = import ./coreutils/extra { inherit stage1; };
   seed-uname = import ./uname { inherit stage1; };
   seed-xz = xz;
   seed-tar = import ./tar { inherit stage1 bzip2 xz; };

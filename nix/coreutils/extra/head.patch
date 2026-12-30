@@ -1,0 +1,76 @@
+--- src/head.c
++++ src/head.c
+@@ -36,4 +36,5 @@
+ #include "xstrtol.h"
+ #include "safe-read.h"
++#include "xalloc.h"
+ 
+ /* The official name of this program (e.g., no `g' prefix).  */
+@@ -50,4 +51,5 @@
+ /* If nonzero, print filename headers. */
+ static int print_headers;
++static int omit_last_bytes;
+ 
+ /* When to print the filename banners. */
+@@ -100,5 +102,5 @@
+ "), stdout);
+       fputs (_("\
+-  -c, --bytes=SIZE         print first SIZE bytes\n\
++  -c, --bytes=SIZE         print first SIZE bytes, or with -N omit the last N\n\
+   -n, --lines=NUMBER       print first NUMBER lines instead of first 10\n\
+ "), stdout);
+@@ -125,4 +127,40 @@
+   printf ("%s==> %s <==\n", (first_file ? "" : "\n"), filename);
+   first_file = 0;
++}
++
++/* Keep the last KEEP bytes until another block arrives.  In particular,
++   head -c -1 removes the final NUL from the stdenv timestamp pipeline.  */
++static int
++head_except_last (const char *filename, int fd, uintmax_t keep)
++{
++  char *buffer;
++  size_t held = 0;
++  int status = 0;
++  if (keep > (size_t) -1 - BUFSIZE)
++    xalloc_die ();
++  buffer = xmalloc (keep + BUFSIZE);
++  for (;;)
++    {
++      size_t n = safe_read (fd, buffer + held, BUFSIZE);
++      if (n == SAFE_READ_ERROR)
++        {
++          error (0, errno, "%s", filename);
++          status = 1;
++          break;
++        }
++      if (n == 0)
++        break;
++      held += n;
++      if (held > keep)
++        {
++          size_t emit = held - keep;
++          if (fwrite (buffer, 1, emit, stdout) != emit)
++            error (EXIT_FAILURE, errno, _("write error"));
++          memmove (buffer, buffer + emit, keep);
++          held = keep;
++        }
++    }
++  free (buffer);
++  return status;
+ }
+ 
+@@ -207,4 +245,6 @@
+   if (count_lines)
+     return head_lines (filename, fd, n_units);
++  else if (omit_last_bytes)
++    return head_except_last (filename, fd, n_units);
+   else
+     return head_bytes (filename, fd, n_units);
+@@ -380,4 +420,5 @@
+ 	case 'c':
+ 	  count_lines = 0;
+-	  n_units = string_to_integer (count_lines, optarg);
++          omit_last_bytes = *optarg == '-';
++	  n_units = string_to_integer (count_lines, optarg + omit_last_bytes);
+ 	  break;

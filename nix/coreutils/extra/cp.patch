@@ -1,0 +1,32 @@
+--- src/cp.c
++++ src/cp.c
+@@ -75,4 +75,5 @@
+   PARENTS_OPTION,
+   PRESERVE_ATTRIBUTES_OPTION,
++  REFLINK_OPTION,
+   REPLY_OPTION,
+   SPARSE_OPTION,
+@@ -139,4 +140,5 @@
+   {"preserve", optional_argument, NULL, PRESERVE_ATTRIBUTES_OPTION},
+   {"recursive", no_argument, NULL, 'R'},
++  {"reflink", required_argument, NULL, REFLINK_OPTION},
+   {"remove-destination", no_argument, NULL, UNLINK_DEST_BEFORE_OPENING},
+   {"reply", required_argument, NULL, REPLY_OPTION},
+@@ -203,4 +205,5 @@
+ "), stdout);
+       fputs (_("\
++      --reflink=WHEN           copy normally for auto or never\n\
+   -R, -r, --recursive          copy directories recursively\n\
+       --remove-destination     remove each existing destination file before\n\
+@@ -920,4 +923,11 @@
+ 	  break;
+ 
++        case REFLINK_OPTION:
++          /* The bootstrap libc has no clonefile.  An ordinary copy is
++             valid for auto and never, but cannot satisfy always.  */
++          if (!STREQ (optarg, "auto") && !STREQ (optarg, "never"))
++            error (EXIT_FAILURE, 0, _("unsupported --reflink=%s"), optarg);
++          break;
++
+ 	case NO_PRESERVE_ATTRIBUTES_OPTION:
+ 	  decode_preserve_arg (optarg, &x, 0);

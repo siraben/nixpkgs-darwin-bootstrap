@@ -19,6 +19,7 @@ PACKAGES = (
     "seed-response-params",
     "seed-findutils",
     "seed-jq",
+    "seed-coreutils-extra",
     "seed-uname",
     "seed-xz",
     "seed-tar",
@@ -52,6 +53,7 @@ XZ = "xz-embedded-52f2742"
 XZ_MINI = "xzminidec-52f2742"
 FIND = "darwin-seed-findutils-4.2.33"
 JQ = "darwin-seed-jq-1.8.2"
+EXTRA = "darwin-seed-coreutils-extra-5.0"
 UNAME = "darwin-seed-uname-5.0"
 XZ_UTILS = "darwin-seed-xz-5.8.4"
 TAR = "darwin-seed-tar-1.12"
@@ -100,6 +102,7 @@ EDGES = {
     ZLIB: {TOOLS, STAGE1, "darwin-stage0-tools", ZLIB + ".tar.gz"},
     XZ: {TOOLS, STAGE1, "hex0-raw", XZ_SOURCE},
     XZ_MINI: {TOOLS, STAGE1, XZ_SOURCE},
+    EXTRA: {TOOLS, STAGE1, "darwin-stage0-tools", "coreutils-5.0.tar.gz"},
     UNAME: {TOOLS, STAGE1, "coreutils-5.0.tar.gz"},
     TAR: {
         TOOLS,
@@ -292,6 +295,7 @@ def audit(drvs):
             XZ_MINI,
             FIND,
             JQ,
+            EXTRA,
             UNAME,
             XZ_UTILS,
             PATCH,

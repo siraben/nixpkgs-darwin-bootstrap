@@ -1,0 +1,78 @@
+--- src/tail.c
++++ src/tail.c
+@@ -138,4 +138,5 @@
+    Otherwise, interpret it as the number of bytes.  */
+ static int count_lines;
++static char line_end = '\n';
+ 
+ /* Whether we follow the name of each file or the file descriptor
+@@ -219,4 +220,5 @@
+   {"sleep-interval", required_argument, NULL, 's'},
+   {"verbose", no_argument, NULL, 'v'},
++  {"zero-terminated", no_argument, NULL, 'z'},
+   {GETOPT_HELP_OPTION_DECL},
+   {GETOPT_VERSION_OPTION_DECL},
+@@ -249,4 +251,5 @@
+                            inaccessible when tail starts or if it becomes\n\
+                            inaccessible later -- useful only with -f\n\
++  -z, --zero-terminated    end lines with NUL instead of newline\n\
+   -c, --bytes=N            output the last N bytes\n\
+ "), stdout);
+@@ -444,5 +447,5 @@
+ 
+   /* Count the incomplete line on files that don't end with a newline.  */
+-  if (bytes_read && buffer[bytes_read - 1] != '\n')
++  if (bytes_read && buffer[bytes_read - 1] != line_end)
+     --n_lines;
+ 
+@@ -455,5 +458,5 @@
+ 	{
+ 	  char const *nl;
+-	  nl = memrchr (buffer, '\n', n);
++	  nl = memrchr (buffer, line_end, n);
+ 	  if (nl == NULL)
+ 	    break;
+@@ -528,5 +531,5 @@
+       /* Count the number of newlines just read.  */
+       for (i = 0; i < tmp->nbytes; i++)
+-	if (tmp->buffer[i] == '\n')
++	if (tmp->buffer[i] == line_end)
+ 	  ++tmp->nlines;
+       total_lines += tmp->nlines;
+@@ -578,5 +581,5 @@
+ 
+   /* Count the incomplete line on files that don't end with a newline.  */
+-  if (last->buffer[last->nbytes - 1] != '\n')
++  if (last->buffer[last->nbytes - 1] != line_end)
+     {
+       ++last->nlines;
+@@ -598,5 +601,5 @@
+       cp = tmp->buffer;
+       for (i = total_lines - n_lines; i; --i)
+-	while (*cp++ != '\n')
++	while (*cp++ != line_end)
+ 	  /* Do nothing.  */ ;
+       i = cp - tmp->buffer;
+@@ -769,5 +772,5 @@
+ 
+       while (bytes_to_skip < bytes_read)
+-	if (buffer[bytes_to_skip++] == '\n' && --n_lines == 0)
++	if (buffer[bytes_to_skip++] == line_end && --n_lines == 0)
+ 	  break;
+     }
+@@ -1446,5 +1449,5 @@
+   forever = from_start = print_headers = 0;
+ 
+-  while ((c = getopt_long (argc, argv, "c:n:fFqs:v", long_options, NULL))
++  while ((c = getopt_long (argc, argv, "c:n:fFqs:vz", long_options, NULL))
+ 	 != -1)
+     {
+@@ -1453,4 +1456,8 @@
+ 	case 0:
+ 	  break;
++
++        case 'z':
++          line_end = 0;
++          break;
+ 
+ 	case 'F':

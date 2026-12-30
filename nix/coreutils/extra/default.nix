@@ -1,0 +1,39 @@
+# Only these operations are missing from the earlier Coreutils. Keep
+# them off the path that produces the compiler and the first stdenv.
+{ stage1 }:
+let
+  seed = import ../../stage0 { system = "x86_64-darwin"; };
+in
+stage1.stdenv.mkDerivation {
+  pname = "darwin-seed-coreutils-extra";
+  version = "5.0";
+  src = (import ../../archives.nix)."coreutils-5.0.tar.gz";
+  allowedReferences = [ ];
+  buildCommand = ''
+    set -o pipefail
+    gzip -dc "$src" | tar xf - "coreutils-$version/src" "coreutils-$version/lib"
+    cd "coreutils-$version"
+    cp ${../../uname/config.h} coreutils.h
+    cp ${./config.h} config.h
+    cp ${./mktemp.c} mktemp.c
+    for patch in ${../../patches/coreutils-hash-no-float.patch} \
+        ${./cp.patch} ${./head.patch} ${./tail.patch}; do
+        ${seed.tools}/bin/boot-patch -s "$patch"
+    done
+    source ${./build.sh}
+    export PATH="$out/bin:$PATH"
+
+    # The source-date hook uses NUL records, even for filenames with newlines.
+    printf 'old\0new\nfile\0' | tail -n1 --zero-terminated | head -c -1 > actual
+    printf 'new\nfile' | cmp - actual
+
+    # Directory inputs use GNU cp's fallback when cloning is unavailable.
+    mkdir inputs
+    printf 'input\n' > inputs/file
+    cp -r --preserve=timestamps --reflink=auto -- inputs copy
+    cmp inputs/file copy/file
+
+    test -d "$(mktemp -d)"
+    test -f "$(mktemp configure.mtime.reference.XXXXXX)"
+  '';
+}
