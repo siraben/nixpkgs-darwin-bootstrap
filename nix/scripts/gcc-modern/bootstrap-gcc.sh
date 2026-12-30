@@ -105,6 +105,9 @@ if [ "${GCC_MODERN_THREADS:-single}" = posix ]; then
     target_includes="-isystem $driver -isystem $sdk/usr/include"
     # Only the build-time generators are short-lived. Keep the installed
     # compiler optimized for subsequent C++ builds.
+    # In a native build gcc/Makefile adds GENERATOR_CFLAGS after
+    # ALL_CXXFLAGS, even for generators written in C++.
+    export GENERATOR_CFLAGS=-O0
     export CFLAGS_FOR_BUILD="-O0 -g0" CXXFLAGS_FOR_BUILD="-O0 -g0 $standard"
 fi
 
