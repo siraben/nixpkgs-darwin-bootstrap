@@ -1,0 +1,46 @@
+--- lld/MachO/Options.td
++++ lld/MachO/Options.td
+@@ -574,5 +574,4 @@
+     MetaVarName<"<size>">,
+     HelpText<"Maximum hex stack size for the main thread in a program. (default is 8MB)">,
+-    Flags<[HelpHidden]>,
+     Group<grp_main>;
+ def allow_stack_execute : Flag<["-"], "allow_stack_execute">,
+--- lld/MachO/Config.h
++++ lld/MachO/Config.h
+@@ -150,4 +150,5 @@
+   bool ignoreOptimizationHints = false;
+   bool forceExactCpuSubtypeMatch = false;
++  uint64_t stackSize = 0;
+   uint32_t headerPad;
+   uint32_t dylibCompatibilityVersion = 0;
+--- lld/MachO/Driver.cpp
++++ lld/MachO/Driver.cpp
+@@ -1618,4 +1618,18 @@
+     return false;
+ 
++  config->stackSize = args::getHex(args, OPT_stack_size, 0);
++  if (config->stackSize != 0) {
++    // Match ld64's limits for the main thread, independent of the build host.
++    bool macX86 = target->cpuType == CPU_TYPE_X86_64 &&
++                  config->platform() == PLATFORM_MACOS;
++    if (config->stackSize > (macX86 ? 1ull << 40 : 512ull << 20))
++      error(macX86 ? "-stack_size must be <= 1 TB"
++                   : "-stack_size must be <= 512 MB");
++    if (!isAligned(Align(target->getPageSize()), config->stackSize))
++      error("-stack_size must be a multiple of the target page size");
++    if (config->outputType != MH_EXECUTE)
++      error("-stack_size can only be used when linking a main executable");
++  }
++
+   if (args.hasArg(OPT_pagezero_size)) {
+     uint64_t pagezeroSize = args::getHex(args, OPT_pagezero_size, 0);
+--- lld/MachO/Writer.cpp
++++ lld/MachO/Writer.cpp
+@@ -288,5 +288,5 @@
+       c->entryoff = config->entry->getVA() - in.header->addr;
+ 
+-    c->stacksize = 0;
++    c->stacksize = config->stackSize;
+   }
+ };

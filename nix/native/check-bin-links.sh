@@ -27,13 +27,16 @@ install_name_tool -id @loader_path/libanswer.dylib libanswer.dylib
 install_name_tool libpublic.dylib -change @rpath/old.dylib @loader_path/libanswer.dylib
 strip -S libpublic.dylib
 
+# ld64 requests a 32 MiB stack when it links itself. Check that LLD
+# writes this value into LC_MAIN and that strip preserves it.
 echo 'int answer(void); int main(void) { return answer() != 42; }' > main.c
-clang -isysroot "$SDKROOT" main.c libpublic.dylib -o main
+clang -isysroot "$SDKROOT" -Wl,-stack_size,0x02000000 main.c libpublic.dylib -o main
 strip -S -o stripped main
 for file in libanswer.dylib libpublic.dylib stripped; do
     lipo "$file" -verify_arch "$arch"
     codesign -f -s - "$file"
-    otool -l "$file" > commands
-    grep -q LC_CODE_SIGNATURE commands
+    otool -l "$file" > "$file.commands"
+    grep -q LC_CODE_SIGNATURE "$file.commands"
 done
+grep -Eq 'stacksize +33554432$' stripped.commands
 ./stripped

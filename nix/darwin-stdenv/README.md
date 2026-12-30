@@ -137,6 +137,12 @@ signing options still take priority. Each ld64 build checks its own
 load commands and those of a freshly linked program before the next
 stage uses it. Keep the guard enabled for the whole build.
 
+When Nixpkgs builds ld64 it requests a 32 MiB main thread stack.
+The [first linker](../native/stack-size.patch) checks the size against
+the target page size and writes it into `LC_MAIN`. Inspect that field
+after stripping. Under Rosetta the stack size reported by the running
+program can differ from the size requested by the linker.
+
 Some packages embed store paths in their programs. For example, jq
 records the paths to its manuals in its configure flags. Replacing
 those paths after linking changes signed bytes. Use the first signer's
