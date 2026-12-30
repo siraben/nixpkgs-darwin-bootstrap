@@ -94,7 +94,7 @@ extern Output *pointers, *stubs;
 extern Symbol *cells;
 extern Buffer rebase, bind;
 extern const char *output_path, *map_path, *sdk;
-extern unsigned deployment, stack_size, header_padding;
+extern unsigned deployment, sdk_version, stack_size, header_padding;
 extern int pad_install_names;
 extern int dylib;
 extern Library *libraries;

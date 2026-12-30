@@ -1,10 +1,12 @@
 /* Link x86_64 Mach-O objects and archives into a signed Darwin executable. */
+#include <strings.h>
 #include <unistd.h>
 #include "ld.h"
 
 const char *program_name = "ld";
 const char *output_path = "a.out", *map_path, *sdk;
-unsigned deployment = 0x0a0800;
+/* GCC 4.6 targets 10.8. The pinned SDK supplies the default SDK version. */
+unsigned deployment = 0x0a0800, sdk_version = 0x0e0400;
 int dylib, pad_install_names;
 unsigned stack_size, header_padding;
 const char **interfaces;
@@ -115,7 +117,7 @@ int main(int argc, char **argv)
     const char **dirs = allocate(argc, sizeof(char *));
     const char **frameworks = allocate(argc, sizeof(char *));
     interfaces = allocate(argc, sizeof(char *));
-    int ndirs = 0, nframeworks = 0;
+    int ndirs = 0, nframeworks = 0, explicit_platform = 0;
     for (int i = 1; i < argc; i++)
     {
         const char *a = argv[i];
@@ -163,8 +165,22 @@ int main(int argc, char **argv)
             map_path = argument(a, argv + ++i);
         else if (!strcmp(a, "-syslibroot"))
             ++i;
-        else if (!strcmp(a, "-macosx_version_min"))
+        else if (!strcmp(a, "-macosx_version_min") || !strcmp(a, "-macos_version_min"))
             deployment = version(argument(a, argv + ++i));
+        else if (!strcmp(a, "-sdk_version"))
+        {
+            unsigned sdk_value = version(argument(a, argv + ++i));
+            if (!explicit_platform) sdk_version = sdk_value;
+        }
+        else if (!strcmp(a, "-platform_version"))
+        {
+            const char *platform = argument(a, argv + ++i);
+            if (strcasecmp(platform, "macos") && strcmp(platform, "1"))
+                fail("expected macOS platform", platform);
+            deployment = version(argument(a, argv + ++i));
+            sdk_version = version(argument(a, argv + ++i));
+            explicit_platform = 1;
+        }
         else if (!strcmp(a, "-arch"))
         {
             if (strcmp(argument(a, argv + ++i), "x86_64"))

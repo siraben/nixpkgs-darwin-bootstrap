@@ -90,9 +90,22 @@ static void loader(void)
         library(LC_LOAD_DYLIB, lib->name, lib->current, lib->compatibility);
     for (unsigned i = 0; i < nrpaths; i++)
         load_path(LC_RPATH, rpaths[i]);
-    unsigned *version = command(LC_VERSION_MIN_MACOSX, 16);
-    version[2] = deployment;
-    version[3] = 0x0e0400; /* SDK 14.4 */
+    /* Match the Intel assembler. Systems before Mojave understand
+     * LC_VERSION_MIN_MACOSX but predate LC_BUILD_VERSION. */
+    if (deployment < 0x0a0e00)
+    {
+        unsigned *version = command(LC_VERSION_MIN_MACOSX, 16);
+        version[2] = deployment;
+        version[3] = sdk_version;
+    }
+    else
+    {
+        unsigned *build = command(LC_BUILD_VERSION, 24);
+        build[2] = PLATFORM_MACOS;
+        build[3] = deployment;
+        build[4] = sdk_version;
+        build[5] = 0; /* No versioned Apple tools. */
+    }
     if (dylib) return;
     Symbol *main = lookup("_main", 0);
     if (!main->section || address(main) < image_base + header_end ||
