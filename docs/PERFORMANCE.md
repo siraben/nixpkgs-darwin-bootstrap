@@ -21,6 +21,16 @@ SYSTEM=aarch64-darwin MODE=build NIX_MAX_JOBS=1 NIX_CORES=4 \
     STAGES_FILE=scripts/darwin-arm64-stages.txt scripts/time-nix-e2e.sh
 ```
 
+Continue through the [Darwin stdenv](../nix/darwin-stdenv/README.md)
+with the same system and a new log directory. The stage 1 entries
+repeat here so you can tell whether the first compiler was cached.
+The Hello build tests a package before the later compiler rebuilds.
+
+```sh
+SYSTEM=aarch64-darwin MODE=build NIX_MAX_JOBS=1 NIX_CORES=4 \
+    STAGES_FILE=scripts/darwin-stdenv-stages.txt scripts/time-nix-e2e.sh
+```
+
 The harness fixes the derivation paths before starting the clock.
 Read `cache.tsv` alongside `stages.tsv`. A stage includes any missing
 prerequisites. A cached result measures reuse. The `fresh` mode belongs

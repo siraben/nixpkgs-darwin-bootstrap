@@ -1,0 +1,10 @@
+seed-stage1-stdenv
+seed-stage1-check
+seed-stage1-hello
+seed-stage-xclang-stdenv
+seed-stage2-stdenv
+seed-stage2-check
+seed-stage3-stdenv
+seed-stage4-stdenv
+seed-darwin-stdenv
+seed-darwin-check

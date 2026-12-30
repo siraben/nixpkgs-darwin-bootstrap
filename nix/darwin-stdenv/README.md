@@ -80,14 +80,24 @@ build_seed stage1-stdenv
 build_seed stage1-check
 scripts/inspect-darwin-stdenv.py --system "$system" --installed
 build_seed stage1-hello
+build_seed stage-xclang-stdenv
+build_seed stage2-check
 build_seed darwin-stdenv
+build_seed darwin-check
 scripts/inspect-darwin-stdenv.py --system "$system" --final
 ```
 
-Each command includes its prerequisites. The last one asks for the full
-Darwin stdenv, including Nixpkgs' later compiler rebuilds. The earlier
-commands give narrower checkpoints when diagnosing a failure. See the
+Each build includes its prerequisites. Stage xclang prepares the tools
+for the first rebuild of Clang. Stage 2 uses that compiler. Stages 3
+and 4 repeat the process to remove references to the seed. See the
+[complete list of steps](../../scripts/darwin-stdenv-stages.txt) and the
 [verification record](../../docs/STATUS.md) for what has run.
+
+The [same program](check.nix) exercises the stage 1, stage 2 and
+final compilers. Each wrapper must compile C, archive the object and
+link a profiled C++ client against CoreFoundation. At stage 1 the
+client needs the seed libc++. At stage 2 and in the final environment,
+it should use the system libc++ named by the Apple stub.
 
 The optional `--installed` check runs on the Mac after the build. It
 resolves links once, checks that scripts use the packaged Bash and asks

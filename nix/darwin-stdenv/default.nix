@@ -159,8 +159,8 @@ let
     config.replaceBootstrapFiles = _: bootstrapFiles;
   };
 
-  # The last stage re-exports the previous stdenv. Walk its boot packages
-  # back to the first stage with a C compiler and the one before it.
+  # The last stage re-exports the previous stdenv. Walk its boot
+  # packages once so a checkpoint uses the very same derivation.
   stages =
     pkgs:
     let
@@ -168,11 +168,14 @@ let
     in
     [ pkgs ]
     ++ (if env.name == "bootstrap-stage0-stdenv-darwin" then [ ] else stages env.__bootPackages);
-  first = builtins.head (
-    builtins.filter (p: p.stdenv.name == "bootstrap-stage1-stdenv-darwin") (
-      stages experiment.stdenv.__bootPackages
-    )
+  byName = builtins.listToAttrs (
+    map (value: {
+      name = value.stdenv.name;
+      inherit value;
+    }) (stages experiment.stdenv.__bootPackages)
   );
+  first = byName.bootstrap-stage1-stdenv-darwin;
+  second = byName.bootstrap-stage2-stdenv-darwin;
   describe =
     pkgs:
     let
@@ -208,9 +211,22 @@ in
     seed-stage1-stdenv = first.stdenv;
     seed-stage1-check = import ./check.nix {
       inherit (first) stdenv;
-      runtimes = seed.seed-runtimes;
+      name = "darwin-seed-stage1-check";
+      libcxx = "${seed.seed-runtimes}/lib/libc++.1.dylib";
     };
     seed-stage1-hello = first.hello;
+    seed-stage-xclang-stdenv = byName.bootstrap-stage-xclang-stdenv-darwin.stdenv;
+    seed-stage2-stdenv = second.stdenv;
+    seed-stage2-check = import ./check.nix {
+      inherit (second) stdenv;
+      name = "darwin-seed-stage2-check";
+    };
+    seed-stage3-stdenv = byName.bootstrap-stage3-stdenv-darwin.stdenv;
+    seed-stage4-stdenv = byName.bootstrap-stage4-stdenv-darwin.stdenv;
     seed-darwin-stdenv = experiment.stdenv;
+    seed-darwin-check = import ./check.nix {
+      inherit (experiment) stdenv;
+      name = "darwin-seed-final-check";
+    };
   };
 }

@@ -1,8 +1,12 @@
-# No tool, SDK or runtime paths are supplied to the compiler here.
-# Nixpkgs' first Darwin wrappers must find each of them.
-{ stdenv, runtimes }:
+# The wrappers must find the tools, SDK and runtime. Stage 1 supplies
+# our libc++. The rebuilt compilers use Apple's interface stubs.
+{
+  stdenv,
+  name,
+  libcxx ? "/usr/lib/libc++.1.dylib",
+}:
 stdenv.mkDerivation {
-  name = "darwin-seed-stage1-check";
+  inherit name;
   buildCommand = ''
     cat > "framework call.c" << 'EOF_C'
     #include <CoreFoundation/CoreFoundation.h>
@@ -22,7 +26,7 @@ stdenv.mkDerivation {
     "$CXX" -std=c++17 -fprofile-instr-generate client.cc libanswer.a \
         -framework CoreFoundation -o "$exe"
     otool -L "$exe" > libraries
-    grep -Fq "${runtimes}/lib/libc++.1.dylib" libraries
+    grep -Fq "${libcxx}" libraries
     otool -l "$exe" > commands
     grep -q LC_CODE_SIGNATURE commands
     LLVM_PROFILE_FILE="$PWD/answer.profraw" "$exe" > result
