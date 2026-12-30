@@ -104,6 +104,12 @@ signing options still take priority. Each ld64 build checks its own
 load commands and those of a freshly linked program before the next
 stage uses it. Keep the guard enabled for the whole build.
 
+Libtool tests `-single_module` by looking for the flag in the linker's
+diagnostics. A deprecation warning sends its C++ library build through
+`ld -r`, which Mach-O LLD does not implement. The [seed linker](../native/single-module.patch)
+accepts that one flag silently because it already builds a single
+module. The caller can then link the shared library in one pass.
+
 ## Following a source
 
 Consider the first build of LLVM. The stock fetcher runs curl from the

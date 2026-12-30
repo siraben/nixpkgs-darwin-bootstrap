@@ -1,0 +1,22 @@
+--- lld/MachO/Options.td
++++ lld/MachO/Options.td
+@@ -1100,8 +1100,4 @@
+     Flags<[HelpHidden]>,
+     Group<grp_deprecated>;
+-def single_module : Flag<["-"], "single_module">,
+-    HelpText<"Unnecessary option: this is already the default">,
+-    Flags<[HelpHidden]>,
+-    Group<grp_deprecated>;
+ def no_dead_strip_inits_and_terms : Flag<["-"], "no_dead_strip_inits_and_terms">,
+     HelpText<"Unnecessary option: initialization and termination are roots of the dead strip graph, so never dead stripped">,
+@@ -1465,4 +1461,10 @@
+ def grp_ignored_silently : OptionGroup<"ignored_silently">, HelpText<"IGNORED SILENTLY">;
+ 
++// A warning makes Libtool try a relocatable link. Mach-O LLD already
++// produces a single module and does not implement that -r fallback.
++def single_module : Flag<["-"], "single_module">,
++    HelpText<"Unnecessary option: this is already the default">,
++    Flags<[HelpHidden]>,
++    Group<grp_ignored_silently>;
+ def objc_abi_version : Separate<["-"], "objc_abi_version">,
+     HelpText<"This option only applies to i386 in ld64">,
