@@ -63,6 +63,10 @@ let
                         --replace-fail "xxx='/bin/sh'" 'xxx="$CONFIG_SHELL"' \
                         --replace-fail "xcat=/bin/cat" "xcat='$(type -P cat)'"
                     '';
+                    # The strip hook starts a process for every file in lib.
+                    preFixup = (old.preFixup or "") + ''
+                      stripExclude+=('*.pm' '*.pl' '*.pod' '*.h')
+                    '';
                   });
                 }
                 // upstream.lib.optionalAttrs xclang {
