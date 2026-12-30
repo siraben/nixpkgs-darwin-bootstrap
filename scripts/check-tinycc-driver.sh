@@ -20,6 +20,8 @@ if [ "$2" = --smoke ]; then exit 0; fi
 ar=$2
 fixtures=$3
 "$cc" "$fixtures/runtime.c" -o runtime
+./runtime --execl
+PATH=. ./runtime --execlp
 ./runtime > runtime.stdout
 cmp "$fixtures/runtime.expected" runtime.stdout
 printf pending | cmp - on-exit

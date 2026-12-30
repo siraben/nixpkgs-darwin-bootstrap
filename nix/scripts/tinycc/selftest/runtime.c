@@ -159,8 +159,23 @@ static FILE *pending;
 static void finish_word(void) { fputs("g", pending); }
 static void continue_word(void) { fputs("in", pending); }
 
-int main(void)
+int main(int argc, char **argv)
 {
+    /* tar asks execlp to pass "-d". Cross the register/stack boundary
+     * as well, preserving an empty argument and a word with a space. */
+    if (!strcmp(argv[0], "filter")) return argc == 2 && !strcmp(argv[1], "-d") ? 0 : 62;
+    if (!strcmp(argv[0], "arguments"))
+        return argc == 7 && !strcmp(argv[1], "one") && !strcmp(argv[2], "") &&
+                       !strcmp(argv[3], "two words") && !strcmp(argv[4], "four") &&
+                       !strcmp(argv[5], "five") && !strcmp(argv[6], "six")
+                   ? 0
+                   : 63;
+    if (argc == 2 && !strcmp(argv[1], "--execl"))
+        return execl(argv[0], "arguments", "one", "", "two words", "four", "five",
+                     "six", (char *)0);
+    if (argc == 2 && !strcmp(argv[1], "--execlp"))
+        return execlp("runtime", "filter", "-d", (char *)0);
+
     /* Formatting, puts and exit must all use the same stream buffer. */
     static char output[17];
     if (setvbuf(stdout, output, _IOFBF, sizeof(output))) return 34;

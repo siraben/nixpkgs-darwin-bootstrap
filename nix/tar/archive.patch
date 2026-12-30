@@ -68,29 +68,6 @@
    if (interactive_option && !confirm ("extract", current_file_name))
 --- src/buffer.c
 +++ src/buffer.c
-@@ -491,4 +491,6 @@
- child_open_for_uncompress (void)
- {
-+  /* The seed's execlp forwards only argv[0].  */
-+  char *args[] = { (char *) use_compress_program_option, "-d", NULL };
-   int parent_pipe[2];
-   int child_pipe[2];
-@@ -536,6 +538,5 @@
- 		      archive_name_array[0]));
-       xdup2 (archive, STDIN, _("Archive to stdin"));
--      execlp (use_compress_program_option, use_compress_program_option,
--	      "-d", (char *) 0);
-+      execvp (args[0], args);
-       FATAL_ERROR ((0, errno, _("Cannot exec %s"),
- 		    use_compress_program_option));
-@@ -557,6 +558,5 @@
-       xdup2 (child_pipe[PREAD], STDIN, _("((child)) Pipe to stdin"));
-       xclose (child_pipe[PWRITE]);
--      execlp (use_compress_program_option, use_compress_program_option,
--	      "-d", (char *) 0);
-+      execvp (args[0], args);
-       FATAL_ERROR ((0, errno, _("Cannot exec %s"),
- 		    use_compress_program_option));
 @@ -660,4 +660,31 @@
  }
  

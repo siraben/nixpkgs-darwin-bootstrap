@@ -2020,20 +2020,40 @@ int execve(const char *path, char *const argv[], char *const envp[])
     return checked(bsd_call(59, path, argv, envp));
 }
 int execv(const char *path, char *const argv[]) { return execve(path, argv, environ); }
+int execvp(const char *file, char *const argv[]);
+
+/* Count the arguments on a copy of the TinyCC register/stack cursor.
+ * Keep argv on the stack: callers may be between fork and exec. */
+static int exec_list(const char *file, const char *arg, __va_list_struct *ap,
+                     int search)
+{
+    __va_list_struct scan = *ap;
+    size_t count = 0;
+    if (arg)
+    {
+        count = 1;
+        while (next_va_long(&scan))
+            count++;
+    }
+    char *argv[count + 1];
+    argv[0] = (char *)arg;
+    for (size_t i = 1; i <= count; i++)
+        argv[i] = (char *)next_va_long(ap);
+    return search ? execvp(file, argv) : execv(file, argv);
+}
+
 int execl(const char *path, const char *arg, ...)
 {
-    char *argv[2];
-    argv[0] = (char *)arg;
-    argv[1] = 0;
-    return execv(path, argv);
+    __va_list_struct ap;
+    __va_start(&ap, __builtin_frame_address(0));
+    return exec_list(path, arg, &ap, 0);
 }
-int execvp(const char *file, char *const argv[]);
+
 int execlp(const char *file, const char *arg, ...)
 {
-    char *argv[2];
-    argv[0] = (char *)arg;
-    argv[1] = 0;
-    return execvp(file, argv);
+    __va_list_struct ap;
+    __va_start(&ap, __builtin_frame_address(0));
+    return exec_list(file, arg, &ap, 1);
 }
 /* Make passes the recipe environment to execvp. Preserve its PATH, in
  * particular the ordering of the bootstrap and platform tool directories. */
