@@ -1,0 +1,13 @@
+--- lld/MachO/Driver.cpp
++++ lld/MachO/Driver.cpp
+@@ -1035,5 +1035,10 @@
+ static bool shouldAdhocSignByDefault(Architecture arch, PlatformType platform) {
++  // Under Rosetta, each unsigned configure probe can trigger a lookup
++  // in the detached signature database. Sign Intel outputs at link time.
++  if (platform == PLATFORM_MACOS && (arch == AK_x86_64 || arch == AK_x86_64h))
++    return true;
++
+   if (arch != AK_arm64 && arch != AK_arm64e)
+     return false;
+ 
+   return platform == PLATFORM_MACOS || platform == PLATFORM_IOSSIMULATOR ||

@@ -37,6 +37,7 @@ let
     }
   );
   uname = import ./uname { inherit stage1; };
+  llvmSource = import ./native/llvm-source.nix { inherit stage1; };
   native = import ./native (
     tools
     // {
@@ -68,6 +69,7 @@ in
   seed-gcc10 = gcc10;
   seed-python = native.python;
   seed-cmake = native.cmake;
+  seed-llvm-source = llvmSource;
   seed-sdk-source = source;
   seed-libcxx-headers = import ./darwin-sdk/libcxx.nix {
     inherit stage1;

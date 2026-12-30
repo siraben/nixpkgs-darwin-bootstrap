@@ -33,6 +33,7 @@ PACKAGES = (
     "seed-gcc10",
     "seed-python",
     "seed-cmake",
+    "seed-llvm-source",
     "seed-sdk-source",
     "seed-apple-sdk",
     "seed-libcxx-headers",
@@ -60,6 +61,7 @@ UNAME = "darwin-seed-uname-5.0"
 XZ_UTILS = "darwin-seed-xz-5.8.4"
 TAR = "darwin-seed-tar-1.12"
 PATCH = "darwin-seed-patch-2.5.9"
+LLVM_SOURCE = "darwin-seed-llvm-source-21.1.8"
 CMAKE = "darwin-seed-cmake-4.1.6"
 PYTHON = "darwin-seed-python-3.11.18"
 GCC10 = "darwin-seed-gcc-10.5.0"
@@ -73,7 +75,8 @@ LD = "darwin-seed-ld"
 NM = "darwin-seed-nm"
 LIBGCC = "darwin-seed-libgcc-4.6.4"
 GCC46 = "darwin-seed-gcc-4.6.4"
-CCTOOLS = "https://github.com/apple-oss-distributions/cctools/archive/cctools-1010.6.tar.gz"
+CCTOOLS = "cctools-1010.6.tar.gz"
+LLVM_ARCHIVE = "llvmorg-21.1.8.tar.gz"
 
 # Entries without an explicit URL must match a recorded pin. The two
 # Apple packages use the same basename but serve different purposes.
@@ -89,7 +92,8 @@ SOURCES = {
     INSTALLER: None,
     CXX_INSTALLER: None,
     HEADERS: None,
-    "source.tar.gz": None,
+    CCTOOLS: None,
+    LLVM_ARCHIVE: None,
     "Python-3.11.18.tar.xz": None,
     "cmake-4.1.6.tar.gz": None,
 }
@@ -125,11 +129,12 @@ EDGES = {
     JQ: {TOOLS, STAGE1, "jq-1.8.2.tar.gz"},
     FIND: {TOOLS, STAGE1, "darwin-stage0-tools", "findutils-4.2.33.tar.gz"},
     PATCH: {TOOLS, STAGE1, "darwin-stage0-tools", "patch-2.5.9.tar.gz"},
+    LLVM_SOURCE: {TOOLS, STAGE1, "darwin-stage0-tools", LLVM_ARCHIVE},
     CMAKE: {*NATIVE, "cmake-4.1.6.tar.gz"},
     PYTHON: {*NATIVE, XZ_UTILS, "Python-3.11.18.tar.xz"},
     GCC10_SOURCE: {TOOLS, STAGE1, XZ_MINI, *GCC10_ARCHIVES},
     READER: {TOOLS, STAGE1, ZLIB, XZ},
-    AS: {TOOLS, STAGE1, "darwin-stage0-tools", "source.tar.gz"},
+    AS: {TOOLS, STAGE1, "darwin-stage0-tools", CCTOOLS},
     LD: {TOOLS, STAGE1},
     NM: {TOOLS, STAGE1, AS},
     LIBGCC: {
@@ -220,7 +225,14 @@ def check_gcc_inputs(files):
 
 
 def audit(drvs):
-    names = {key: v["env"]["name"] for key, v in drvs.items()}
+    # Nixpkgs names both GitHub downloads source.tar.gz. Use their
+    # pinned archive names so the two dependency edges remain distinct.
+    def node_name(env):
+        if env["name"] == "source.tar.gz":
+            return env["url"].rsplit("/", 1)[1]
+        return env["name"]
+
+    names = {key: node_name(v["env"]) for key, v in drvs.items()}
     paths = {name: key for key, name in names.items()}
     check(len(paths) == len(drvs), "duplicate derivation name")
 
@@ -251,8 +263,10 @@ def audit(drvs):
             pins[filename] = (digest, url)
     for line in (ROOT / "nix/darwin-stdenv/sources.txt").read_text().splitlines():
         digest, kind, url = line.split()
-        if url == CCTOOLS and kind == "tar":
-            pins["source.tar.gz"] = (digest, url)
+        archive = url.rsplit("/", 1)[1]
+        if archive in (CCTOOLS, LLVM_ARCHIVE) and kind == "tar":
+            check(archive not in pins, f"conflicting pin for {archive}")
+            pins[archive] = (digest, url)
     for name in sorted(extra):
         drv = drvs[paths[name]]
         attrs = env(name)
@@ -309,6 +323,7 @@ def audit(drvs):
             XZ_UTILS,
             PATCH,
             GCC10_SOURCE,
+            LLVM_SOURCE,
             READER,
             SDK,
             CXX_HEADERS,
@@ -345,7 +360,7 @@ def audit(drvs):
         "missing CC setup hook",
     )
     check(not env(STAGE1)["defaultBuildInputs"], "implicit stage 1 libraries")
-    for source in (SDK, GCC10_SOURCE):
+    for source in (SDK, GCC10_SOURCE, LLVM_SOURCE):
         check(not env(source).get("outputHash"), f"{source} could reuse a fixed output")
     return {
         "packages": list(PACKAGES),
