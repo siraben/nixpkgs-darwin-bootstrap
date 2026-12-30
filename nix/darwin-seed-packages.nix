@@ -1,9 +1,12 @@
 # The first Nixpkgs stdenv uses TinyCC. Its tools assemble, link and
 # sign the first Mach-O compiler. GCC 4.6 can then build GCC 10 in C++.
-{ nixpkgs }:
+{
+  nixpkgs,
+  seedTag ? "",
+}:
 let
   pin = { inherit nixpkgs; };
-  stage1 = import ./darwin-seed-stage1.nix pin;
+  stage1 = import ./darwin-seed-stage1.nix { inherit nixpkgs seedTag; };
   source = import ./darwin-sdk (pin // { inherit stage1; });
   sdk = import ./darwin-sdk/prepare.nix (pin // { inherit source stage1; });
   assembler = import ./macho/assembler.nix { inherit stage1; };
@@ -51,6 +54,7 @@ let
     }
   );
   packages = {
+    seed-tinycc-stdenv = stage1.stdenv;
     seed-bzip2 = bzip2;
     seed-response-params = stage1.expand-response-params;
     seed-findutils = findutils;

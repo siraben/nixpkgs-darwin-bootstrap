@@ -1,5 +1,6 @@
 seed-sdk-source
 seed-apple-sdk
+seed-libcxx-headers
 seed-compiler-rt
 seed-runtimes
 seed-bash

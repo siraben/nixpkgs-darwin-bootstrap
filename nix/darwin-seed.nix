@@ -1,9 +1,12 @@
 # Start the Intel Darwin stdenv without either downloaded bootstrap file.
 # Stop before stage 1, whose compiler wrapper requires Clang and the SDK.
-{ nixpkgs }:
+{
+  nixpkgs,
+  seedTag ? "",
+}:
 let
   system = "x86_64-darwin";
-  seed = import ./stage0 { inherit system; };
+  seed = import ./stage0 { inherit system seedTag; };
   shell = "${seed.bash}/bin/bash";
 
   # Nixpkgs runs unpack/bin/bash unpack/bootstrap-tools-unpack.sh <payload>.

@@ -139,8 +139,8 @@ case "$MODE" in
         esac
         tag="timing-$(date +%s)-$$"
         echo "seed_tag=$tag" >> "$LOGDIR/hardware.txt"
-        source_ref="$FLAKE_REF#lib.freshBootstrap"
-        select="input \"$tag\""
+        source_ref="$FLAKE_REF#lib.freshBootstrapFor"
+        select="input \"$SYSTEM\" \"$tag\""
         ;;
     *)
         source_ref="$FLAKE_REF#packages.$SYSTEM"

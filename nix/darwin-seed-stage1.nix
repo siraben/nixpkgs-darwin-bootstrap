@@ -1,11 +1,14 @@
 # A C-only first pass through the Intel Darwin stage 1 recipe. A real
 # Darwin Clang, SDK and native linker are still needed before stage xclang.
-{ nixpkgs }:
+{
+  nixpkgs,
+  seedTag ? "",
+}:
 let
   system = "x86_64-darwin";
   # Keep the C tools, the unpack script and each later use of boot-patch
   # on the same path back to hex0.
-  inherit (import ./darwin-seed.nix { inherit nixpkgs; }) bootstrapFiles bzip2 seed;
+  inherit (import ./darwin-seed.nix { inherit nixpkgs seedTag; }) bootstrapFiles bzip2 seed;
 
   # Expose the first stage's driver and archive tools to Nixpkgs. The
   # driver resolves its own symlink to find the bootstrap headers.

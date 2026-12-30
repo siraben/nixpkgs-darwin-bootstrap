@@ -1,9 +1,13 @@
 # The Intel seed builds Clang with both Darwin targets. Run its arm64
 # output tests on Apple silicon, where the build tools run under Rosetta.
-{ nixpkgs, seed }:
+{
+  nixpkgs,
+  seed,
+  seedTag ? "",
+}:
 let
   lib = import (nixpkgs + "/lib");
-  early = import ../darwin-seed-stage1.nix { inherit nixpkgs; };
+  early = import ../darwin-seed-stage1.nix { inherit nixpkgs seedTag; };
   target = lib.systems.elaborate "aarch64-darwin";
   tools = import ./tools.nix {
     stage1 = early;

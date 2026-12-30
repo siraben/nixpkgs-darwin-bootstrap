@@ -4,7 +4,8 @@
 
 Measure the Intel chain through the first wrapped Clang test on a Mac
 with Intel execution enabled. The [stage list](../scripts/darwin-seed-stages.txt)
-separates source extraction, compilers, runtimes and installation.
+starts at hex0 and separates Mes, TinyCC, the first C environment,
+source extraction, compilers, runtimes and installation.
 
 ```sh
 SYSTEM=x86_64-darwin MODE=build NIX_MAX_JOBS=1 NIX_CORES=4 \
@@ -33,8 +34,14 @@ SYSTEM=aarch64-darwin MODE=build NIX_MAX_JOBS=1 NIX_CORES=4 \
 
 The harness fixes the derivation paths before starting the clock.
 Read `cache.tsv` alongside `stages.tsv`. A stage includes any missing
-prerequisites. A cached result measures reuse. The `fresh` mode belongs
-to the default compiler chain and takes a different set of packages.
+prerequisites. A cached result measures reuse.
+
+Use `MODE=fresh` to time the chain from hex0 again. The harness gives
+the same verified seed a new store name. All its consumers rebuild,
+while pinned downloads can stay in the store. Each invocation chooses
+a new name, including on Arm. To time both targets with one Intel
+compiler, run in `build` mode with the Intel list first. Use
+`MODE=rebuild` to ask Nix to compare each stage with its existing output.
 
 ### Compiler and runtime checks on 30 December 2026
 

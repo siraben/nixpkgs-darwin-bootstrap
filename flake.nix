@@ -25,20 +25,31 @@
       # and extra-platforms = x86_64-darwin for those builds. The native
       # outputs below use their own seed and never pass through pkgsFor.
       chainSystem = system: if system == "aarch64-darwin" then "x86_64-darwin" else system;
-      intelSeed = import ./nix/darwin-seed-packages.nix { nixpkgs = nixpkgs-intel.outPath; };
-      armSeed = import ./nix/native/arm64.nix {
-        nixpkgs = nixpkgs-intel.outPath;
-        seed = intelSeed;
-      };
-      intelStages = import ./nix/darwin-stdenv {
-        nixpkgs = nixpkgs-intel.outPath;
-        seed = intelSeed;
-      };
-      armStages = import ./nix/darwin-stdenv {
-        system = "aarch64-darwin";
-        nixpkgs = nixpkgs.outPath;
-        seed = armSeed;
-      };
+      # Both targets use the Intel seed up through the first Clang.
+      # The target selects the Nixpkgs revision for the handoff.
+      darwinFor =
+        system: seedTag:
+        let
+          early = {
+            nixpkgs = nixpkgs-intel.outPath;
+            inherit seedTag;
+          };
+          intel = import ./nix/darwin-seed-packages.nix early;
+          seed =
+            if system == "x86_64-darwin" then
+              intel
+            else
+              import ./nix/native/arm64.nix (early // { seed = intel; });
+          stages = import ./nix/darwin-stdenv {
+            inherit system seed;
+            nixpkgs = (nixpkgsFor system).outPath;
+          };
+        in
+        {
+          inherit (stages) plan;
+          packages = seed // stages.packages;
+        };
+      darwin = forAllSystems (system: darwinFor system "");
       bootstrapFor =
         system:
         let
@@ -50,10 +61,12 @@
       # Give a timed Intel run a distinct seed path without changing the
       # source or digest. Every derivation consuming that seed must rebuild.
       lib.freshBootstrap = seedTag: (bootstrapFor "x86_64-darwin").override { inherit seedTag; };
+      lib.freshBootstrapFor =
+        system: seedTag: self.lib.freshBootstrap seedTag // (darwinFor system seedTag).packages;
 
       # Compare the stock and seed build graphs without starting builders.
-      lib.darwinSeedStages = intelStages.plan;
-      lib.darwinArmSeedStages = armStages.plan;
+      lib.darwinSeedStages = darwin.x86_64-darwin.plan;
+      lib.darwinArmSeedStages = darwin.aarch64-darwin.plan;
 
       packages = forAllSystems (
         system:
@@ -73,8 +86,7 @@
         // {
           default = packages.gcc-latest-strict;
         }
-        // nixpkgs.lib.optionalAttrs (system == "x86_64-darwin") (intelSeed // intelStages.packages)
-        // nixpkgs.lib.optionalAttrs (system == "aarch64-darwin") (armSeed // armStages.packages)
+        // darwin.${system}.packages
         // nixpkgs.lib.optionalAttrs (system == "aarch64-darwin") {
           native-hex0 = native.raw;
           native-hex1 = native.hex1;
