@@ -11,10 +11,10 @@ NIX_CONFIG="${NIX_CONFIG:-}
 builders =
 sandbox-fallback = false
 extra-allowed-impure-host-deps = $bootstrap_files $stage0_files"
-if [ "$(/usr/sbin/sysctl -in hw.optional.arm64)" = 1 ]; then
-    # Rosetta must be installed. Include both locations for the dyld cache.
+rosetta_paths=$("$ROOT/scripts/nix-rosetta-paths.sh")
+if [ -n "$rosetta_paths" ]; then
     NIX_CONFIG="$NIX_CONFIG
 extra-extra-platforms = x86_64-darwin
-extra-sandbox-paths = /Library/Apple/usr/libexec/oah /usr/libexec/rosetta /private/var/db/oah /System/Volumes/Preboot/Cryptexes/OS/System/Library/dyld /System/Cryptexes/OS/System/Library/dyld"
+extra-sandbox-paths = $rosetta_paths"
 fi
 export NIX_CONFIG

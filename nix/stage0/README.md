@@ -88,6 +88,11 @@ The native builders use libSystem and dyld. They need no shell, SDK,
 external linker or signing command. The current endpoint is the
 response-file helper used by Nixpkgs' compiler wrapper.
 
+On Apple silicon, [the launchers](../../scripts/nix-rosetta-paths.sh)
+allow the translator and the dyld cache directories for the installed
+OS and Rosetta images. The sandbox needs both the paths dyld requests
+and the paths those symlinks resolve to.
+
 ## Reading the audit
 
 [The audit](../../scripts/audit-stage0.py) walks build dependencies,

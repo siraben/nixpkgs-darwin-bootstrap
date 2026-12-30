@@ -36,6 +36,7 @@ mkdir -p "$LOGDIR/accepted"
 benchmark_record_harness_files "$LOGDIR/harness-files.tsv" \
     "$ROOT/scripts/benchmark-lib.sh" \
     "$ROOT/scripts/guard-build.py" \
+    "$ROOT/scripts/nix-rosetta-paths.sh" \
     "$ROOT/scripts/nix-bootstrap-env.sh" \
     "$ROOT/nix/scripts/darwin/orchestration-host-deps.nix" \
     "$ROOT/scripts/time-nix-suite.sh" \
