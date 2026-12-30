@@ -89,6 +89,15 @@ three cores. The C++ times include the shared library exception test.
 | compiler-rt builtins and profiling | 50.15 s | 54.79 s |
 | libunwind, libc++abi and libc++ | 230.62 s | 102.42 s |
 
+At `3c74ea8`, the Intel handoff took 4,533.05 s for 35 missing
+derivations with one job and three cores. This included compiler-rt.
+The command started while Nix was finishing Clang. Another job
+built the C++ runtimes. Coreutils (996.52 s), Findutils (557.62 s) and Diffutils
+(383.54 s) accounted for 43% of the elapsed time. Installing the
+bundle took 23.89 s and running the stage 1 compiler test took
+14.99 s. Verifying the 139 store outputs through the two bootstrap
+files took a further 24.71 s.
+
 For an early test of the handoff we supplied Clang, LLD, Python and
 CMake from a separate build. Nix ran two jobs with three cores each.
 The runtime builds overlapped. The wall time from the start of the

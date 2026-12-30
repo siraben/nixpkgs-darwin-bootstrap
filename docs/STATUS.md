@@ -43,6 +43,19 @@ can pass before its last compiler has been built.
   then in the caller and finally in a thread-local destructor.
   `llvm-dwarfdump` verified the debug information for the client and
   bundle. `llvm-symbolizer` found the source line for the entry point.
+* **Intel from hex0 through Nixpkgs stage 1.** At `3c74ea8` Nix built
+  both bootstrap files from the seed and ran the stage 1 client on
+  this Mac under Rosetta. The store audit verified 67 local builds
+  and 72 fixed outputs through the two files. We used that same
+  stdenv to run the [Objective-C++ test](../nix/darwin-stdenv/check.nix)
+  added later. The bundle retained 21 store paths. Checking their
+  contents and the stage 1 client covered 41 signed images, seven
+  scripts and 1,924 objects in 84 archives.
+* **First native Arm builder.** The Intel Clang above cross-compiled
+  Bash. Nix started that shell on Apple silicon to build compiler-rt,
+  the C++ runtimes, the signer and the final Bash. The compiler-rt
+  archives matched the earlier Arm build byte for byte. The module
+  test above passed with the new runtimes.
 * **From a separately built Clang.** We used the seed GCC chain to
   build Clang and LLD 21.1.8 outside Nix. We supplied these tools,
   Python and CMake to Nix as local inputs to test the later steps.
@@ -120,9 +133,10 @@ can pass before its last compiler has been built.
   [the final package set](../nix/darwin-stdenv/README.md#using-the-final-package-set)
   and a separate recipe using `callPackage` selected the same final
   stdenv as the audit. These were evaluations with building disabled.
-* **Still to verify.** Repeat both handoffs with every compiler built
-  inside Nix. Build through the final Darwin stdenv and check its
-  closure. The default flake still uses Nixpkgs' bootstrap files.
+* **Still to verify.** Build both handoffs from hex0 in Nix with the
+  smaller linker. Rebuild Clang in the later Nixpkgs stages and
+  check the final Darwin stdenv closure. The default flake still
+  uses Nixpkgs' bootstrap files.
 
 ## 29 December 2026
 
