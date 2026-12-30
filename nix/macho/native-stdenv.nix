@@ -95,6 +95,18 @@ let
       cc = seed-gcc46;
       isGNU = true;
       useCcForLibs = false;
+      # Programs linked to libSystem need the SDK's structures. TinyCC's
+      # placeholder passwd, for example, has no pw_change or pw_class.
+      # GCC 4.6 predates __has_include. Resolve the SDK's size_t probe
+      # once here and keep the remaining feature tests intact.
+      extraBuildCommands = ''
+        headers=${seed-apple-sdk.sdkroot}/usr/include
+        test -f "$headers/sys/_types/_size_t.h"
+        mkdir -p "$out/include/malloc"
+        substitute "$headers/malloc/_malloc.h" "$out/include/malloc/_malloc.h" \
+            --replace-fail '#if __has_include(<sys/_types/_size_t.h>)' '#if 1'
+        echo "-isystem $out/include -isystem $headers" >> "$out/nix-support/libc-cflags"
+      '';
     }
   );
   stdenv = stdenvNoCC.override (old: {
@@ -107,7 +119,15 @@ let
   check = stdenv.mkDerivation {
     name = "darwin-seed-wrapper-check";
     buildCommand = ''
-      printf 'int main(void) { return ANSWER; }\n' > "seed source.c"
+      cat > "seed source.c" << 'EOF_C'
+      #include <pwd.h>
+      #include <stdlib.h>
+      #include <unistd.h>
+      int main(void) {
+          struct passwd entry = { 0 };
+          return entry.pw_change == 0 && entry.pw_class == NULL ? ANSWER : 1;
+      }
+      EOF_C
       printf '%s\n' '-c "seed source.c" -DANSWER=42 -o "seed file.o"' > flags
       "$CC" @flags
       "$LD" -syslibroot "${seed-apple-sdk.sdkroot}" "seed file.o" -lSystem -o linked
