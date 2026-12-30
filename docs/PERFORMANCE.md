@@ -1,4 +1,31 @@
-# Timing the shell bootstrap
+# Timing the Darwin bootstrap
+
+## Measuring the Nixpkgs handoff
+
+Measure the Intel chain through the first wrapped Clang test on a Mac
+with Intel execution enabled. The [stage list](../scripts/darwin-seed-stages.txt)
+separates source extraction, compilers, runtimes and installation.
+
+```sh
+SYSTEM=x86_64-darwin MODE=build NIX_MAX_JOBS=1 NIX_CORES=4 \
+    STAGES_FILE=scripts/darwin-seed-stages.txt scripts/time-nix-e2e.sh
+```
+
+The harness fixes the derivation paths before starting the clock.
+Read `cache.tsv` alongside `stages.tsv`. A stage includes any missing
+prerequisites. A cached result measures reuse. The `fresh` mode belongs
+to the default compiler chain and takes a different set of packages.
+
+### Perl installation on 30 December 2026
+
+The strip hook launched a program for each file in Perl's library
+tree. We timed that hook twice on copies of the same installation on
+an M1 Pro. Excluding `.pm`, `.pl`, `.pod` and `.h` files reduced the
+launch count from 1,895 to 98 and the time from 66.76 s to 3.62 s.
+All 1,897 files matched byte for byte. A separate build with a
+comparison compiler passed the install checks with all 53 extensions.
+These timings cover the strip hook alone.
+
 
 ## Signed builds on 29 December 2026
 
