@@ -67,6 +67,10 @@
             seed-bzip2 = (import ./nix/darwin-seed.nix pin).bzip2;
             seed-response-params = stage1.expand-response-params;
             seed-sdk-source = source;
+            seed-libcxx-headers = import ./nix/darwin-sdk/libcxx.nix {
+              inherit stage1;
+              inherit (source) reader;
+            };
             seed-apple-sdk = import ./nix/darwin-sdk/prepare.nix (pin // { inherit source stage1; });
           }
         )

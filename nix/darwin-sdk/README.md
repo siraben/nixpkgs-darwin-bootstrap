@@ -23,6 +23,12 @@ normally starts by running Bash from `unpack.nar.xz` to extract
    headers and applies both Nixpkgs patches. It expands the package
    exclusions in one `rm` invocation. [Gawk](filter-stubs.awk) edits
    the two TAPI v4 files directly, avoiding the LLVM and jq round trip.
+5. [C++ headers and stubs](libcxx.nix) come from another SDK. The
+   [Darwin libcxx recipe](https://github.com/NixOS/nixpkgs/blob/932ad98504cf9f3a99eb737068769f8639afcdfa/pkgs/os-specific/darwin/by-name/li/libcxx/package.nix)
+   reads only `usr/include/c++`, `libc++abi.tbd` and `libc++.1.tbd` from
+   SDK 26.4. The signed 26.5 installer provides the same 1,687 files.
+   A recursive output hash checks that subset against 26.4. No library
+   implementation is included. A stub describes symbols for the linker.
 
 ## Check the graph
 
@@ -40,13 +46,15 @@ a compiler can link a particular program.
 
 ## Verification so far
 
-Offline evaluation of the four outputs covers 74 derivations. Isolated
+Offline evaluation of the five outputs covers 76 derivations. Isolated
 checks used previously built seed tools to activate the setup hooks,
 unpack and patch sources, and prepare the SDK. The reader was tested
 with Apple Clang, system zlib and the pinned XZ Embedded code. That
 extraction matched the raw SDK hash. After normalizing the output path
 in the setup hook, the prepared directory matched the signed Nixpkgs
-cache record. A fresh run with TinyCC in the sandbox is still pending.
+cache record. For C++, the reader and seed copy commands reproduced
+the subset from the [pinned SDK 26.4 tree](https://cache.nixos.org/g3f4qp97mlxbh3410i06hhp59d7rx427.narinfo).
+A fresh run with TinyCC in the sandbox is still pending.
 
 ## Run the experiment
 
@@ -62,7 +70,7 @@ scripts/guard-build.py --report "$log/guard.tsv" -- \
     scripts/nix-bootstrap.sh --no-link --option substitute false \
         --option allow-import-from-derivation false \
         "$p.seed-bzip2" "$p.seed-response-params" \
-        "$p.seed-sdk-source" "$p.seed-apple-sdk"
+        "$p.seed-sdk-source" "$p.seed-apple-sdk" "$p.seed-libcxx-headers"
 source=$(nix eval --offline --raw "$p.seed-sdk-source.outPath")
 sdk=$(nix eval --offline --raw "$p.seed-apple-sdk.outPath")
 scripts/audit-darwin-seed.py --sdk "$source" "$sdk"

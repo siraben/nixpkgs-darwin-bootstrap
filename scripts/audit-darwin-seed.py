@@ -14,7 +14,13 @@ seed = runpy.run_path(str(ROOT / "scripts/audit-stage0.py"))
 check = seed["check"]
 store_path = seed["store_path"]
 SYSTEM = "x86_64-darwin"
-PACKAGES = ("seed-bzip2", "seed-response-params", "seed-sdk-source", "seed-apple-sdk")
+PACKAGES = (
+    "seed-bzip2",
+    "seed-response-params",
+    "seed-sdk-source",
+    "seed-apple-sdk",
+    "seed-libcxx-headers",
+)
 
 UNPACK = "darwin-seed-unpack"
 TOOLS = "bootstrap-tools"
@@ -27,18 +33,21 @@ SDK = "darwin-seed-sdk-source-14.4"
 PREPARED = "darwin-seed-apple-sdk-14.4"
 HEADERS = "24c87c23664b3ee05dc7a5a87d647ae476a680e4.tar.gz"
 INSTALLER = "CLTools_macOSNMOS_SDK.pkg"
+CXX_INSTALLER = "macOS-26.5.pkg"
+CXX_HEADERS = "darwin-seed-libcxx-headers-26.5"
 XZ = "xz-embedded-52f2742"
 XZ_SOURCE = "52f2742ffcc8e19ad8fed94c03b8b16337b28bd0.tar.gz"
 ZLIB = "zlib-1.3.2"
 BZIP = "bzip2-1.0.8"
 
-# Nixpkgs supplies the first two releases. The rest are checked against
-# nix/pins.txt. The installer enters only the SDK branch of the graph.
+# Entries without an explicit URL must match nix/pins.txt. The two
+# Apple packages use the same basename but serve different purposes.
 SOURCES = {
     BZIP + ".tar.gz": "https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz",
     ZLIB + ".tar.gz": "https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.gz",
     XZ_SOURCE: None,
     INSTALLER: None,
+    CXX_INSTALLER: None,
     HEADERS: None,
 }
 EDGES = {
@@ -58,6 +67,7 @@ EDGES = {
     READER: {TOOLS, STAGE1, ZLIB, XZ},
     SDK: {TOOLS, STAGE1, READER, INSTALLER},
     PREPARED: {TOOLS, STAGE1, SDK, HEADERS, "darwin-stage0-tools"},
+    CXX_HEADERS: {TOOLS, STAGE1, READER, CXX_INSTALLER},
 }
 HOST = {
     "/bin/sh",
@@ -103,10 +113,17 @@ def audit(drvs):
     def out(name):
         return env(name)["out"]
 
-    pins = {}
+    pins = {
+        CXX_INSTALLER: (
+            "5f044578cd78a3a9b9c965a42d56bad609ee5d252e1d4e6aa7c42fc3f35fee7b",
+            "https://swcdn.apple.com/content/downloads/09/08/047-91568-A_Y1CFZWQCD4/4xekpyz43i26dbp4enxfro8eb1q7wiujh5/CLTools_macOSNMOS_SDK.pkg",
+        ),
+    }
     for line in (ROOT / "nix/pins.txt").read_text().splitlines():
         digest, url = line.split()
-        pins[url.rsplit("/", 1)[1]] = (digest, url)
+        filename = url.rsplit("/", 1)[1]
+        check(filename not in pins, f"conflicting pin for {filename}")
+        pins[filename] = (digest, url)
     for name in sorted(extra):
         drv = drvs[paths[name]]
         attrs = env(name)
@@ -147,9 +164,16 @@ def audit(drvs):
             drv["system"] == SYSTEM and drv["builder"] == out(shell) + "/bin/bash",
             f"builder for {name}",
         )
-        if name in (BZIP, "expand-response-params", ZLIB, XZ, READER, SDK):
+        if name in (BZIP, "expand-response-params", ZLIB, XZ, READER, SDK, CXX_HEADERS):
             check(attrs.get("allowedReferences") == "", f"references allowed for {name}")
 
+    headers = env(CXX_HEADERS)
+    check(
+        headers["outputHashMode"] == "recursive"
+        and headers["outputHash"] == "sha256-e5TSAlFssxVBLvg68jMt7+fpiu4Hy97TJ9GY0TLB9dw="
+        and not headers["allowSubstitutes"],
+        "C++ headers and stubs must reproduce the SDK 26.4 subset",
+    )
     check(env(PREPARED)["allowedReferences"] == "out", "external SDK references allowed")
     check(
         drvs[paths[TOOLS]]["args"]
