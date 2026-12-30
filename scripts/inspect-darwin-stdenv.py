@@ -49,6 +49,45 @@ def fixed_outputs(graph):
     }
 
 
+def check_builders(graph, chosen):
+    # The early C graph has a separate host allowlist in audit-darwin-seed.
+    # No later builder should need those extra programs.
+    early = set().union(*(closure(graph, chosen[k]) for k in ("bundle", "unpack", "libcxx")))
+    host_paths = set()
+    builders = set()
+    for key in graph.keys() - early:
+        d = graph[key]
+        name = d["name"]
+        attrs = d.get("structuredAttrs", d["env"])
+        deps = attrs.get("__impureHostDeps", [])
+        host_paths.update(deps.split() if isinstance(deps, str) else deps)
+        check(not attrs.get("__sandboxProfile"), f"extra sandbox rules for {name}")
+        if d["builder"] == "builtin:fetchurl":
+            check(d["system"] == "builtin" and not deps, f"unexpected fetcher for {name}")
+            continue
+
+        # A path ending in bin/bash is insufficient. It must come from
+        # a direct input built by the seed or one of the Darwin stages.
+        shells = {
+            graph[i]["env"]["out"] + "/bin/bash"
+            for i in inputs(d)
+            if graph[i]["name"] in ("bootstrap-tools", "darwin-seed-bootstrap-unpack", "bash-5.3p9")
+        }
+        check(d["system"] == "x86_64-darwin" and d["builder"] in shells, f"builder for {name}")
+        builders.add(d["builder"])
+
+    allowed = {
+        "/bin/sh",
+        "/usr/lib/libSystem.B.dylib",
+        "/usr/lib/system/libunc.dylib",
+        "/dev/zero",
+        "/dev/random",
+        "/dev/urandom",
+    }
+    check(host_paths <= allowed, f"additional host paths: {sorted(host_paths - allowed)}")
+    return {"shells": sorted(builders), "declaredHostPaths": sorted(host_paths)}
+
+
 def compare(plan, stock, experiment):
     baseline = fixed_outputs(stock)
     current = fixed_outputs(experiment)
@@ -148,6 +187,7 @@ def compare(plan, stock, experiment):
             }
             for name, old, new in reversed(list(zip(names, before, after, strict=True)))
         },
+        "downstream": check_builders(experiment, chosen),
         "unchangedFixedOutputs": len(baseline & current),
         "removedFixedOutputs": sorted(removed),
         "nativePaths": references,
