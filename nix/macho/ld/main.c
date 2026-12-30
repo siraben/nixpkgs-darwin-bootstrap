@@ -110,6 +110,7 @@ static int try_library(const char *dir, const char *name)
 
 int main(int argc, char **argv)
 {
+    expand_arguments(&argc, &argv);
     rpaths = allocate(argc, sizeof(char *));
     const char **dirs = allocate(argc, sizeof(char *));
     const char **frameworks = allocate(argc, sizeof(char *));

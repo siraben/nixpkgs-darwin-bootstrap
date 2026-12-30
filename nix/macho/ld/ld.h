@@ -117,6 +117,7 @@ void uleb(Buffer *b, uint64_t value);
 void exports(Buffer *b);
 unsigned command_space(void);
 void string(Buffer *b, const char *s);
+void expand_arguments(int *argc, char ***argv);
 void add_file(const char *path);
 Symbol *lookup(const char *name, int create);
 void resolve(void);
