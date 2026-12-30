@@ -60,9 +60,7 @@ let
     src = archives."cmake-${version}.tar.gz";
     script = ./cmake.sh;
   };
-in
-{
-  inherit cmake python;
+
   llvm = build {
     pname = "llvm";
     inherit (llvmSource) version;
@@ -73,4 +71,53 @@ in
       python
     ];
   };
+
+  # From here on, compile assembly with Clang and link Mach-O with LLD.
+  # The SDK describes libSystem. It supplies no programs on PATH.
+  buildRuntime =
+    {
+      pname,
+      script,
+      extra ? [ ],
+      env ? { },
+    }:
+    stage1.stdenv.mkDerivation (
+      env
+      // {
+        pname = "darwin-seed-${pname}";
+        inherit (llvmSource) version;
+        src = llvmSource;
+        buildCommand = ''
+          set -eu -o pipefail
+          export SHELL="$BASH" CONFIG_SHELL="$BASH" SOURCE_DATE_EPOCH=1
+          export SDKROOT=${sdk.sdkroot}
+          export MACOSX_DEPLOYMENT_TARGET=${stage1.stdenv.hostPlatform.darwinMinVersion}
+          export PATH="${
+            binPath (
+              [
+                llvm
+                cmake
+              ]
+              ++ extra
+            )
+          }:$PATH"
+          export CC=${llvm}/bin/clang CXX=${llvm}/bin/clang++
+          export AR=${llvm}/bin/llvm-ar RANLIB=${llvm}/bin/llvm-ranlib
+          export LD=${llvm}/bin/ld64.lld NM=${llvm}/bin/llvm-nm
+          source ${script}
+        '';
+      }
+    );
+  compiler-rt = buildRuntime {
+    pname = "compiler-rt";
+    script = ./compiler-rt.sh;
+  };
+in
+{
+  inherit
+    cmake
+    python
+    llvm
+    compiler-rt
+    ;
 }

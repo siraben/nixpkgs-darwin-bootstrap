@@ -38,6 +38,7 @@ PACKAGES = (
     "seed-cmake",
     "seed-llvm-source",
     "seed-llvm",
+    "seed-compiler-rt",
     "seed-sdk-source",
     "seed-apple-sdk",
     "seed-libcxx-headers",
@@ -67,6 +68,7 @@ TAR = "darwin-seed-tar-1.12"
 PATCH = "darwin-seed-patch-2.5.9"
 LLVM_SOURCE = "darwin-seed-llvm-source-21.1.8"
 LLVM = "darwin-seed-llvm-21.1.8"
+COMPILER_RT = "darwin-seed-compiler-rt-21.1.8"
 CMAKE = "darwin-seed-cmake-4.1.6"
 PYTHON = "darwin-seed-python-3.11.18"
 GCC10 = "darwin-seed-gcc-10.5.0"
@@ -111,6 +113,7 @@ SOURCES = {
     "cmake-4.1.6.tar.gz": None,
 }
 NATIVE = {TOOLS, STAGE1, AS, LD, NM, GCC10, PREPARED, FIND, UNAME}
+CLANG = {TOOLS, STAGE1, LLVM, LLVM_SOURCE, CMAKE, PREPARED}
 WRAPPERS = {TOOLS, WRAPPER_ENV, NATIVE_TOOLS, PREPARED, "expand-response-params"}
 EDGES = {
     UNPACK: {
@@ -151,6 +154,7 @@ EDGES = {
     NATIVE_ENV: {TOOLS, NATIVE_TOOLS, LOCALE, BINTOOLS, CC_WRAPPER},
     "darwin-seed-wrapper-check": {TOOLS, NATIVE_ENV, PREPARED},
     "which-2.23": {TOOLS, NATIVE_ENV, "which-2.23.tar.gz"},
+    COMPILER_RT: CLANG,
     LLVM: {*NATIVE, CMAKE, PYTHON, LLVM_SOURCE},
     LLVM_SOURCE: {TOOLS, STAGE1, "darwin-stage0-tools", LLVM_ARCHIVE},
     CMAKE: {*NATIVE, "cmake-4.1.6.tar.gz"},

@@ -72,6 +72,7 @@ let
     seed-cmake = native.cmake;
     seed-llvm-source = llvmSource;
     seed-llvm = native.llvm;
+    seed-compiler-rt = native.compiler-rt;
     seed-sdk-source = source;
     seed-libcxx-headers = import ./darwin-sdk/libcxx.nix {
       inherit stage1;
