@@ -37,7 +37,11 @@ already knows where every program lives.
    `sed -E` for Python and `diff --strip-trailing-cr` for LLVM. Exercise
    those commands with only [the new programs](../native/gnu-tools.sh)
    on PATH.
-8. [Install the tools](../native/bundle.sh) and pass them to the [same
+8. [Build codesign_allocate](../native/codesign-allocate.sh) from the
+   same cctools source as the assembler. Our first signer reserves
+   space itself. When Nixpkgs rebuilds sigtool on Arm, the new signer
+   calls this program to resize the signature after a file changes.
+9. [Install the tools](../native/bundle.sh) and pass them to the [same
    Darwin stages](default.nix) as the pinned Nixpkgs. Nixpkgs builds
    its response-file helper with the new Clang and wraps the compiler.
 
@@ -186,8 +190,8 @@ stages of the corresponding Nixpkgs revision.
 
 | Target | Stock derivations | With seed tools | Stock fixed outputs with the same path, hash and mode |
 | --- | ---: | ---: | ---: |
-| Intel | 505 | 657 | 142 of 153 |
-| Apple silicon | 516 | 676 | 158 of 169 |
+| Intel | 505 | 658 | 142 of 153 |
+| Apple silicon | 516 | 677 | 158 of 169 |
 
 On each target, 11 fixed outputs change. They supply the stock bootstrap
 files, SDK extractions, cpio, pbzx and patchutils. The new graph counts

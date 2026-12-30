@@ -35,6 +35,11 @@ let
     inherit (source) src releases;
     buildCommand = "source ${./bash.sh}";
   };
+  allocate = build {
+    pname = "darwin-seed-codesign-allocate-${darwinArch}";
+    inherit (seed.seed-as) src version;
+    buildCommand = "source ${./codesign-allocate.sh}";
+  };
   gnu = import ./gnu.nix {
     inherit
       nixpkgs
@@ -52,7 +57,11 @@ in
   files = stdenv.mkDerivation {
     name = "darwin-seed-tools-${darwinArch}";
     inherit darwinArch;
-    inputs = [ bash ] ++ builtins.attrValues gnu;
+    inputs = [
+      bash
+      allocate
+    ]
+    ++ builtins.attrValues gnu;
     llvm = seed-llvm;
     buildCommand = "source ${./gnu-tools.sh}";
   };

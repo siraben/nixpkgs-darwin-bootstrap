@@ -176,6 +176,10 @@ def bash_package(arch):
     return f"darwin-seed-bash-{arch}-5.3.20"
 
 
+def allocator(arch):
+    return f"darwin-seed-codesign-allocate-{arch}-1010.6"
+
+
 def program(arch, tool):
     version = GNU_SOURCES[tool].split(".tar.")[0].split("-")[-1]
     return f"darwin-seed-{tool}-{arch}-{version}"
@@ -184,10 +188,12 @@ def program(arch, tool):
 def file_tools(arch, builtins, files):
     compiler = {*NATIVE_C, builtins}
     bash = bash_package(arch)
+    allocate = allocator(arch)
     programs = {program(arch, tool) for tool in GNU_SOURCES}
     edges = {
         bash: {*compiler, "bash-5.3.tar.gz", *seed["BASH_PATCHES"]},
-        files: {TOOLS, STAGE1, LLVM, bash, *programs},
+        allocate: {*compiler, CCTOOLS},
+        files: {TOOLS, STAGE1, LLVM, bash, allocate, *programs},
     }
     for tool, source in GNU_SOURCES.items():
         parents = {*compiler, bash, source}
@@ -509,7 +515,9 @@ def audit(drvs):
             if tool in USE_COREUTILS:
                 allowed.add(out(program(arch, "coreutils")))
             check(set(env(name)["allowedReferences"].split()) == allowed, f"references for {name}")
-        programs = [bash_package(arch)] + [program(arch, tool) for tool in GNU_SOURCES]
+        check(env(allocator(arch))["allowedReferences"] == "", f"references in {arch} allocator")
+        programs = [bash_package(arch), allocator(arch)]
+        programs.extend(program(arch, tool) for tool in GNU_SOURCES)
         if arch == "arm64":
             programs.append(ARM_SIGN)
         for name in programs:
