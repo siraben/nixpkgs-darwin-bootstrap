@@ -129,6 +129,10 @@ in
 
   packages = {
     seed-stage1-stdenv = first.stdenv;
+    seed-stage1-check = import ./check.nix {
+      inherit (first) stdenv;
+      runtimes = seed.seed-runtimes;
+    };
     seed-stage1-hello = first.hello;
     seed-darwin-stdenv = experiment.stdenv;
   };
