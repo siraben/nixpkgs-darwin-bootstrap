@@ -20,12 +20,28 @@ can pass before its last compiler has been built.
   Clang built compiler-rt, libunwind, libc++abi and libc++ for Intel
   and Arm. On each, a worker thread threw an exception from a shared
   library and caught it in the caller.
+* **Compiler helpers.** On Intel, converting 3.5 to half precision and
+  back gave 2.19 when the compiler and its library disagreed on the
+  return register. The [same test](../nix/native/check-builtins.c)
+  now passes on both targets with either library search order. An
+  Arm call to an out-of-line atomic helper also linked and ran.
 * **Intel stage 1.** The [Nixpkgs compiler wrapper](../nix/darwin-stdenv/check.nix)
   read a response file, compiled C, archived it and linked a profiled
   C++ program against CoreFoundation. It printed 42. LLVM reported
-  one call to `main`. We verified 105 Mach-O signatures across the
-  installed tools and the test. The executable's only direct store
-  reference was the new runtime package.
+  one call to `main`. With the GNU file tools and rebuilt LLD, we
+  verified 39 signed images, seven scripts and 1,922 objects in 83
+  archives. The executable's only direct store reference was the
+  new runtime package.
+* **Darwin tools.** The new `codesign_allocate` matched the output of
+  cctools 1010.6 at two signature sizes on each target. For Intel,
+  we built all eight Csu objects twice with the same Clang. The
+  [assembly rules](../nix/darwin-stdenv/csu.patch) and the original
+  `ld -r` rules gave identical linked instructions and matching
+  external symbols with both LLD and ld64, with and without dead
+  stripping.
+* **GMP.** An Intel build with the new LLD and GNU Coreutils passed
+  199 tests and skipped `t-addaddmul`. The build supplied those tools
+  to an earlier version of the stage 1 environment.
 * **Source checks.** Both package graphs exclude the stock downloads.
   We verified the hashes of 200 distinct downloads for the later
   stages. Nix also verified the prepared Intel sources, including

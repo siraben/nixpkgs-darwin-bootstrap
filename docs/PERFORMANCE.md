@@ -60,6 +60,23 @@ The command also built Nixpkgs' wrappers and response-file helper.
 The timings exclude the first LLVM build. Use the stage lists above
 to measure the entire chain.
 
+The next run measured individual derivations with one Nix job. It
+used the same separate compiler build. The runtime check included
+two library search orders, and the Arm check also called an atomic
+helper. The Intel wrapper used the GNU tools and the updated LLD.
+
+| Step | Build cores | Intel | Arm |
+| --- | ---: | ---: | ---: |
+| compiler-rt builtins and profiling | 3 | 69.97 s | 57.68 s |
+| cctools codesign_allocate | 1 | 18.22 s | 22.83 s |
+| Install bootstrap tools | 2 | 20.32 s | — |
+| Compile, link and run the wrapper test | 2 | 9.17 s | — |
+| Assemble the Csu startup objects | 2 | 12.62 s | — |
+| GMP with C++ and its test suite | 3 | 1,466.02 s | — |
+
+Builds shared the machine. Differences between these tables include
+changes in contention, so they cannot establish a speedup.
+
 ### LLVM target selection on 30 December 2026
 
 A Make command with separate targets for Clang, LLD and each tool
