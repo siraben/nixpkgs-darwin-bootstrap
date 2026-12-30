@@ -118,6 +118,11 @@ tests and install checks. Its Darwin link flags request `-liconv`.
 The first SDK does not propagate that library yet, so this check adds
 the GNU libiconv that stage 1 already builds for gettext.
 
+Stage 1 builds Perl twice. The first copy builds libxcrypt and the
+second links against it. Give the Perl modules used by help2man that
+second interpreter too. Otherwise the module set builds a third Perl
+whose Configure script still calls the host shell and cat.
+
 The optional `--installed` check runs on the Mac after the build. It
 resolves links once, checks that scripts use the packaged Bash and asks
 Apple's `codesign` to verify each Mach-O signature. The new `llvm-otool`
@@ -257,8 +262,8 @@ stages of the corresponding Nixpkgs revision.
 
 | Target | Stock derivations | With seed tools | Stock fixed outputs with the same path, hash and mode |
 | --- | ---: | ---: | ---: |
-| Intel | 505 | 659 | 142 of 153 |
-| Apple silicon | 516 | 677 | 158 of 169 |
+| Intel | 505 | 658 | 142 of 153 |
+| Apple silicon | 516 | 676 | 158 of 169 |
 
 On each target, 11 fixed outputs change. They supply the stock bootstrap
 files, SDK extractions, cpio, pbzx and patchutils. The new graph counts

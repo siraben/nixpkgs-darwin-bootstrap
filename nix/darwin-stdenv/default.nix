@@ -103,7 +103,7 @@ let
                 // upstream.lib.optionalAttrs stage1 {
                   # Perl generates helpers before parsing -Dsh. Give Configure
                   # the same shell as the build, including for libxcrypt's Perl.
-                  perl = (original.perl or super.perl).overrideAttrs (old: {
+                  perl = ((original.perl or super.perl).override { self = self.perl; }).overrideAttrs (old: {
                     postPatch = (old.postPatch or "") + ''
                       substituteInPlace Configure \
                         --replace-fail "xxx='/bin/sh'" 'xxx="$CONFIG_SHELL"' \
@@ -114,6 +114,10 @@ let
                       stripExclude+=('*.pm' '*.pl' '*.pod' '*.h')
                     '';
                   });
+
+                  # help2man asks the module set for its interpreter. Keep
+                  # Locale::gettext on the same Perl as the other tools.
+                  perlPackages = self.perl.pkgs;
                 }
                 // upstream.lib.optionalAttrs (stage1 && intel) {
                   removeReferencesTo = signEdits (original.removeReferencesTo or super.removeReferencesTo);
