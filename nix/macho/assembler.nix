@@ -20,7 +20,11 @@ stage1.stdenv.mkDerivation {
     cd "$root"
     ${seed.tools}/bin/boot-patch -p1 < ${./as/seed.patch}
     ${seed.tools}/bin/boot-patch -p1 < ${./as/deployment.patch}
-    compat=${./as/include}
+    compat=$PWD/compat
+    mkdir -p "$compat"/{mach,stuff}
+    cp ${./as/include/libc.h} "$compat/libc.h"
+    cp ${./as/include/mach/machine.h} "$compat/mach/machine.h"
+    cp ${./as/include/stuff/bytesex.h} "$compat/stuff/bytesex.h"
     source ${./as/build.sh}
   '';
 }

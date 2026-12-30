@@ -9,6 +9,11 @@
 #include <mach-o/reloc.h>
 #include <stuff/bool.h>
 
-enum byte_sex { UNKNOWN_BYTE_SEX, BIG_ENDIAN_BYTE_SEX, LITTLE_ENDIAN_BYTE_SEX };
+enum byte_sex
+{
+    UNKNOWN_BYTE_SEX,
+    BIG_ENDIAN_BYTE_SEX,
+    LITTLE_ENDIAN_BYTE_SEX
+};
 
 #endif
