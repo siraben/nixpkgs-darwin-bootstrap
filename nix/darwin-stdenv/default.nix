@@ -50,6 +50,20 @@ let
                 self: super:
                 let
                   original = stdenv.overrides self super;
+                  # These two scripts normally request signing only on Arm.
+                  # Our Intel linker signs too. Replacing a store hash with
+                  # another string of the same length changes the signed bytes.
+                  signEdits =
+                    package:
+                    package.override {
+                      replaceVarsWith =
+                        args:
+                        self.replaceVarsWith (
+                          upstream.lib.recursiveUpdate args {
+                            replacements.signingUtils = prev.darwin.signingUtils;
+                          }
+                        );
+                    };
                 in
                 original
                 // {
@@ -102,6 +116,9 @@ let
                   });
                 }
                 // upstream.lib.optionalAttrs (stage1 && intel) {
+                  removeReferencesTo = signEdits (original.removeReferencesTo or super.removeReferencesTo);
+                  nukeReferences = signEdits (original.nukeReferences or super.nukeReferences);
+
                   # GMP shares a tail between its two carry entry points.
                   # Mark the second entry so Clang can resolve jrcxz locally.
                   gmp = (original.gmp or super.gmp).overrideAttrs (old: {

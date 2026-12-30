@@ -201,6 +201,11 @@ def compare(plan, stock, experiment, system="x86_64-darwin"):
     for key in (*native, programs["runtimes"], programs["compilerRT"]):
         check(experiment[key]["env"]["arch"] == arch, f"unexpected target for {key}")
     out = experiment[tools]["env"]["out"]
+    signing = only("signing-utils")
+    hook = experiment[signing]["env"]
+    check(hook["codesignAllocate"] == out + "/bin/codesign_allocate", "unexpected allocator")
+    for name in ("remove-references-to", "nuke-refs"):
+        check(signing in inputs(experiment[only(name)]), f"{name} can invalidate signatures")
     final = experiment[Path(after[0]["drvPath"]).name]
     check(out in final["env"]["disallowedRequisites"].split(), "final output check disappeared")
     check(chosen["libcxx"] in inputs(experiment[only(libcxx)]), "C++ SDK")
@@ -313,6 +318,8 @@ def inspect_installed(bundle, answer):
     """Ask Darwin to check the installed code, outside the build."""
     tools = Path(bundle["out"]) / "bin"
     lib = Path(bundle["out"]) / "lib"
+    for name in ("sigtool", "codesign", "codesign_allocate"):
+        check(os.access(tools / name, os.X_OK), f"missing signing tool: {name}")
     bash = (tools / "bash").resolve(strict=True)
     files = {p.resolve(strict=True) for p in (*tools.iterdir(), *lib.glob("*.dylib"), answer)}
     for name in ("libc++.1.dylib", "libunwind.1.dylib"):

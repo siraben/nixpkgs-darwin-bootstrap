@@ -137,6 +137,12 @@ signing options still take priority. Each ld64 build checks its own
 load commands and those of a freshly linked program before the next
 stage uses it. Keep the guard enabled for the whole build.
 
+Some packages embed store paths in their programs. For example, jq
+records the paths to its manuals in its configure flags. Replacing
+those paths after linking changes signed bytes. Use the first signer's
+Nixpkgs shell functions to sign the edited Intel programs again.
+The Arm hooks already do this.
+
 Libtool tests `-single_module` by looking for the flag in the linker's
 diagnostics. A deprecation warning sends its C++ library build through
 `ld -r`, which Mach-O LLD does not implement. The [seed linker](../native/single-module.patch)
@@ -190,7 +196,7 @@ stages of the corresponding Nixpkgs revision.
 
 | Target | Stock derivations | With seed tools | Stock fixed outputs with the same path, hash and mode |
 | --- | ---: | ---: | ---: |
-| Intel | 505 | 658 | 142 of 153 |
+| Intel | 505 | 659 | 142 of 153 |
 | Apple silicon | 516 | 677 | 158 of 169 |
 
 On each target, 11 fixed outputs change. They supply the stock bootstrap
