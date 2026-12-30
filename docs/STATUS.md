@@ -1,5 +1,30 @@
 # Darwin bootstrap verification
 
+## 30 December 2026
+
+### Darwin bootstrap files
+
+The [replacement](../nix/darwin-stdenv/README.md) has two independent
+checks. The graph audit looks for either stock binary download. The
+build checks the actual compilers, library paths and programs. A graph
+can pass before its last compiler has been built.
+
+* **From the Intel seed.** Nix built the file tools and Bash, prepared
+  SDK 14.4, and produced GCC 4.6.4 with the Mach-O assembler and linker.
+  The compiler built GNU Which through Nixpkgs' wrappers. A separate
+  build used GCC 4.6 to build GCC 10.5.0, its C++ library and GNU Hello.
+* **Runtime checks with a comparison compiler.** An existing Clang
+  and LLD stood in for the first LLVM build. The recipes built
+  compiler-rt, libunwind, libc++abi and libc++ on both architectures.
+  A worker thread threw an exception from a shared library and caught
+  it in the caller. The Intel Nixpkgs wrapper compiled a profiled C++
+  program that calls CoreFoundation. A separate Apple silicon test
+  started a Nix builder with the new arm64 Bash.
+* **Still to verify.** Repeat the wrapper check using only the
+  source-built compilers. Then build through the final Darwin stdenv
+  and check its closure. The default flake still uses Nixpkgs'
+  bootstrap files.
+
 ## 29 December 2026
 
 The last complete signed shell run was at `721d791`. All 57 steps

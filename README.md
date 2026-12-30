@@ -15,12 +15,13 @@ M2-Planet and a tool used by Nixpkgs' compiler wrapper.
 | [Shell](build.sh) | 4,096-byte Intel hex0 | GCC 10.5.0 C compiler and core libgcc |
 | [Nix before stdenv](nix/stage0) | The same Intel seed | GCC 4.6.4 C and C++, Make, Bash, Coreutils, text and archive tools |
 | [Nix with Nixpkgs](nix/packages.nix) | The Intel stages above | GCC 10, GCC 16.2.0, a rebuild with GCC 16 and a GNU Hello comparison |
+| [Intel Darwin stdenv](nix/darwin-stdenv) | The independent Intel stages and Apple SDK inputs | A Clang bootstrap payload and the pinned Nixpkgs stdenv |
 | [Native Apple silicon](nix/stage0/aarch64) | 34,656-byte arm64 hex0 | M2-Planet and `expand-response-params` |
 
 The table lists the build targets. The [verification log](docs/STATUS.md)
 identifies which revisions passed. The last complete signed shell run
-took [55 minutes on an M1 Pro](docs/PERFORMANCE.md). The Nixpkgs
-integration still depends on its binary bootstrap tools and SDK.
+took [55 minutes on an M1 Pro](docs/PERFORMANCE.md). The default
+Nixpkgs build still uses its binary bootstrap tools and SDK.
 
 ## Build and run a C program
 
@@ -148,13 +149,18 @@ The flake default is the second compiler, `gcc-latest-strict`.
 
 ### Experiment with a seed-built stdenv
 
-[The Intel experiment](nix/darwin-sdk/README.md) replaces both bootstrap
-downloads for a small C environment. It exercises bzip2, the Nixpkgs
-response-file helper and SDK preparation. It stops before the LLVM
-rebuild. Inspect the inputs without running any builders.
+[The Intel experiment](nix/darwin-stdenv/README.md) supplies both
+bootstrap files to Nixpkgs. First TinyCC builds an assembler and linker
+for the assembly emitted by GCC. GCC then builds the C++ tools needed
+to compile Clang and LLD. The final payload pairs them with compiler-rt,
+libc++ and libunwind.
+
+Inspect the [seed](nix/darwin-sdk/README.md) and the full Darwin build
+plan without starting a builder.
 
 ```sh
 scripts/audit-darwin-seed.py
+scripts/inspect-darwin-stdenv.py
 ```
 
 ## What remains trusted
@@ -169,8 +175,8 @@ scripts/audit-darwin-seed.py
   Nixpkgs-backed path also uses stdenv, its shell and binary utilities.
   The [wrapper experiment](nix/darwin-stage0.nix) exercises seed-built
   inputs in Nixpkgs' first compiler environment. Clang still compiles
-  its test program. Replacing Darwin's full bootstrap bundle remains
-  open.
+  its test program. The separate Intel stdenv experiment keeps Apple
+  headers and link stubs, including the SDK's target ABI declarations.
 * The [review policy](scripts/trust-policy.tsv) separates source
   translation from platform services. [The static audit](scripts/audit-bootstrap.sh)
   checks inputs and derivations. It cannot establish which program

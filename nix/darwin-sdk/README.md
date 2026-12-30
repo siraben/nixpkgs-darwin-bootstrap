@@ -3,7 +3,7 @@
 The [pinned Darwin stdenv](https://github.com/NixOS/nixpkgs/blob/932ad98504cf9f3a99eb737068769f8639afcdfa/pkgs/stdenv/darwin/default.nix)
 normally starts by running Bash from `unpack.nar.xz` to extract
 `bootstrap-tools.tar.xz`. This experiment supplies both inputs through
-`config.replaceBootstrapFiles`. It stops before Nixpkgs rebuilds LLVM.
+`config.replaceBootstrapFiles`. This page covers the first C tools and SDK.
 
 ## What each stage contributes
 
@@ -46,15 +46,11 @@ a compiler can link a particular program.
 
 ## Verification so far
 
-Offline evaluation of the five outputs covers 76 derivations. Isolated
-checks used previously built seed tools to activate the setup hooks,
-unpack and patch sources, and prepare the SDK. The reader was tested
-with Apple Clang, system zlib and the pinned XZ Embedded code. That
-extraction matched the raw SDK hash. After normalizing the output path
-in the setup hook, the prepared directory matched the signed Nixpkgs
-cache record. For C++, the reader and seed copy commands reproduced
-the subset from the [pinned SDK 26.4 tree](https://cache.nixos.org/g3f4qp97mlxbh3410i06hhp59d7rx427.narinfo).
-A fresh run with TinyCC in the sandbox is still pending.
+The seed-built TinyCC compiled the reader in Nix. Its output reproduced
+the raw SDK 14.4 hash. The prepared tree and setup hook passed the
+independent comparison below. The C++ subset also matched the recursive
+hash of the [SDK 26.4 files](https://cache.nixos.org/g3f4qp97mlxbh3410i06hhp59d7rx427.narinfo).
+An existing fixed output can satisfy a request without re-extracting it.
 
 ## Run the experiment
 
@@ -89,11 +85,6 @@ content. No installer code runs and no SDK directory is added to PATH.
 The independent Intel stages still use [host programs](../stage0/host-tools.nix).
 Nix, Darwin, dyld, libSystem and Rosetta on Apple silicon remain trusted.
 
-The original compiler wrapper check still uses Nixpkgs' toolchain.
-Replacing it requires native object generation, assembly and linking,
-the Clang resource headers, compiler runtime, C++ libraries and signing.
-The archive's `as` script delegates to Clang's integrated assembler.
-A GCC driver alone cannot fill that role.
-
-[Inspecting the later stages](../darwin-stdenv/README.md) explains
-where the full Intel stdenv would still look for native tools.
+The [next step](../darwin-stdenv/README.md) uses the seed C tools to
+compile an assembler and linker. GCC can then turn its own assembly
+into programs and build the first Clang.
