@@ -54,6 +54,21 @@ let
                 original
                 // {
                   fetchurl = fetch original.fetchurl;
+                  # The first grep has no Perl regular expressions. A failed
+                  # grep -P inside an if statement would skip this check.
+                  replaceVarsWith =
+                    args:
+                    let
+                      keep = upstream.lib.filterAttrs (_: v: v == null) args.replacements;
+                      names = upstream.lib.escapeShellArgs (builtins.attrNames keep);
+                    in
+                    (super.replaceVarsWith args).overrideAttrs {
+                      checkPhase = ''
+                        runHook preCheck
+                        LC_ALL=C awk -f ${./check-vars.awk} "$target" ${names}
+                        runHook postCheck
+                      '';
+                    };
                   # Later SDK recipes propagate additional packages. Share
                   # just the raw source so each stage can keep its own hooks.
                   apple-sdk =
