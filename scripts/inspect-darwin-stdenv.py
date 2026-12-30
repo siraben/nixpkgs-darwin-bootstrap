@@ -12,6 +12,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
+STORE = Path("/nix/store")
 
 
 def nix(*args):
@@ -89,20 +90,26 @@ def inspect_final(graph, stages):
     return {"stdenv": root, "compiler": compiler, "paths": len(paths)}
 
 
-def check_builders(graph, chosen, system):
+def check_builders(stock, graph, chosen, system):
     bash = "bash-5.3p20" if system == "aarch64-darwin" else "bash-5.3p9"
     # The early C graph has a separate host allowlist in audit-darwin-seed.
     # No later builder should need those extra programs.
     early = set().union(*(closure(graph, chosen[k]) for k in ("bundle", "unpack", "libcxx")))
     host_paths = set()
     builders = set()
+    files = set()
+    local_network = Counter()
     for key in graph.keys() - early:
         d = graph[key]
         name = d["name"]
         attrs = d.get("structuredAttrs", d["env"])
         deps = attrs.get("__impureHostDeps", [])
         host_paths.update(deps.split() if isinstance(deps, str) else deps)
+        check(not attrs.get("__noChroot") and not attrs.get("__impure"), f"impure build: {name}")
         check(not attrs.get("__sandboxProfile"), f"extra sandbox rules for {name}")
+        if attrs.get("__darwinAllowLocalNetworking"):
+            local_network[name] += 1
+        files.update(d["inputs"]["srcs"])
         if d["builder"] == "builtin:fetchurl":
             check(d["system"] == "builtin" and not deps, f"unexpected fetcher for {name}")
             continue
@@ -126,7 +133,32 @@ def check_builders(graph, chosen, system):
         "/dev/urandom",
     }
     check(host_paths <= allowed, f"additional host paths: {sorted(host_paths - allowed)}")
-    return {"shells": sorted(builders), "declaredHostPaths": sorted(host_paths)}
+    # Both OpenSSL builds request local networking. Keep the same
+    # permissions for the same packages as the pinned Nixpkgs.
+    original = Counter(
+        d["name"]
+        for d in stock.values()
+        if d.get("structuredAttrs", d["env"]).get("__darwinAllowLocalNetworking")
+    )
+    check(local_network == original, f"local network permissions changed: {local_network}")
+
+    # Files copied straight into the store have no builder. Walking
+    # derivation edges alone would miss a prebuilt tool supplied this way.
+    for source in files:
+        path = STORE / source
+        check(
+            path.parent == STORE
+            and not path.is_symlink()
+            and path.is_file()
+            and "\0" not in path.read_text(encoding="utf-8"),
+            f"expected a text input: {path}",
+        )
+    return {
+        "shells": sorted(builders),
+        "declaredHostPaths": sorted(host_paths),
+        "localNetwork": dict(local_network),
+        "directTextInputs": len(files),
+    }
 
 
 def compare(plan, stock, experiment, system="x86_64-darwin"):
@@ -210,12 +242,11 @@ def compare(plan, stock, experiment, system="x86_64-darwin"):
     check(out in final["env"]["disallowedRequisites"].split(), "final output check disappeared")
     check(chosen["libcxx"] in inputs(experiment[only(libcxx)]), "C++ SDK")
     references = {}
-    boot_urls = {
-        stock[key]["env"]["url"]
-        for d in stock.values()
-        if d["name"] == "bootstrap-tools"
-        for key in inputs(d)
-    }
+    boot_files = [
+        stock[key] for d in stock.values() if d["name"] == "bootstrap-tools" for key in inputs(d)
+    ]
+    boot_urls = {d["env"]["url"] for d in boot_files}
+    boot_hashes = {d["outputs"]["out"]["hash"] for d in boot_files}
     check(len(boot_urls) == 2, "expected two stock bootstrap downloads")
     fetched = set()
     headers_seen = 0
@@ -230,10 +261,19 @@ def compare(plan, stock, experiment, system="x86_64-darwin"):
             )
             headers_seen += 1
         check(name not in {"unpack", "bootstrap-tools.tar.xz"}, "stock bootstrap input")
+        output = d["outputs"].get("out", {})
+        check(output.get("hash") not in boot_hashes, f"stock bootstrap hash: {name}")
         if d["builder"] == "builtin:fetchurl":
             check(attrs["url"] not in boot_urls, "stock download with a different name")
+            check(
+                attrs["url"].startswith("https://")
+                and output["method"] == "flat"
+                and output["hash"].startswith("sha256-")
+                and not attrs.get("executable"),
+                f"expected a pinned source download: {name}",
+            )
             fetched.add((attrs["url"], attrs["outputHash"]))
-        elif "hash" in d["outputs"].get("out", {}):
+        elif "hash" in output:
             check(not attrs.get("urls") and not attrs.get("url"), f"external fetcher for {name}")
         # A link can be created even if its target is missing. Keep the
         # native tools visible until a build verifies these paths.
@@ -260,7 +300,7 @@ def compare(plan, stock, experiment, system="x86_64-darwin"):
         },
         "system": system,
         "allowedRequisitesByFirstUse": dict(sorted(first_use.items())),
-        "downstream": check_builders(experiment, chosen, system),
+        "downstream": check_builders(stock, experiment, chosen, system),
         "unchangedFixedOutputs": len(baseline & current),
         "removedFixedOutputs": sorted(removed),
         "nativePaths": references,

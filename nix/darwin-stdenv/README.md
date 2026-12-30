@@ -248,9 +248,14 @@ the first TinyCC environment from the later Clang environment by their
 inputs. It follows the first wrapper to Clang, the SDK and the response
 helper. It checks which tools and libraries the payload installs. Every
 later builder must use a shell from the selected target's stages or the
-Nix builtin downloader. The comparison rejects both stock bootstrap
-URLs and checks that the final stdenv still forbids references to the
-bootstrap tools. These checks run on the plan. A successful build must
+Nix builtin downloader. The comparison rejects the URLs and output
+hashes of both stock bootstrap files. It also checks files that Nix
+copies straight into the store. They have no builder to inspect.
+Each must be a regular text file. Only the two OpenSSL builds request
+local networking, as in the pinned Nixpkgs.
+
+The final stdenv must still forbid references to the bootstrap tools.
+These checks run on the plan. A successful build must
 also pass the runtime tests and Nixpkgs' checks on the final output
 closure.
 
