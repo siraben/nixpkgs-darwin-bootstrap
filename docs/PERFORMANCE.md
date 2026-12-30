@@ -33,6 +33,8 @@ SYSTEM=aarch64-darwin MODE=build NIX_MAX_JOBS=1 NIX_CORES=4 \
 ```
 
 The harness fixes the derivation paths before starting the clock.
+Temporary Nix roots keep the plan and completed stages available
+through garbage collection. The timer removes the links when it exits.
 Read `cache.tsv` alongside `stages.tsv`. A stage includes any missing
 prerequisites. A cached result measures reuse.
 

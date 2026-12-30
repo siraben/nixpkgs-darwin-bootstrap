@@ -1,5 +1,5 @@
 #!/bin/sh
-# Time the Nix-track bootstrap chain stage by stage through the GNU Hello gate.
+# Time one list of bootstrap stages and record the hash of each output.
 
 set -eu
 
@@ -155,6 +155,41 @@ nix eval --raw "$source_ref" --apply "
   in builtins.concatStringsSep \"\" (map row [ $names ])
 " > "$LOGDIR/plan.tsv"
 
+# Keep the build in the foreground. Polling it from the timer used to
+# round even a subsecond stage up to a full five-second sleep.
+report_progress() {
+    start_epoch="$(date +%s)"
+    while :; do
+        sleep "$CHECK_INTERVAL_SECONDS" &
+        delay=$!
+        trap 'kill "$delay" 2>/dev/null || true; exit 0' HUP INT TERM
+        wait "$delay" || return 0
+        running=$(($(date +%s) - start_epoch))
+        echo "   still running: stage=$stage elapsed_seconds=$running log=$log"
+        echo "heartbeat=$(date -Iseconds) elapsed_seconds=$running" >> "$log"
+    done
+}
+
+stop_progress() {
+    if [ -n "${reporter:-}" ]; then
+        kill "$reporter" 2> /dev/null || true
+        wait "$reporter" 2> /dev/null || true
+        reporter=
+    fi
+}
+
+# A long build can outlive a garbage collection. A plain .drv path
+# keeps the recipe alive. The ^* below requests its outputs only when
+# their turn comes. Drop both sets of links when the timer exits.
+roots=$(mktemp -d "$LOGDIR/roots.XXXXXXXX")
+trap 'stop_progress; benchmark_stop_monitor; rm -r "$roots"' EXIT
+trap 'exit 130' HUP INT TERM
+set -- nix build --offline --max-jobs 0 --out-link "$roots/plan"
+while read -r stage drv; do
+    set -- "$@" "$drv"
+done < "$LOGDIR/plan.tsv"
+"$@"
+
 # Record cache state before any work. Never delete another build's inputs,
 # outputs or derivations to obtain a cold compiler chain.
 printf 'stage\tcached\toutput\n' > "$LOGDIR/cache.tsv"
@@ -185,32 +220,6 @@ benchmark_require_disk_headroom "$LOGDIR/disk-headroom.tsv" /nix/store
 benchmark_wait_for_quiet "$LOGDIR/quiet-wait.tsv"
 BENCHMARK_EXPECTED_NIX_BUILD_CLIENTS=1
 benchmark_start_monitor "$LOGDIR/workload-monitor.tsv"
-# Keep the build in the foreground. Polling it from the timer used to
-# round even a subsecond stage up to a full five-second sleep.
-report_progress() {
-    start_epoch="$(date +%s)"
-    while :; do
-        sleep "$CHECK_INTERVAL_SECONDS" &
-        delay=$!
-        trap 'kill "$delay" 2>/dev/null || true; exit 0' HUP INT TERM
-        wait "$delay" || return 0
-        running=$(($(date +%s) - start_epoch))
-        echo "   still running: stage=$stage elapsed_seconds=$running log=$log"
-        echo "heartbeat=$(date -Iseconds) elapsed_seconds=$running" >> "$log"
-    done
-}
-
-stop_progress() {
-    if [ -n "${reporter:-}" ]; then
-        kill "$reporter" 2> /dev/null || true
-        wait "$reporter" 2> /dev/null || true
-        reporter=
-    fi
-}
-
-trap 'stop_progress; benchmark_stop_monitor' EXIT
-trap 'exit 130' HUP INT TERM
-
 index=0
 total_start_ns="$(date +%s%N)"
 while read -r stage drv; do
@@ -223,7 +232,7 @@ while read -r stage drv; do
     echo "== [$index] $stage =="
     echo "   log: $log"
 
-    set -- nix build "$ref" --no-link \
+    set -- nix build "$ref" --out-link "$roots/stage-$index" \
         --option sandbox "$NIX_SANDBOX" --option substitute "$NIX_SUBSTITUTE" \
         --option max-jobs "$NIX_MAX_JOBS" --option cores "$NIX_CORES"
     if [ "$MODE" = rebuild ]; then set -- "$@" --rebuild; fi
@@ -303,7 +312,6 @@ pmset -g therm > "$LOGDIR/thermal-after.txt" 2>&1 || true
 uptime > "$LOGDIR/uptime-after.txt"
 ps -axo pid,ppid,etime,%cpu,%mem,state,comm > "$LOGDIR/processes-after.txt"
 benchmark_stop_monitor
-trap - EXIT HUP INT TERM
 
 quality_rc=0
 if ! benchmark_assess_monitor "$LOGDIR/workload-monitor.tsv" "$LOGDIR/workload-quality.txt"; then
