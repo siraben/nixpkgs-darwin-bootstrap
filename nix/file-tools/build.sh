@@ -36,6 +36,8 @@ EOF
     cd tar-1.12
     # Git archives split longer names across two USTAR fields.
     boot-patch -s "${ustar:?}"
+    # GCC 10 prefixes every member with a POSIX extended header.
+    boot-patch -s "${pax:?}"
     rm lib/getdate.c
     byacc -o lib/getdate.c lib/getdate.y
     # getgrgid looks up a single group. It needs no enumeration cursor.

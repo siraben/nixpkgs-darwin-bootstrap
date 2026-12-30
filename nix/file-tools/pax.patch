@@ -1,0 +1,105 @@
+--- src/list.c
++++ src/list.c
+@@ -271,4 +271,44 @@
+ }
+ 
++/* A local POSIX extended header describes the following member.  The
++   record length counts everything, including its digits and the newline.
++   GCC 10 uses these records even for short names.  Keep the names and
++   let the ordinary header supply the integer time stamps.  */
++static void
++read_pax_names (char *p, size_t size, char **name, char **link)
++{
++  char *end = p + size;
++  while (p < end)
++    {
++      char *start = p;
++      char *key;
++      char *value;
++      size_t length = 0;
++
++      while (p < end && *p >= '0' && *p <= '9')
++        {
++          length = length * 10 + *p++ - '0';
++          if (length > end - start)
++            FATAL_ERROR ((0, 0, _("Bad extended header length")));
++        }
++      if (length < p - start + 4 || *p != ' ' || start[length - 1] != '\n')
++        FATAL_ERROR ((0, 0, _("Bad extended header record")));
++
++      key = p + 1;
++      p = start + length;
++      p[-1] = 0;
++      value = strchr (key, '=');
++      if (!value || value == key)
++        FATAL_ERROR ((0, 0, _("Missing extended header keyword")));
++      *value++ = 0;
++      if (!strcmp (key, "path"))
++        assign_string (name, value);
++      else if (!strcmp (key, "linkpath"))
++        assign_string (link, value);
++      else if (!strcmp (key, "size") || !strncmp (key, "GNU.sparse.", 11))
++        FATAL_ERROR ((0, 0, _("Unsupported extended size record")));
++    }
++}
++
+ /* USTAR stores long paths as a prefix and a name.  Both fields can be
+    full, with no trailing NUL.  Old GNU headers use the prefix bytes for
+@@ -386,15 +426,20 @@
+ 	current_stat.st_size = from_oct (1 + 12, header->header.size);
+ 
+-      if (header->header.typeflag == GNUTYPE_LONGNAME
++      if (header->header.typeflag == 'x'
++          || header->header.typeflag == GNUTYPE_LONGNAME
+ 	  || header->header.typeflag == GNUTYPE_LONGLINK)
+ 	{
+-	  longp = ((header->header.typeflag == GNUTYPE_LONGNAME)
+-		   ? &next_long_name
+-		   : &next_long_link);
+-
+-	  set_next_block_after (header);
+-	  if (*longp)
+-	    free (*longp);
+-	  bp = *longp = (char *) xmalloc ((size_t) current_stat.st_size);
++          int pax = header->header.typeflag == 'x';
++          char *record = NULL;
++          longp = (pax ? &record
++                   : header->header.typeflag == GNUTYPE_LONGNAME
++                   ? &next_long_name : &next_long_link);
++          set_next_block_after (header);
++          if (current_stat.st_size < 0 || current_stat.st_size > 1048576)
++            FATAL_ERROR ((0, 0, _("Invalid name record size")));
++          if (*longp)
++            free (*longp);
++          bp = *longp = (char *) xmalloc (current_stat.st_size + 1);
++          bp[current_stat.st_size] = 0;
+ 
+ 	  for (size = current_stat.st_size; size > 0; size -= written)
+@@ -403,6 +448,5 @@
+ 	      if (data_block == NULL)
+ 		{
+-		  ERROR ((0, 0, _("Unexpected EOF on archive file")));
+-		  break;
++                  FATAL_ERROR ((0, 0, _("Unexpected EOF on archive file")));
+ 		}
+ 	      written = available_space_after (data_block);
+@@ -416,11 +460,16 @@
+ 	    }
+ 
+-	  /* Loop!  */
+-
++          if (pax)
++            {
++              read_pax_names (record, current_stat.st_size,
++                              &next_long_name, &next_long_link);
++              free (record);
++            }
+ 	}
+       else
+ 	{
+ 	  read_member_names (&header->header, next_long_name, next_long_link);
+-	  next_long_link = next_long_name = 0;
++          assign_string (&next_long_name, NULL);
++          assign_string (&next_long_link, NULL);
+ 	  return HEADER_SUCCESS;
+ 	}
