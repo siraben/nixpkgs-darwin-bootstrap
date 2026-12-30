@@ -15,6 +15,10 @@ ln -s "$compilerRT/lib" "$resource/"
 export CFLAGS="-resource-dir=$resource -ffile-prefix-map=$src=."
 export CXXFLAGS="$CFLAGS -nostdinc++ -nostdlib++"
 export ASMFLAGS="$CFLAGS"
+
+# dyld can load Apple's libc++ through libSystem or a framework. Give
+# the seed its own namespace so weak locale facets, their IDs and
+# vtables all come from the same library.
 cmake -S "$src/runtimes" -B build -G 'Unix Makefiles' \
     -DCMAKE_INSTALL_PREFIX="$out" -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_C_FLAGS_RELEASE="-O1 -g0 -DNDEBUG" -DCMAKE_CXX_FLAGS_RELEASE="-O1 -g0 -DNDEBUG" \
@@ -30,6 +34,7 @@ cmake -S "$src/runtimes" -B build -G 'Unix Makefiles' \
     -DLLVM_INCLUDE_TESTS=OFF -DLLVM_INCLUDE_DOCS=OFF -DLLVM_ENABLE_PER_TARGET_RUNTIME_DIR=OFF \
     -DLIBUNWIND_ENABLE_STATIC=OFF -DLIBCXXABI_ENABLE_STATIC=OFF -DLIBCXX_ENABLE_STATIC=OFF \
     -DLIBUNWIND_USE_COMPILER_RT=ON -DLIBCXXABI_USE_COMPILER_RT=ON -DLIBCXX_USE_COMPILER_RT=ON \
+    -DLIBCXX_ABI_NAMESPACE=__bootstrap \
     -DLIBCXXABI_USE_LLVM_UNWINDER=ON -DLIBCXX_ENABLE_ABI_LINKER_SCRIPT=OFF \
     -DLIBCXX_STATICALLY_LINK_ABI_IN_SHARED_LIBRARY=ON -DLIBCXX_INSTALL_MODULES=OFF \
     -DLIBCXX_INCLUDE_TESTS=OFF -DLIBCXXABI_INCLUDE_TESTS=OFF -DLIBUNWIND_INCLUDE_TESTS=OFF \
