@@ -44,3 +44,4 @@ c6c37e888b136ccefab903c51149f4b7bd659d69d4aea21245f61053a57aa60a  https://ftp.gn
 bb271c6013e84614a544571321c423829c58c6d9b128359b42b09f5ef3d7854b  https://github.com/matthewbauer/CoreSymbolication/archive/24c87c23664b3ee05dc7a5a87d647ae476a680e4.tar.gz
 6f35bd96401f2a07a8ab8f21321f2706a51d2309da7406fb81fbefd16af3c9d0  https://swcdn.apple.com/content/downloads/14/48/052-59890-A_I0F5YGAY0Y/p9n40hio7892gou31o1v031ng6fnm9sb3c/CLTools_macOSNMOS_SDK.pkg
 9120e0a653868f6e3698d36cdd99e5a58903ec9469e448f21d98f7b16d8fa290  https://www.python.org/ftp/python/3.11.18/Python-3.11.18.tar.xz
+51338489f4fbae35a0a69b59416f512dc9c757129759a487c47b33dfd215520e  https://cmake.org/files/v4.1/cmake-4.1.6.tar.gz

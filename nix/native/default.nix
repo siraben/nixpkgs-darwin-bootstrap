@@ -54,4 +54,11 @@ in
     script = ./python.sh;
     extra = [ xz ];
   };
+
+  cmake = build rec {
+    pname = "cmake";
+    version = "4.1.6";
+    src = archives."cmake-${version}.tar.gz";
+    script = ./cmake.sh;
+  };
 }

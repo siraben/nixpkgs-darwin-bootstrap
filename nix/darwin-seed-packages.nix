@@ -67,6 +67,7 @@ in
   seed-gcc10-source = gcc10Source;
   seed-gcc10 = gcc10;
   seed-python = native.python;
+  seed-cmake = native.cmake;
   seed-sdk-source = source;
   seed-libcxx-headers = import ./darwin-sdk/libcxx.nix {
     inherit stage1;
