@@ -121,6 +121,19 @@ that interpreter avoids a third Perl build on both targets.
 
 ### LLVM target selection on 30 December 2026
 
+The [first linker](../nix/native/macho-only.patch) handles Mach-O on
+both processors. Removing the ELF, COFF, MinGW and WebAssembly drivers
+also drops the Windows manifest reader. The generated Makefiles for
+each host now require 2,567 objects instead of 2,642. We counted the
+object rules reachable from the programs in `darwin-seed`. The original
+count matched the objects compiled during the Arm pilot.
+
+The smaller LLD saved 5,593,440 bytes on Intel and 5,019,728 bytes on
+Arm. We linked each version against the same libraries for its host.
+For both target architectures, the two linkers produced identical
+signed executables from a static archive and identical shared libraries
+and clients. This change affects only the seed tools.
+
 The [temporary compiler](../nix/darwin-stdenv/llvm.nix) needs only
 X86 and AArch64. To measure how much work those targets require,
 we configured each LLVM release twice with the Intel Clang 21 and

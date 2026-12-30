@@ -1,0 +1,44 @@
+--- lld/tools/lld/CMakeLists.txt
++++ lld/tools/lld/CMakeLists.txt
+@@ -28,14 +28,8 @@
+   PRIVATE
+   lldCommon
+-  lldCOFF
+-  lldELF
+   lldMachO
+-  lldMinGW
+-  lldWasm
+   )
+ 
+ if(NOT LLD_SYMLINKS_TO_CREATE)
+-  set(LLD_SYMLINKS_TO_CREATE
+-      lld-link ld.lld ld64.lld wasm-ld)
+ endif()
+ 
+--- lld/tools/lld/lld.cpp
++++ lld/tools/lld/lld.cpp
+@@ -67,9 +67,6 @@
+ }
+ 
+-LLD_HAS_DRIVER(coff)
+-LLD_HAS_DRIVER(elf)
+-LLD_HAS_DRIVER(mingw)
+ LLD_HAS_DRIVER(macho)
+-LLD_HAS_DRIVER(wasm)
++static constexpr DriverDef DarwinDriver[] = {{Darwin, &macho::link}};
+ 
+ int lld_main(int argc, char **argv, const llvm::ToolContext &) {
+@@ -88,5 +85,5 @@
+   if (!inTestVerbosity()) {
+     int r =
+-        lld::unsafeLldMain(args, llvm::outs(), llvm::errs(), LLD_ALL_DRIVERS,
++        lld::unsafeLldMain(args, llvm::outs(), llvm::errs(), DarwinDriver,
+                            /*exitEarly=*/true);
+     return r;
+@@ -101,5 +98,5 @@
+ 
+     // Execute one iteration.
+-    auto r = lldMain(args, llvm::outs(), llvm::errs(), LLD_ALL_DRIVERS);
++    auto r = lldMain(args, llvm::outs(), llvm::errs(), DarwinDriver);
+     if (!r.canRunAgain)
+       exitLld(r.retCode); // Exit now, can't re-execute again.

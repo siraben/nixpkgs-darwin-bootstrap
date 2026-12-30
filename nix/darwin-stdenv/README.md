@@ -21,6 +21,8 @@ already knows where every program lives.
 4. [GCC 10](../macho/gcc10.nix) adds the C++17 and POSIX thread support
    needed by LLVM. [Python and CMake](../native/default.nix) prepare
    the build. GCC compiles [Clang, LLD and the binary tools](../native/llvm.sh).
+   Both processors use the Mach-O file format. Keep both compiler
+   backends and [one linker driver](../native/macho-only.patch).
 5. Clang's integrated assembler and LLD take over. Build the [compiler
    builtins and profiling archives](../native/compiler-rt.sh), then
    [libunwind, libc++abi and libc++](../native/runtimes.sh). The ABI objects
