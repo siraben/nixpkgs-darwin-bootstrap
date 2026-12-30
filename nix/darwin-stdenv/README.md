@@ -160,6 +160,12 @@ diagnostics. A deprecation warning sends its C++ library build through
 accepts that one flag silently because it already builds a single
 module. The caller can then link the shared library in one pass.
 
+A static archive has no Mach-O header of its own. LLVM 21 can create
+a universal archive, but `llvm-lipo -archs` treats a single-architecture
+archive as bitcode and crashes. The [archive reader](../native/lipo-archives.patch)
+uses the same member inspection for creating, listing and checking
+slices. Run it on the first C library before linking its client.
+
 The Intel SDK also includes eight startup objects from Apple's Csu.
 Here the build really does need a single relocatable object per rule.
 Each rule combines assembly with at most one C file. The

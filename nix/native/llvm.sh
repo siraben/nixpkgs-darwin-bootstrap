@@ -89,6 +89,7 @@ EOF_C
 echo 'int answer(void); int main(void) { return answer() != 42; }' > main.c
 clang -isysroot "$SDKROOT" -c answer.c -o answer.o
 llvm-ar rcs libanswer.a answer.o
+llvm-lipo -archs libanswer.a | grep -Eq "^${arch}[[:space:]]*$"
 clang -isysroot "$SDKROOT" -nostdlib main.c libanswer.a -lSystem -o answer
 llvm-otool -hv answer > header
 grep -iq "$arch" header

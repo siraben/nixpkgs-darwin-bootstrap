@@ -26,6 +26,7 @@ stage1.stdenv.mkDerivation {
     ${seed.tools}/bin/boot-patch -s ${./arm64-atomics.patch}
     ${seed.tools}/bin/boot-patch -s ${./reexport-dylib.patch}
     ${seed.tools}/bin/boot-patch -s ${./stack-size.patch}
+    ${seed.tools}/bin/boot-patch -s ${./lipo-archives.patch}
     for project in llvm clang lld compiler-rt libcxx libcxxabi libunwind runtimes; do
         test -s "$project/CMakeLists.txt"
     done

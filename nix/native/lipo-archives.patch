@@ -1,0 +1,137 @@
+--- llvm/tools/llvm-lipo/llvm-lipo.cpp
++++ llvm/tools/llvm-lipo/llvm-lipo.cpp
+@@ -135,6 +135,16 @@
+   return *IROrErr;
+ }
+ 
++// readInputBinaries accepts three kinds of single-architecture input.
++// An archive takes its architecture from its members.
++static Slice getThinSlice(LLVMContext &Ctx, const Binary &File) {
++  if (const auto *Object = dyn_cast<MachOObjectFile>(&File))
++    return Slice(*Object);
++  if (const auto *A = dyn_cast<Archive>(&File))
++    return createSliceFromArchive(Ctx, *A);
++  return createSliceFromIR(cast<IRObjectFile>(File), 0);
++}
++
+ } // end namespace
+ 
+ static void validateArchitectureName(StringRef ArchitectureName) {
+@@ -327,11 +337,8 @@
+     if (!B->isArchive() && !B->isMachO() && !B->isMachOUniversalBinary() &&
+         !B->isIR())
+       reportError("File " + IF.FileName + " has unsupported binary format");
+-    if (IF.ArchType && (B->isMachO() || B->isArchive() || B->isIR())) {
+-      const auto S = B->isMachO() ? Slice(*cast<MachOObjectFile>(B))
+-                     : B->isArchive()
+-                         ? createSliceFromArchive(LLVMCtx, *cast<Archive>(B))
+-                         : createSliceFromIR(*cast<IRObjectFile>(B), 0);
++    if (IF.ArchType && !B->isMachOUniversalBinary()) {
++      const auto S = getThinSlice(LLVMCtx, *B);
+       const auto SpecifiedCPUType = MachO::getCPUTypeFromArchitecture(
+                                         MachO::getArchitectureFromName(
+                                             Triple(*IF.ArchType).getArchName()))
+@@ -350,7 +357,7 @@
+ }
+ 
+ [[noreturn]] static void
+-verifyArch(ArrayRef<OwningBinary<Binary>> InputBinaries,
++verifyArch(LLVMContext &LLVMCtx, ArrayRef<OwningBinary<Binary>> InputBinaries,
+            ArrayRef<std::string> VerifyArchList) {
+   assert(!VerifyArchList.empty() &&
+          "The list of architectures should be non-empty");
+@@ -367,14 +374,12 @@
+       if (!Obj)
+         exit(EXIT_FAILURE);
+     }
+-  } else if (auto O =
+-                 dyn_cast<MachOObjectFile>(InputBinaries.front().getBinary())) {
+-    const Triple::ArchType ObjectArch = O->getArch();
++  } else {
++    const auto S = getThinSlice(LLVMCtx, *InputBinaries.front().getBinary());
++    const Triple::ArchType ObjectArch = Triple(S.getArchString()).getArch();
+     for (StringRef Arch : VerifyArchList)
+       if (ObjectArch != Triple(Arch).getArch())
+         exit(EXIT_FAILURE);
+-  } else {
+-    llvm_unreachable("Unexpected binary format");
+   }
+   exit(EXIT_SUCCESS);
+ }
+@@ -420,18 +425,7 @@
+     return;
+   }
+ 
+-  if (const auto *MachO = dyn_cast<MachOObjectFile>(Binary)) {
+-    OS << Slice(*MachO).getArchString() << " \n";
+-    return;
+-  }
+-
+-  // This should be always the case, as this is tested in readInputBinaries
+-  const auto *IR = cast<IRObjectFile>(Binary);
+-  Expected<Slice> SliceOrErr = createSliceFromIR(*IR, 0);
+-  if (!SliceOrErr)
+-    reportError(IR->getFileName(), SliceOrErr.takeError());
+-
+-  OS << SliceOrErr->getArchString() << " \n";
++  OS << getThinSlice(LLVMCtx, *Binary).getArchString() << " \n";
+ }
+ 
+ [[noreturn]] static void
+@@ -455,7 +449,6 @@
+   for (auto &IB : InputBinaries) {
+     const Binary *Binary = IB.getBinary();
+     if (!Binary->isMachOUniversalBinary()) {
+-      assert(Binary->isMachO() && "expected MachO binary");
+       outs() << "Non-fat file: " << Binary->getFileName()
+              << " is architecture: ";
+       printBinaryArchs(LLVMCtx, Binary, outs());
+@@ -472,7 +465,7 @@
+   assert(InputBinaries.size() == 1 && "Incorrect number of input binaries");
+   assert(!OutputFileName.empty() && "Thin expects a single output file");
+ 
+-  if (InputBinaries.front().getBinary()->isMachO()) {
++  if (!InputBinaries.front().getBinary()->isMachOUniversalBinary()) {
+     reportError("input file " +
+                 InputBinaries.front().getBinary()->getFileName() +
+                 " must be a fat file when the -thin option is specified");
+@@ -581,20 +574,8 @@
+         }
+         reportError(InputBinary->getFileName(), BinaryOrError.takeError());
+       }
+-    } else if (const auto *O = dyn_cast<MachOObjectFile>(InputBinary)) {
+-      Slices.emplace_back(*O);
+-    } else if (const auto *A = dyn_cast<Archive>(InputBinary)) {
+-      Slices.push_back(createSliceFromArchive(LLVMCtx, *A));
+-    } else if (const auto *IRO = dyn_cast<IRObjectFile>(InputBinary)) {
+-      // Original Apple's lipo set the alignment to 0
+-      Expected<Slice> SliceOrErr = Slice::create(*IRO, 0);
+-      if (!SliceOrErr) {
+-        reportError(InputBinary->getFileName(), SliceOrErr.takeError());
+-        continue;
+-      }
+-      Slices.emplace_back(std::move(SliceOrErr.get()));
+     } else {
+-      llvm_unreachable("Unexpected binary format");
++      Slices.push_back(getThinSlice(LLVMCtx, *InputBinary));
+     }
+   }
+   updateAlignments(Slices, Alignments);
+@@ -631,7 +612,7 @@
+   assert(InputBinaries.size() == 1 && "Incorrect number of input binaries");
+   assert(!OutputFileName.empty() && "Thin expects a single output file");
+ 
+-  if (InputBinaries.front().getBinary()->isMachO()) {
++  if (!InputBinaries.front().getBinary()->isMachOUniversalBinary()) {
+     reportError("input file " +
+                 InputBinaries.front().getBinary()->getFileName() +
+                 " must be a fat file when the -extract option is specified");
+@@ -737,7 +718,7 @@
+ 
+   switch (C.ActionToPerform) {
+   case LipoAction::VerifyArch:
+-    verifyArch(InputBinaries, C.VerifyArchList);
++    verifyArch(LLVMCtx, InputBinaries, C.VerifyArchList);
+     break;
+   case LipoAction::PrintArchs:
+     printArchs(LLVMCtx, InputBinaries);
