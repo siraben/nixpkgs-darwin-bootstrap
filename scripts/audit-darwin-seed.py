@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the opt-in Intel stdenv before running it. No builders are started."""
+"""Check the opt-in Intel stdenv and its arm64 runtimes. No builders are started."""
 
 import argparse
 import hashlib
@@ -47,6 +47,7 @@ PACKAGES = (
     "seed-libcxx-headers",
 )
 
+ARM_PACKAGES = ("seed-compiler-rt", "seed-runtimes")
 UNPACK = "darwin-seed-unpack"
 TOOLS = "bootstrap-tools"
 STAGE0 = "bootstrap-stage0-stdenv-darwin"
@@ -73,6 +74,8 @@ LLVM_SOURCE = "darwin-seed-llvm-source-21.1.8"
 LLVM = "darwin-seed-llvm-21.1.8"
 COMPILER_RT = "darwin-seed-compiler-rt-21.1.8"
 RUNTIMES = "darwin-seed-runtimes-21.1.8"
+ARM_COMPILER_RT = "arm64-" + COMPILER_RT
+ARM_RUNTIMES = "arm64-" + RUNTIMES
 CMAKE = "darwin-seed-cmake-4.1.6"
 PYTHON = "darwin-seed-python-3.11.18"
 GCC10 = "darwin-seed-gcc-10.5.0"
@@ -163,6 +166,8 @@ EDGES = {
     BUNDLE: {TOOLS, STAGE1, NATIVE_TOOLS, SIGN, LLVM, RUNTIMES, COMPILER_RT, PREPARED},
     BUNDLE_UNPACK: {TOOLS, STAGE1, NATIVE_TOOLS},
     COMPILER_RT: CLANG,
+    ARM_COMPILER_RT: CLANG,
+    ARM_RUNTIMES: {*CLANG, PYTHON, UNAME, ARM_COMPILER_RT},
     RUNTIMES: {*CLANG, PYTHON, UNAME, COMPILER_RT},
     LLVM: {*NATIVE, CMAKE, PYTHON, LLVM_SOURCE},
     LLVM_SOURCE: {TOOLS, STAGE1, "darwin-stage0-tools", LLVM_ARCHIVE},
@@ -223,6 +228,7 @@ def graph():
         "false",
     ]
     refs = [f".#packages.{SYSTEM}.{name}" for name in PACKAGES]
+    refs += [f".#packages.aarch64-darwin.{name}" for name in ARM_PACKAGES]
     result = json.loads(subprocess.check_output(args + refs, cwd=ROOT))
     return {store_path(k): v for k, v in result.get("derivations", result).items()}
 
@@ -267,6 +273,10 @@ def audit(drvs):
     def node_name(env):
         if env["name"] == "source.tar.gz":
             return env["url"].rsplit("/", 1)[1]
+        # Clang targets both architectures from the same Intel build
+        # environment. Distinguish the two pairs of runtime outputs.
+        if env["name"] in (COMPILER_RT, RUNTIMES) and env["arch"] == "arm64":
+            return "arm64-" + env["name"]
         return env["name"]
 
     names = {key: node_name(v["env"]) for key, v in drvs.items()}
@@ -361,6 +371,8 @@ def audit(drvs):
             PATCH,
             GCC10_SOURCE,
             LLVM_SOURCE,
+            COMPILER_RT,
+            ARM_COMPILER_RT,
             READER,
             SDK,
             CXX_HEADERS,
@@ -382,7 +394,14 @@ def audit(drvs):
         and not headers["allowSubstitutes"],
         "C++ headers and stubs must reproduce the SDK 26.4 subset",
     )
-    check(env(PREPARED)["allowedReferences"] == "out", "external SDK references allowed")
+    for name in (PREPARED, RUNTIMES, ARM_RUNTIMES):
+        check(env(name)["allowedReferences"] == "out", f"{name} allows external references")
+    for arch, builtins, runtimes in (
+        ("x86_64", COMPILER_RT, RUNTIMES),
+        ("arm64", ARM_COMPILER_RT, ARM_RUNTIMES),
+    ):
+        check(env(builtins)["arch"] == env(runtimes)["arch"] == arch, f"wrong {arch} target")
+        check(env(runtimes)["compilerRT"] == out(builtins), f"wrong {arch} builtins")
     check(
         drvs[paths[TOOLS]]["args"]
         == [out(UNPACK) + "/bootstrap-tools-unpack.sh", out("darwin-stage0-cc")],
@@ -405,6 +424,7 @@ def audit(drvs):
         check(not env(source).get("outputHash"), f"{source} could reuse a fixed output")
     return {
         "packages": list(PACKAGES),
+        "arm64Packages": list(ARM_PACKAGES),
         "independent": len(independent),
         "derivations": len(drvs),
         "hostPaths": sorted(hosts),
