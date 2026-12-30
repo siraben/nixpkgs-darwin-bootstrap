@@ -38,6 +38,7 @@ d5f2489c4056a31528e3ada4adacc23d498532b0af1a980f2f76158162b139d6  https://ftp.gn
 1ca41818a23c9c59ef1d5e1d00c0d5eaa2285d931c0fb059637d7c0cc02ad967  https://ftp.gnu.org/gnu/gzip/gzip-1.2.4.tar.gz
 ecb5c6469d732bcf01d6ec1afe9e64f1668caba5bfdb103c28d7f537ba3cdb8a  https://ftp.gnu.org/gnu/patch/patch-2.5.9.tar.gz
 c6c37e888b136ccefab903c51149f4b7bd659d69d4aea21245f61053a57aa60a  https://ftp.gnu.org/gnu/tar/tar-1.12.tar.gz
+71b8d6e8f5fe81f6c6d0d110e3892251f6ce76ed095abd315e26e6e1193af3af  https://github.com/jqlang/jq/releases/download/jq-1.8.2/jq-1.8.2.tar.gz
 971cb85cda03d4280c801671cf8f3fcbd7e1d194e90db6cc8fc4acc8f57a61dc  https://github.com/tukaani-project/xz-embedded/archive/52f2742ffcc8e19ad8fed94c03b8b16337b28bd0.tar.gz
 bb271c6013e84614a544571321c423829c58c6d9b128359b42b09f5ef3d7854b  https://github.com/matthewbauer/CoreSymbolication/archive/24c87c23664b3ee05dc7a5a87d647ae476a680e4.tar.gz
 6f35bd96401f2a07a8ab8f21321f2706a51d2309da7406fb81fbefd16af3c9d0  https://swcdn.apple.com/content/downloads/14/48/052-59890-A_I0F5YGAY0Y/p9n40hio7892gou31o1v031ng6fnm9sb3c/CLTools_macOSNMOS_SDK.pkg

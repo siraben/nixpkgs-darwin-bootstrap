@@ -18,6 +18,7 @@ PACKAGES = (
     "seed-bzip2",
     "seed-response-params",
     "seed-findutils",
+    "seed-jq",
     "seed-patch",
     "seed-as",
     "seed-ld",
@@ -47,6 +48,7 @@ CXX_HEADERS = "darwin-seed-libcxx-headers-26.5"
 XZ = "xz-embedded-52f2742"
 XZ_MINI = "xzminidec-52f2742"
 FIND = "darwin-seed-findutils-4.2.33"
+JQ = "darwin-seed-jq-1.8.2"
 PATCH = "darwin-seed-patch-2.5.9"
 GCC10 = "darwin-seed-gcc-10.5.0"
 GCC10_SOURCE = GCC10 + "-source"
@@ -68,6 +70,7 @@ SOURCES = {
     ZLIB + ".tar.gz": "https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.gz",
     XZ_SOURCE: None,
     "patch-2.5.9.tar.gz": None,
+    "jq-1.8.2.tar.gz": None,
     "findutils-4.2.33.tar.gz": None,
     **dict.fromkeys(GCC10_ARCHIVES),
     INSTALLER: None,
@@ -90,6 +93,7 @@ EDGES = {
     ZLIB: {TOOLS, STAGE1, "darwin-stage0-tools", ZLIB + ".tar.gz"},
     XZ: {TOOLS, STAGE1, "hex0-raw", XZ_SOURCE},
     XZ_MINI: {TOOLS, STAGE1, XZ_SOURCE},
+    JQ: {TOOLS, STAGE1, "jq-1.8.2.tar.gz"},
     FIND: {TOOLS, STAGE1, "darwin-stage0-tools", "findutils-4.2.33.tar.gz"},
     PATCH: {TOOLS, STAGE1, "darwin-stage0-tools", "patch-2.5.9.tar.gz"},
     GCC10_SOURCE: {TOOLS, STAGE1, XZ_MINI, *GCC10_ARCHIVES},
@@ -268,6 +272,7 @@ def audit(drvs):
             XZ,
             XZ_MINI,
             FIND,
+            JQ,
             PATCH,
             GCC10_SOURCE,
             READER,

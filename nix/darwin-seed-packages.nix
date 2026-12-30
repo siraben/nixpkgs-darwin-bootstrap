@@ -31,6 +31,7 @@ in
   seed-bzip2 = (import ./darwin-seed.nix pin).bzip2;
   seed-response-params = stage1.expand-response-params;
   seed-findutils = findutils;
+  seed-jq = import ./jq { inherit stage1; };
   seed-patch = import ./gnupatch/seed.nix { inherit stage1; };
   seed-as = assembler;
   seed-nm = nm;
