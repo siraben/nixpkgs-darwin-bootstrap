@@ -73,6 +73,7 @@ build_seed runtimes
 build_seed bootstrap-tools
 build_seed stage1-stdenv
 build_seed stage1-check
+scripts/inspect-darwin-stdenv.py --system "$system" --installed
 build_seed stage1-hello
 build_seed darwin-stdenv
 ```
@@ -81,6 +82,12 @@ Each command includes its prerequisites. The last one asks for the full
 Darwin stdenv, including Nixpkgs' later compiler rebuilds. The earlier
 commands give narrower checkpoints when diagnosing a failure. See the
 [verification record](../../docs/STATUS.md) for what has run.
+
+The optional `--installed` check runs on the Mac after the build. It
+resolves links once, checks that scripts use the packaged Bash and asks
+Apple's `codesign` to verify each Mach-O signature. The new `llvm-otool`
+then reports the architecture and the libraries recorded by the linker.
+This extra check adds no tools to the build.
 
 ## Following a source
 

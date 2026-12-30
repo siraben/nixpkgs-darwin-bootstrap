@@ -211,16 +211,82 @@ def compare(plan, stock, experiment, system="x86_64-darwin"):
     }
 
 
+def inspect_installed(bundle, answer):
+    """Ask Darwin to check the installed code, outside the build."""
+    tools = Path(bundle["out"]) / "bin"
+    lib = Path(bundle["out"]) / "lib"
+    bash = (tools / "bash").resolve(strict=True)
+    files = {p.resolve(strict=True) for p in (*tools.iterdir(), *lib.glob("*.dylib"), answer)}
+    for name in ("libc++.1.dylib", "libunwind.1.dylib"):
+        expected = Path(bundle["runtimes"]) / "lib" / name
+        check((lib / name).samefile(expected), f"unexpected link to {name}")
+
+    images = []
+    for path in sorted(files):
+        with path.open("rb") as f:
+            if f.read(2) == b"#!":
+                shell = Path(f.readline().decode().strip())
+                check(shell.resolve(strict=True) == bash, f"unexpected interpreter in {path}")
+            else:
+                images.append(path)
+
+    # Check signatures before using the payload's own object reader.
+    subprocess.run(["/usr/bin/codesign", "--verify", "--strict", *images], check=True)
+
+    def otool(flag):
+        return subprocess.check_output([tools / "llvm-otool", flag, *images], text=True)
+
+    arch = bundle["arch"].upper()
+    cpus = re.findall(r"^MH_MAGIC_64\s+(\S+)", otool("-hv"), re.MULTILINE)
+    check(cpus == [arch] * len(images), f"expected one {arch} image per file")
+
+    # Include install names as well as imports. An SDK or system copy of
+    # libc++ can otherwise satisfy a reference to the wrong library.
+    libraries = {
+        line[1:].partition(" (compatibility version")[0]
+        for line in otool("-L").splitlines()
+        if line.startswith("\t")
+    }
+    expected = {
+        "/usr/lib/libSystem.B.dylib",
+        "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+        bundle["runtimes"] + "/lib/libc++.1.dylib",
+        bundle["runtimes"] + "/lib/libunwind.1.dylib",
+    }
+    check(libraries == expected, f"changed libraries: {sorted(libraries ^ expected)}")
+    return {
+        "signedImages": len(images),
+        "scripts": len(files) - len(images),
+        "libraries": sorted(libraries),
+        "stage1Program": str(answer),
+    }
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--system", choices=("x86_64-darwin", "aarch64-darwin"), default="x86_64-darwin"
     )
-    system = parser.parse_args().system
+    parser.add_argument(
+        "--installed", action="store_true", help="also verify the built payload and stage 1 program"
+    )
+    args = parser.parse_args()
+    system = args.system
     plan_name = "darwinArmSeedStages" if system == "aarch64-darwin" else "darwinSeedStages"
     try:
         plan = nix("eval", "--json", "--no-write-lock-file", f".#lib.{plan_name}")
-        result = compare(plan, graph(plan["stock"]), graph(plan["experiment"]), system)
+        experiment = graph(plan["experiment"])
+        result = compare(plan, graph(plan["stock"]), experiment, system)
+        if args.installed:
+            bundle = experiment[Path(plan["selected"]["bundle"]).name]["env"]
+            output = nix(
+                "eval",
+                "--json",
+                "--no-write-lock-file",
+                f".#packages.{system}.seed-stage1-check.outPath",
+            )
+            result["installed"] = inspect_installed(bundle, Path(output) / "bin/answer")
+            result["validation"] = "Evaluated the seven stages and inspected the installed handoff."
         print(json.dumps(result, indent=2))
     except (KeyError, OSError, ValueError, subprocess.CalledProcessError) as exc:
         sys.exit(f"Darwin stdenv comparison failed: {exc}")
