@@ -284,10 +284,12 @@ copies straight into the store. They have no builder to inspect.
 Each must be a regular text file. Only the two OpenSSL builds request
 local networking, as in the pinned Nixpkgs.
 
+Nix checks the runtime dependencies when it installs each output.
+The [unpacker](../native/bootstrap-files.nix) can keep the file tools.
+The bundle can also keep LLVM, the signer, compiler-rt and the C++
+runtime. The SDK, GCC, CMake and Python serve only at build time.
+A link to any of them through another program also fails the check.
 The final stdenv must still forbid references to the bootstrap tools.
-These checks run on the plan. A successful build must
-also pass the runtime tests and Nixpkgs' checks on the final output
-closure.
 
 The host kernel, dyld, libSystem, Nix and the [early host
 utilities](../stage0/host-tools.nix) remain trusted. The SDK comes from

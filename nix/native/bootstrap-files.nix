@@ -15,11 +15,22 @@ let
     seed-compiler-rt
     seed-runtimes
     ;
+  # The file tools link to the programs in their individual outputs.
+  # Follow those links when checking what has to travel with the seed.
+  fileTools = [ tools ] ++ tools.inputs;
 in
 {
   bootstrapTools = stdenv.mkDerivation {
     name = "darwin-seed-bootstrap-tools";
     inherit tools;
+    allowedRequisites = [
+      "out"
+      seed-llvm
+      seed-sigtool
+      seed-compiler-rt
+      seed-runtimes
+    ]
+    ++ fileTools;
     arch = target.darwinArch;
     llvm = seed-llvm;
     signer = seed-sigtool;
@@ -38,6 +49,7 @@ in
   unpack = stdenv.mkDerivation {
     name = "darwin-seed-bootstrap-unpack";
     arch = target.darwinArch;
+    allowedRequisites = fileTools;
     buildCommand = ''
       mkdir -p "$out/bin"
       ln -s ${tools}/bin/{bash,ln} "$out/bin/"

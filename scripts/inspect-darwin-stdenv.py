@@ -230,6 +230,22 @@ def compare(plan, stock, experiment, system="x86_64-darwin"):
     for field, key in programs.items():
         check(key in inputs(bundle), f"missing input for {field}")
         check(bundle["env"][field] == experiment[key]["env"]["out"], f"wrong payload for {field}")
+
+    # Follow the file tools' links. The SDK belongs to the build, and a
+    # reference to it through one of the programs would keep it installed.
+    files = experiment[programs["tools"]]["env"]
+    utilities = set(files["inputs"].split())
+    unpack = experiment[chosen["unpack"]]["env"]
+    check(
+        set(unpack["allowedRequisites"].split()) == {files["out"], *utilities},
+        "unexpected runtime dependencies allowed for the unpacker",
+    )
+    payload = {bundle["env"][field] for field in programs}
+    check(
+        set(bundle["env"]["allowedRequisites"].split()) == utilities | payload | {"out"},
+        "unexpected runtime dependencies allowed for the bootstrap tools",
+    )
+
     for key in (*native, programs["runtimes"], programs["compilerRT"]):
         check(experiment[key]["env"]["arch"] == arch, f"unexpected target for {key}")
     out = experiment[tools]["env"]["out"]
