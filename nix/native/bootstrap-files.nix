@@ -4,6 +4,7 @@
   stage1,
   tools,
   packages,
+  target ? stage1.stdenv.hostPlatform,
 }:
 let
   inherit (stage1) stdenv;
@@ -19,13 +20,14 @@ in
   bootstrapTools = stdenv.mkDerivation {
     name = "darwin-seed-bootstrap-tools";
     inherit tools;
+    arch = target.darwinArch;
     llvm = seed-llvm;
     signer = seed-sigtool;
     compilerRT = seed-compiler-rt;
     runtimes = seed-runtimes;
     SDKROOT = seed-apple-sdk.sdkroot;
     sdkVersion = seed-apple-sdk.version;
-    MACOSX_DEPLOYMENT_TARGET = stdenv.hostPlatform.darwinMinVersion;
+    MACOSX_DEPLOYMENT_TARGET = target.darwinMinVersion;
     binLinks = ./bin-links.sh;
     buildCommand = ''
       source ${./bundle.sh}

@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # Install after Bash, the file tools and the packaged Clang driver.
 set -eu -o pipefail
-: "${llvm:?}" "${out:?}" "${sdkVersion:?}" "${MACOSX_DEPLOYMENT_TARGET:?}"
+: "${llvm:?}" "${out:?}" "${arch:?}" "${sdkVersion:?}" "${MACOSX_DEPLOYMENT_TARGET:?}"
 (
     cd "$out/bin"
     for tool in "$llvm/bin/"{llvm-*,lld,ld64.lld,dsymutil}; do
@@ -41,7 +41,7 @@ EOF
     # driver also needs an explicit architecture and platform.
     {
         printf '#!%s/bin/bash\n' "$out"
-        printf 'bin=%q\nsdk=%q\nminimum=%q\n' "$out/bin" \
+        printf 'bin=%q\narch=%q\nsdk=%q\nminimum=%q\n' "$out/bin" "$arch" \
             "$sdkVersion" "$MACOSX_DEPLOYMENT_TARGET"
         cat << 'EOF'
 set -eu
@@ -73,7 +73,7 @@ if [[ ${#args[@]} == 1 && ${args[0]} == -v ]] ||
     exec "$bin/ld64.lld" --version
 fi
 # Explicit settings in the caller's arguments take precedence.
-defaults=(-arch x86_64 -platform_version macos "$minimum" "$sdk")
+defaults=(-arch "$arch" -platform_version macos "$minimum" "$sdk")
 if [[ -n $sysroot ]]; then defaults+=(-syslibroot "$sysroot"); fi
 if [[ -z $response ]]; then
     exec "$bin/ld64.lld" "${defaults[@]}" "${args[@]}"
