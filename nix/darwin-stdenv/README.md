@@ -127,15 +127,17 @@ second links against it. Give the Perl modules used by help2man that
 second interpreter too. Otherwise the module set builds a third Perl
 whose Configure script still calls the host shell and cat.
 
-The optional `--installed` check runs on the Mac after the build. It
-resolves links once, checks that scripts use the packaged Bash and asks
-Apple's `codesign` to verify each Mach-O signature. The new `llvm-otool`
-then reports the architecture and the libraries recorded by the linker.
-The check also reads the architecture of the objects in the LLVM and
-compiler-rt archives. It runs the stage 1 program again and uses the
-installed `llvm-profdata` to verify that `main` ran once. The program
-should reference only the new runtime package in the store. All these
-checks run outside the build.
+The optional `--installed` check runs on the Mac after the build.
+It follows the bundle's store references to find helpers such as
+`libexec/coreutils/libstdbuf.so`. Every link must stay inside that set
+of paths. Scripts must use the packaged Bash. Apple's `codesign` verifies
+the Mach-O signatures before the new `llvm-otool` reports architectures
+and linked libraries. The check also reads the object headers in every
+static archive.
+
+Finally, the check runs the stage 1 program again. The installed
+`llvm-profdata` must report one call to `main`. The program should
+reference only the new runtime package in the store.
 
 ## Leaving the bootstrap tools behind
 

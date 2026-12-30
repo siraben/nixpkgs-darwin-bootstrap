@@ -75,15 +75,19 @@ def final_requisites(graph, stages):
     return found
 
 
-def inspect_final(graph, stages):
-    """Check the installed closure, including symlinks to individual seed tools."""
-    root = graph[Path(stages[0]["drvPath"]).name]["env"]["out"]
-    compiler = graph[Path(stages[0]["compiler"]).name]["env"]["out"]
-    paths = set(
+def requisites(root):
+    return set(
         subprocess.check_output(
             ["nix-store", "--query", "--requisites", root], text=True
         ).splitlines()
     )
+
+
+def inspect_final(graph, stages):
+    """Check the installed closure, including symlinks to individual seed tools."""
+    root = graph[Path(stages[0]["drvPath"]).name]["env"]["out"]
+    compiler = graph[Path(stages[0]["compiler"]).name]["env"]["out"]
+    paths = requisites(root)
     check({root, compiler} <= paths, "final stdenv or compiler is missing")
     unexpected = paths - {root} - final_requisites(graph, stages).keys()
     check(not unexpected, f"unexpected paths in final stdenv: {sorted(unexpected)}")
@@ -324,7 +328,7 @@ def compare(plan, stock, experiment, system="x86_64-darwin"):
     }
 
 
-def inspect_archives(bundle, tools, lib):
+def inspect_archives(bundle, tools, lib, archives):
     """Check the libraries selected by Clang and the Darwin wrappers."""
     (resource,) = (lib / "clang").iterdir()
     builtins = Path(bundle["compilerRT"]) / "lib/darwin"
@@ -334,8 +338,7 @@ def inspect_archives(bundle, tools, lib):
 
     # Ask for all headers at once. An archive may contain both targets
     # even when the compiler itself has the expected architecture.
-    archives = sorted(lib.glob("*.a"))
-    check((lib / "libLLVMCore.a") in archives, "missing LLVM archives")
+    check((lib / "libLLVMCore.a").resolve(strict=True) in archives, "missing LLVM archives")
     headers = subprocess.check_output([tools / "llvm-otool", "-hv", *archives], text=True)
     arch = bundle["arch"].upper()
     objects = 0
@@ -370,6 +373,17 @@ def check_profile(tools, answer, runtimes):
         check({"main:", "Function count: 1"} <= lines, f"unexpected stage 1 profile: {report}")
 
 
+def installed_files(roots):
+    """Visit each file once, including helpers outside bin and lib."""
+    for root in roots:
+        for path in root.rglob("*"):
+            if path.is_symlink():
+                target = path.resolve(strict=True)
+                check(any(target.is_relative_to(r) for r in roots), f"external link: {path}")
+            elif path.is_file():
+                yield path
+
+
 def inspect_installed(bundle, answer):
     """Ask Darwin to check the installed code, outside the build."""
     tools = Path(bundle["out"]) / "bin"
@@ -377,17 +391,26 @@ def inspect_installed(bundle, answer):
     for name in ("sigtool", "codesign", "codesign_allocate"):
         check(os.access(tools / name, os.X_OK), f"missing signing tool: {name}")
     bash = (tools / "bash").resolve(strict=True)
-    files = {p.resolve(strict=True) for p in (*tools.iterdir(), *lib.glob("*.dylib"), answer)}
     for name in ("libc++.1.dylib", "libunwind.1.dylib"):
         expected = Path(bundle["runtimes"]) / "lib" / name
         check((lib / name).samefile(expected), f"unexpected link to {name}")
 
-    images = []
-    for path in sorted(files):
+    roots = sorted(map(Path, requisites(bundle["out"])))
+    images = [answer]
+    archives = []
+    scripts = 0
+    for path in sorted(installed_files(roots)):
+        if path.suffix == ".a":
+            archives.append(path)
+            continue
+        if not os.access(path, os.X_OK):
+            check("\0" not in path.read_text(encoding="utf-8"), f"unexpected binary: {path}")
+            continue
         with path.open("rb") as f:
             if f.read(2) == b"#!":
                 shell = Path(f.readline().decode().strip())
                 check(shell.resolve(strict=True) == bash, f"unexpected interpreter in {path}")
+                scripts += 1
             else:
                 images.append(path)
 
@@ -403,11 +426,17 @@ def inspect_installed(bundle, answer):
 
     # Include install names as well as imports. An SDK or system copy of
     # libc++ can otherwise satisfy a reference to the wrong library.
-    libraries = {
-        line[1:].partition(" (compatibility version")[0]
-        for line in otool("-L").splitlines()
-        if line.startswith("\t")
-    }
+    libraries = set()
+    image = ""
+    for line in otool("-L").splitlines():
+        if not line.startswith("\t"):
+            image = line.removesuffix(":")
+            continue
+        library = line[1:].partition(" (compatibility version")[0]
+        # Coreutils loads libstdbuf by path. Its own ID is relative.
+        if image.endswith("/libexec/coreutils/libstdbuf.so") and library == "src/libstdbuf.so":
+            continue
+        libraries.add(library)
     expected = {
         "/usr/lib/libSystem.B.dylib",
         "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
@@ -417,9 +446,10 @@ def inspect_installed(bundle, answer):
     check(libraries == expected, f"changed libraries: {sorted(libraries ^ expected)}")
     check_profile(tools, answer, bundle["runtimes"])
     return {
-        **inspect_archives(bundle, tools, lib),
+        **inspect_archives(bundle, tools, lib, archives),
+        "storePaths": len(roots),
         "signedImages": len(images),
-        "scripts": len(files) - len(images),
+        "scripts": scripts,
         "libraries": sorted(libraries),
         "stage1Program": str(answer),
     }

@@ -67,6 +67,11 @@ can pass before its last compiler has been built.
   the Mach-O-only LLD. Each bundle retained 21 store paths and each
   unpacker retained 17, counting the output itself. A file tool with
   an extra link to the SDK caused Nix to reject both outputs.
+  Checking every path in each bundle and the stage 1 client covered
+  41 signed images and 83 archives per target, with 1,923 objects
+  on Intel and 2,034 on Arm. This includes the original Clang, the
+  copy beside its resource directory and the library loaded by `stdbuf`.
+  We confirmed that both versions of `stdbuf` loaded that library.
   The only temporary build paths in the earlier pilots came from
   `jq --build-configuration`. Recording just the feature switches
   removed them. Nix reproduced both jq binaries with one build job
