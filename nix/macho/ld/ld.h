@@ -9,7 +9,11 @@
 #include "macho.h"
 
 #define EXECUTABLE_BASE 0x100000000ULL
-#define LIMIT 0x40000000
+/* GCC reserves 1 GiB of virtual space for precompiled headers. Keep
+ * zero-fill data within x86_64's relative addressing range, separate
+ * from the 1 GiB limit on file-backed buffers. */
+#define LIMIT 0x40000000U
+#define VM_LIMIT 0x80000000U
 
 typedef struct object Object;
 typedef struct input Input;

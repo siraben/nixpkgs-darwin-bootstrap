@@ -34,7 +34,8 @@ static unsigned reserve(Output *out, unsigned size, unsigned align)
 {
     struct section *h = &out->header;
     unsigned offset = align_to(h->size, align);
-    if (size > LIMIT - offset) fail("section too large", NULL);
+    unsigned limit = h->flags == S_ZEROFILL ? VM_LIMIT : LIMIT;
+    if (offset > limit || size > limit - offset) fail("section too large", NULL);
     h->size = offset + size;
     if (h->align < align) h->align = align;
     return offset;
@@ -105,7 +106,8 @@ static unsigned place(unsigned offset, const char *segment, int zeros, unsigned 
         if (strncmp(h->segment, segment, 16) || ((h->flags == S_ZEROFILL) != zeros))
             continue;
         offset = align_to(offset, h->align);
-        if (h->size > LIMIT - offset) fail("image too large", NULL);
+        unsigned limit = zeros ? VM_LIMIT : LIMIT;
+        if (offset > limit || h->size > limit - offset) fail("image too large", NULL);
         out->index = ++*index;
         h->address = image_base + offset;
         if (!zeros) h->offset = offset;

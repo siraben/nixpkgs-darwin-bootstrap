@@ -20,7 +20,7 @@ unsigned nrpaths;
 /* Mach-O alignments are base-two exponents. */
 unsigned align_to(unsigned n, unsigned power)
 {
-    if (power > 28 || n > LIMIT) fail("image too large", NULL);
+    if (power > 28 || n > VM_LIMIT) fail("image too large", NULL);
     unsigned mask = (1U << power) - 1;
     return (n + mask) & ~mask;
 }
