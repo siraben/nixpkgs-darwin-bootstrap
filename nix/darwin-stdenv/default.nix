@@ -25,6 +25,7 @@ let
           stage = makeStage prev;
           inherit (stage) stdenv;
           first = stdenv.name == "bootstrap-stage0-stdenv-darwin";
+          stage1 = stdenv.name == "bootstrap-stage1-stdenv-darwin";
           xclang = stdenv.name == "bootstrap-stage-xclang-stdenv-darwin";
         in
         if stdenv.name == "stdenv-darwin" then
@@ -52,6 +53,17 @@ let
                     else
                       assert laterSdk.version == "14.4";
                       laterSdk.overrideAttrs { src = source; };
+                }
+                // upstream.lib.optionalAttrs stage1 {
+                  # Perl generates helpers before parsing -Dsh. Give Configure
+                  # the same shell as the build, including for libxcrypt's Perl.
+                  perl = (original.perl or super.perl).overrideAttrs (old: {
+                    postPatch = (old.postPatch or "") + ''
+                      substituteInPlace Configure \
+                        --replace-fail "xxx='/bin/sh'" 'xxx="$CONFIG_SHELL"' \
+                        --replace-fail "xcat=/bin/cat" "xcat='$(type -P cat)'"
+                    '';
+                  });
                 }
                 // upstream.lib.optionalAttrs xclang {
                   darwin = original.darwin.overrideScope (
