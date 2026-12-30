@@ -20,6 +20,8 @@ PACKAGES = (
     "seed-as",
     "seed-ld",
     "seed-nm",
+    "seed-libgcc",
+    "seed-gcc46",
     "seed-sdk-source",
     "seed-apple-sdk",
     "seed-libcxx-headers",
@@ -45,6 +47,8 @@ BZIP = "bzip2-1.0.8"
 AS = "darwin-seed-as-1010.6"
 LD = "darwin-seed-ld"
 NM = "darwin-seed-nm"
+LIBGCC = "darwin-seed-libgcc-4.6.4"
+GCC46 = "darwin-seed-gcc-4.6.4"
 CCTOOLS = "https://github.com/apple-oss-distributions/cctools/archive/cctools-1010.6.tar.gz"
 
 # Entries without an explicit URL must match nix/pins.txt. The two
@@ -76,6 +80,28 @@ EDGES = {
     AS: {TOOLS, STAGE1, "darwin-stage0-tools", "source.tar.gz"},
     LD: {TOOLS, STAGE1},
     NM: {TOOLS, STAGE1, AS},
+    LIBGCC: {
+        TOOLS,
+        STAGE1,
+        AS,
+        LD,
+        NM,
+        "darwin-stage0-tools",
+        "darwin-stage0-cc",
+        "darwin-stage0-gcc46-frontends",
+    },
+    GCC46: {
+        TOOLS,
+        STAGE1,
+        AS,
+        LD,
+        NM,
+        LIBGCC,
+        PREPARED,
+        "darwin-stage0-tools",
+        "darwin-stage0-cc",
+        "darwin-stage0-gcc46-frontends",
+    },
     SDK: {TOOLS, STAGE1, READER, INSTALLER},
     PREPARED: {TOOLS, STAGE1, SDK, HEADERS, "darwin-stage0-tools"},
     CXX_HEADERS: {TOOLS, STAGE1, READER, CXX_INSTALLER},
