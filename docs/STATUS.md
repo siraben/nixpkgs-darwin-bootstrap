@@ -14,14 +14,19 @@ can pass before its last compiler has been built.
   The compiler built GNU Which through Nixpkgs' wrappers. GCC 4.6 then
   built GCC 10.5.0 and libstdc++. The [C++17 test](../nix/macho/check-threads.sh)
   started a thread, waited for its result and checked the filesystem.
-  With the filtered SDK, this GCC also built Python 3.11.18. A separate
-  test ran two threads, initialized a value once and observed both
-  thread-local destructors.
+  With the filtered SDK, this GCC also built Python 3.11.18 and
+  CMake 4.1.6. A separate test ran two threads, initialized a value
+  once and observed both thread-local destructors.
 * **Checking the Intel store.** Nix verified the contents of all 90
   outputs through GCC 10. All 34 ordinary builds recorded the expected
   derivation. Six source archives and the fixed hex0 output had a
   different producing derivation. Rebuilding those seven with the
   selected recipes reproduced the stored bytes.
+* **Repeating the early builds.** The first tools from two freshly
+  named seeds differed only in the link to hex0. Nix reproduced
+  the assembler, linker and symbol reader. After leaving the Make
+  logs in the build directory, it also reproduced the GCC 4.6 compiler
+  and its runtime libraries with a different job count.
 * **From a separately built Clang.** We used the seed GCC chain to
   build Clang and LLD 21.1.8 outside Nix. We supplied these tools,
   Python and CMake to Nix as local inputs to test the later steps.

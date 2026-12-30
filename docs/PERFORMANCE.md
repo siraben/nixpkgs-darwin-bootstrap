@@ -58,7 +58,7 @@ With the filtered SDK, we timed the individual compiler builds using
 six cores per job. GCC 4.6.4 took 410.40 s and GCC 10.5.0 with
 libstdc++ took 5,895.17 s. Those times exclude the SDK and source
 preparation. The GCC 10 build then supplied both Python 3.11.18
-(526.88 s) and CMake. These two builds overlapped.
+(526.88 s) and CMake 4.1.6 (1,627.05 s). These two builds overlapped.
 
 For an early test of the handoff we supplied Clang, LLD, Python and
 CMake from a separate build. Nix ran two jobs with three cores each.
