@@ -1,0 +1,107 @@
+--- a/patch.c
++++ b/patch.c
+@@ -1297,43 +1297,29 @@
+     }
+ }
+ 
+-/* Make a temporary file.  */
+-
+-#if HAVE_MKTEMP && ! HAVE_DECL_MKTEMP && ! defined mktemp
+-char *mktemp (char *);
+-#endif
+-
+-#ifndef TMPDIR
+-#define TMPDIR "/tmp"
+-#endif
++/* Reserve one private directory for the four temporary names.  */
++static char *workdir;
+ 
+ static char const *
+ make_temp (char letter)
+ {
+-  char *r;
+-#if HAVE_MKTEMP
+-  char const *tmpdir = getenv ("TMPDIR");	/* Unix tradition */
+-  if (!tmpdir) tmpdir = getenv ("TMP");		/* DOS tradition */
+-  if (!tmpdir) tmpdir = getenv ("TEMP");	/* another DOS tradition */
+-  if (!tmpdir) tmpdir = TMPDIR;
+-  r = xmalloc (strlen (tmpdir) + 10);
+-  sprintf (r, "%s/p%cXXXXXX", tmpdir, letter);
+-
+-  /* It is OK to use mktemp here, since the rest of the code always
+-     opens temp files with O_EXCL.  It might be better to use mkstemp
+-     to avoid some DoS problems, but simply substituting mkstemp for
+-     mktemp here will not fix the DoS problems; a more extensive
+-     change would be needed.  */
+-  mktemp (r);
+-
+-  if (!*r)
+-    pfatal ("mktemp");
+-#else
+-  r = xmalloc (L_tmpnam);
+-  if (! (tmpnam (r) == r && *r))
+-    pfatal ("tmpnam");
+-#endif
+-  return r;
++  char *name;
++  if (!workdir)
++    {
++      char const *parent = getenv ("TMPDIR");
++      if (!parent || !*parent)
++        parent = "/tmp";
++      name = xmalloc (strlen (parent) + sizeof "/patch.XXXXXX");
++      sprintf (name, "%s/patch.XXXXXX", parent);
++      workdir = mkdtemp (name);
++      if (!workdir)
++        pfatal ("mkdtemp");
++      if (atexit (cleanup) != 0)
++        fatal ("cannot register temporary file cleanup");
++    }
++  name = xmalloc (strlen (workdir) + sizeof "/x");
++  sprintf (name, "%s/%c", workdir, letter);
++  return name;
+ }
+ 
+ /* Fatal exit with cleanup. */
+@@ -1366,4 +1352,9 @@
+   remove_if_needed (TMPOUTNAME, &TMPOUTNAME_needs_removal);
+   remove_if_needed (TMPPATNAME, &TMPPATNAME_needs_removal);
+   remove_if_needed (TMPREJNAME, &TMPREJNAME_needs_removal);
++  if (workdir)
++    {
++      rmdir (workdir);
++      workdir = 0;
++    }
+ }
+--- a/pch.c
++++ b/pch.c
+@@ -1936,6 +1936,7 @@
+ void
+ do_ed_script (FILE *ofp)
+ {
++#ifdef ed_PROGRAM
+     static char const ed_program[] = ed_PROGRAM;
+ 
+     register file_offset beginning_of_this_line;
+@@ -2004,4 +2005,7 @@
+ 	if (ferror (ifp) || fclose (ifp) != 0)
+ 	  read_fatal ();
+       }
++#else
++    fatal ("ed scripts are unavailable during bootstrap");
++#endif
+ }
+--- a/util.c
++++ b/util.c
+@@ -812,10 +812,7 @@
+ int
+ systemic (char const *command)
+ {
+-  if (debug & 8)
+-    say ("+ %s\n", command);
+-  fflush (stdout);
+-  return system (command);
++  fatal ("version control commands are unavailable during bootstrap");
+ }
+ 
+ /* Replace '/' with '\0' in FILENAME if it marks a place that

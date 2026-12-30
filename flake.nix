@@ -82,6 +82,8 @@
           {
             seed-bzip2 = (import ./nix/darwin-seed.nix pin).bzip2;
             seed-response-params = stage1.expand-response-params;
+            seed-findutils = import ./nix/findutils { inherit stage1; };
+            seed-patch = import ./nix/gnupatch/seed.nix { inherit stage1; };
             seed-as = assembler;
             seed-nm = nm;
             seed-ld = linker;

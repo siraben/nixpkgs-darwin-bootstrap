@@ -1,0 +1,54 @@
+--- a/find/defs.h
++++ b/find/defs.h
+@@ -438,6 +438,7 @@
+ boolean pred_ctime PARAMS((char *pathname, struct stat *stat_buf, struct predicate *pred_ptr));
+ boolean pred_delete PARAMS((char *pathname, struct stat *stat_buf, struct predicate *pred_ptr));
+ boolean pred_empty PARAMS((char *pathname, struct stat *stat_buf, struct predicate *pred_ptr));
++boolean pred_executable PARAMS((char *pathname, struct stat *stat_buf, struct predicate *pred_ptr));
+ boolean pred_exec PARAMS((char *pathname, struct stat *stat_buf, struct predicate *pred_ptr));
+ boolean pred_execdir PARAMS((char *pathname, struct stat *stat_buf, struct predicate *pred_ptr));
+ boolean pred_false PARAMS((char *pathname, struct stat *stat_buf, struct predicate *pred_ptr));
+--- a/find/parser.c
++++ b/find/parser.c
+@@ -287,6 +287,8 @@
+    * so we can't leave named 'true' and 'false' tokens, so we have 
+    * to expeant the relevant entries longhand. 
+    */
++  /* An access test, like -true, takes no arguments and needs no stat. */
++  {ARG_TEST, "executable",            parse_true,    pred_executable},
+   {ARG_TEST, "false",                 parse_false,   pred_false}, /* GNU */
+   {ARG_TEST, "true",                  parse_true,    pred_true }, /* GNU */
+ 
+@@ -793,7 +795,7 @@
+       --version -xdev -ignore_readdir_race -noignore_readdir_race\n"));
+   puts (_("\
+ tests (N can be +N or -N or N): -amin N -anewer FILE -atime N -cmin N\n\
+-      -cnewer FILE -ctime N -empty -false -fstype TYPE -gid N -group NAME\n\
++      -cnewer FILE -ctime N -empty -executable -false -fstype TYPE -gid N -group NAME\n\
+       -ilname PATTERN -iname PATTERN -inum N -iwholename PATTERN -iregex PATTERN\n\
+       -links N -lname PATTERN -mmin N -mtime N -name PATTERN -newer FILE"));
+   puts (_("\
+--- a/find/pred.c
++++ b/find/pred.c
+@@ -174,6 +174,7 @@
+   {pred_ctime, "ctime   "},
+   {pred_delete, "delete  "},
+   {pred_empty, "empty   "},
++  {pred_executable, "executable"},
+   {pred_exec, "exec    "},
+   {pred_execdir, "execdir "},
+   {pred_false, "false   "},
+@@ -498,6 +499,13 @@
+ 
+ 
+ boolean
++pred_executable (char *pathname, struct stat *stat_buf, struct predicate *pred_ptr)
++{
++  /* find has changed into the entry's parent directory. */
++  return access (state.rel_pathname, X_OK) == 0;
++}
++
++boolean
+ pred_exec (char *pathname, struct stat *stat_buf, struct predicate *pred_ptr)
+ {
+   return new_impl_pred_exec(pathname, stat_buf, pred_ptr, NULL, 0);
