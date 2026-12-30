@@ -37,6 +37,7 @@ PACKAGES = (
     "seed-python",
     "seed-cmake",
     "seed-llvm-source",
+    "seed-llvm",
     "seed-sdk-source",
     "seed-apple-sdk",
     "seed-libcxx-headers",
@@ -65,6 +66,7 @@ XZ_UTILS = "darwin-seed-xz-5.8.4"
 TAR = "darwin-seed-tar-1.12"
 PATCH = "darwin-seed-patch-2.5.9"
 LLVM_SOURCE = "darwin-seed-llvm-source-21.1.8"
+LLVM = "darwin-seed-llvm-21.1.8"
 CMAKE = "darwin-seed-cmake-4.1.6"
 PYTHON = "darwin-seed-python-3.11.18"
 GCC10 = "darwin-seed-gcc-10.5.0"
@@ -149,6 +151,7 @@ EDGES = {
     NATIVE_ENV: {TOOLS, NATIVE_TOOLS, LOCALE, BINTOOLS, CC_WRAPPER},
     "darwin-seed-wrapper-check": {TOOLS, NATIVE_ENV, PREPARED},
     "which-2.23": {TOOLS, NATIVE_ENV, "which-2.23.tar.gz"},
+    LLVM: {*NATIVE, CMAKE, PYTHON, LLVM_SOURCE},
     LLVM_SOURCE: {TOOLS, STAGE1, "darwin-stage0-tools", LLVM_ARCHIVE},
     CMAKE: {*NATIVE, "cmake-4.1.6.tar.gz"},
     PYTHON: {*NATIVE, XZ_UTILS, "Python-3.11.18.tar.xz"},

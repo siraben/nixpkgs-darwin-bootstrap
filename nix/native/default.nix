@@ -7,6 +7,7 @@
   nm,
   sdk,
   gcc10,
+  llvmSource,
   findutils,
   uname,
   xz,
@@ -45,8 +46,6 @@ let
         source ${script}
       '';
     };
-in
-{
   python = build rec {
     pname = "python";
     version = "3.11.18";
@@ -60,5 +59,18 @@ in
     version = "4.1.6";
     src = archives."cmake-${version}.tar.gz";
     script = ./cmake.sh;
+  };
+in
+{
+  inherit cmake python;
+  llvm = build {
+    pname = "llvm";
+    inherit (llvmSource) version;
+    src = llvmSource;
+    script = ./llvm.sh;
+    extra = [
+      cmake
+      python
+    ];
   };
 }

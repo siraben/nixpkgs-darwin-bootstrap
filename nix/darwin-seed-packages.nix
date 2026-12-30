@@ -44,6 +44,7 @@ let
       inherit
         findutils
         gcc10
+        llvmSource
         uname
         xz
         ;
@@ -70,6 +71,7 @@ let
     seed-python = native.python;
     seed-cmake = native.cmake;
     seed-llvm-source = llvmSource;
+    seed-llvm = native.llvm;
     seed-sdk-source = source;
     seed-libcxx-headers = import ./darwin-sdk/libcxx.nix {
       inherit stage1;
