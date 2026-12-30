@@ -124,6 +124,20 @@ uses no libxcrypt. The second supplies the rest of stage 1, including
 the gettext module that help2man uses later. Keeping the module on
 that interpreter avoids a third Perl build on both targets.
 
+The Arm pilot used three cores and built several packages in the
+same command. The table gives times for individual derivations.
+It excludes compiler construction and work on other packages.
+
+| Arm package | Seconds |
+| --- | ---: |
+| GMP with C++ and its test suite | 282.12 |
+| GNU libiconv 1.19 | 83.23 |
+| Perl 5.42.3 for libxcrypt | 314.48 |
+| libxcrypt 4.5.2 | 74.40 |
+| Perl 5.42.3 with libxcrypt | 310.70 |
+| Coreutils 9.12 | 329.91 |
+| GNU Hello 2.12.3 and its checks | 73.51 |
+
 ### LLVM target selection on 30 December 2026
 
 The [first linker](../nix/native/macho-only.patch) handles Mach-O on
