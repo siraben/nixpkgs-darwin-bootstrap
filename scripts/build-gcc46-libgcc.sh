@@ -67,6 +67,15 @@ EOF
         target_cc="$target_cc -pipe -nostartfiles -nodefaultlibs"
         ;;
     macho)
+        # The release lives in the preceding store output. Patch only
+        # our private copy of the Darwin frame lookup implementation.
+        frame=unwind-dw2-fde-darwin.c
+        cp "src/gcc/$frame" "build/$target/libgcc/$frame"
+        chmod u+w "build/$target/libgcc/$frame"
+        "$BOOT_PATCH" -p1 -d "build/$target/libgcc" < "$6"
+        cat >> build/gcc/libgcc.mvars << 'EOF'
+LIB2ADDEH := $(subst $(gcc_srcdir)/unwind-dw2-fde-darwin.c,./unwind-dw2-fde-darwin.c,$(LIB2ADDEH))
+EOF
         ln -s "$AS" "$tools/as"
         ln -s "$LD" "$tools/collect2"
         target_cc="$target_cc -Wl,-adhoc_codesign"

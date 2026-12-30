@@ -30,6 +30,7 @@ prepare_sources() {
     if [ "$label" = gcc10 ]; then
         "$BOOT_PATCH" -p1 -d src < "$patches/gcc-$version-cxx.patch"
         "$BOOT_PATCH" -p1 -d src < "$patches/gcc-$version-static-libgcc.patch"
+        "$BOOT_PATCH" -p1 -d src/libgcc/config < "$patches/darwin-unwind.patch"
         mkdir build/bootstrap-sysroot
         cp -R "$GCC_MODERN_PREPARED_SYSROOT/." build/bootstrap-sysroot/include
     fi

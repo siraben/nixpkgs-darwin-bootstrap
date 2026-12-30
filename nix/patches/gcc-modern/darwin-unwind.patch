@@ -1,0 +1,24 @@
+--- a/unwind-dw2-fde-darwin.c
++++ b/unwind-dw2-fde-darwin.c
+@@ -147,6 +147,21 @@
+ 
+   image = _keymgr_get_and_lock_processwide_ptr (KEYMGR_GCC3_LIVE_IMAGE_LIST);
+ 
++  /* Recent dyld versions can leave the old KeyMgr list empty.  Our
++     bootstrap links the C++ runtime into the main executable.  Let the
++     existing search and cache handle its __eh_frame at the loaded address.
++     Unlike a library, the main image cannot be unloaded.  */
++  if (image == NULL)
++    {
++      static struct live_images executable;
++      extern struct mach_header *_dyld_get_image_header (unsigned int);
++      extern long _dyld_get_image_vmaddr_slide (unsigned int);
++
++      executable.mh = _dyld_get_image_header (0);
++      executable.vm_slide = _dyld_get_image_vmaddr_slide (0);
++      image = &executable;
++    }
++
+   for (; image != NULL; image = image->next)
+     if ((image->examined_p & EXAMINED_IMAGE_MASK) == 0)
+       {

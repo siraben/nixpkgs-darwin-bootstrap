@@ -28,7 +28,8 @@ let
       path: type:
       type == "directory"
       || lib.hasPrefix "gcc-${version}-" (baseNameOf path)
-      || baseNameOf path == "prerequisites.patch";
+      || baseNameOf path == "prerequisites.patch"
+      || (label == "gcc10" && baseNameOf path == "darwin-unwind.patch");
   };
 in
 runCommand "gcc-${version}${lib.optionalString strict "-strict"}"
