@@ -250,6 +250,12 @@ in
     # same GNU library that Nixpkgs gives gettext at this stage.
     seed-stage1-hello = first.hello.overrideAttrs (old: {
       buildInputs = old.buildInputs ++ [ first.libiconvReal ];
+      # The C program needs the conversion library at run time.
+      # Check the whole closure, including dependencies of libiconv.
+      allowedRequisites = [
+        "out"
+        first.libiconvReal
+      ];
     });
     seed-stage-xclang-stdenv = byName.bootstrap-stage-xclang-stdenv-darwin.stdenv;
     seed-stage2-stdenv = second.stdenv;

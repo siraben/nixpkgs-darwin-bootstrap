@@ -116,7 +116,9 @@ the private runtime by hand.
 GNU Hello exercises the full Nixpkgs package recipe, including its
 tests and install checks. Its Darwin link flags request `-liconv`.
 The first SDK does not propagate that library yet, so this check adds
-the GNU libiconv that stage 1 already builds for gettext.
+the GNU libiconv that stage 1 already builds for gettext. Nix checks
+that the installed program can reach only itself and libiconv in
+the store. It may still call libSystem on the Mac.
 
 Stage 1 builds Perl twice. The first copy builds libxcrypt and the
 second links against it. Give the Perl modules used by help2man that
