@@ -295,6 +295,15 @@ class ProcessSummaryTests(unittest.TestCase):
                         8192,
                         "/Users/example/redline-chain-worker",
                     ],
+                    [
+                        "2026-08-09T00:00:00-07:00",
+                        14,
+                        1,
+                        50.0,
+                        16384,
+                        f"/nix/store/{'a' * 32}-darwin-seed-llvm-21.1.8/bin/clang++",
+                    ],
+                    ["2026-08-09T00:00:00-07:00", 15, 1, 50.0, 16384, "/usr/bin/clang"],
                 ],
             )
             output = root / "summary.tsv"
@@ -312,6 +321,8 @@ class ProcessSummaryTests(unittest.TestCase):
                     for row in csv.DictReader(stream, delimiter="\t")
                 }
             self.assertEqual(rows["fseventsd"], "unclassified-review-required")
+            self.assertEqual(rows["clang++"], "measured-workload-likely")
+            self.assertEqual(rows["clang"], "unclassified-review-required")
             self.assertEqual(
                 rows["com.docker.backend"],
                 "known-background-rejection-class",

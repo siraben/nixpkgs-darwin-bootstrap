@@ -240,7 +240,9 @@ benchmark_start_monitor() {
                 "$monitor_timestamp" "$monitor_idle" "$monitor_spotlight" \
                 "$monitor_background" "$monitor_nix_clients" "$monitor_power_source" \
                 "$monitor_power_mode"
-            ps -axo pid=,ppid=,%cpu=,rss=,command= | awk \
+            # Keep executable paths for attribution. Process arguments can
+            # contain private data from applications outside the build.
+            ps -axo pid=,ppid=,%cpu=,rss=,comm= | awk \
                 -v timestamp="$monitor_timestamp" \
                 -v min_cpu="$monitor_process_min_cpu" '
           $3 + 0 >= min_cpu {

@@ -7,6 +7,7 @@ import argparse
 import csv
 import glob
 import math
+import re
 import shlex
 import statistics
 from collections import defaultdict
@@ -137,6 +138,10 @@ def process_key(command: str) -> str:
 def role_hint(key: str, command: str) -> str:
     leaf = key.split(":")[-1]
     if key in WORKLOAD_PROCESSES or leaf in WORKLOAD_PROCESSES:
+        return "measured-workload-likely"
+    # The seed compiler and its tools live in distinct Nix outputs.
+    # A Clang in another project's toolchain can run at the same time.
+    if re.match(r"/nix/store/[0-9a-z]{32}-darwin-seed-[^/ ]+/(bin|libexec)/", command):
         return "measured-workload-likely"
     if leaf == "clang":
         try:

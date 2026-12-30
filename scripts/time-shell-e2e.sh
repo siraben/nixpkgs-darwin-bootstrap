@@ -149,7 +149,7 @@ while ((accepted < RUNS)); do
     benchmark_wait_for_quiet "$run_dir/quiet-wait.tsv"
     pmset -g therm > "$run_dir/thermal-before.txt" 2>&1 || true
     uptime > "$run_dir/uptime-before.txt"
-    ps -axo pid,ppid,etime,%cpu,%mem,state,command > "$run_dir/processes-before.txt"
+    ps -axo pid,ppid,etime,%cpu,%mem,state,comm > "$run_dir/processes-before.txt"
     benchmark_record_memory_state "$run_dir/memory-before-workload.txt"
     /bin/df -k "$TARGET_ROOT" > "$run_dir/disk-before-workload.txt"
     BENCHMARK_EXPECTED_NIX_BUILD_CLIENTS=0
@@ -179,7 +179,7 @@ while ((accepted < RUNS)); do
     total_rss="$(awk '/maximum resident set size/ { value=$1 } END { print value }' "$run_dir/total.time")"
     pmset -g therm > "$run_dir/thermal-after.txt" 2>&1 || true
     uptime > "$run_dir/uptime-after.txt"
-    ps -axo pid,ppid,etime,%cpu,%mem,state,command > "$run_dir/processes-after.txt"
+    ps -axo pid,ppid,etime,%cpu,%mem,state,comm > "$run_dir/processes-after.txt"
     quality_rc=0
     if ! benchmark_assess_monitor "$run_dir/workload-monitor.tsv" "$run_dir/workload-quality.txt"; then
         quality_rc=75

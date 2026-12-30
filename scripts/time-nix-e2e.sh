@@ -96,7 +96,7 @@ benchmark_guard /bin/sh
         sed 's/^/nix_config_/' || true
 } > "$LOGDIR/hardware.txt"
 uptime > "$LOGDIR/uptime-before.txt"
-ps -axo pid,ppid,etime,%cpu,%mem,state,command > "$LOGDIR/processes-before.txt"
+ps -axo pid,ppid,etime,%cpu,%mem,state,comm > "$LOGDIR/processes-before.txt"
 
 DEFAULT_STAGES_FILE="$ROOT/scripts/nix-bootstrap-stages.txt"
 if [ -n "${STAGES_FILE:-}" ]; then
@@ -301,7 +301,7 @@ total_end_ns="$(date +%s%N)"
 } >> "$LOGDIR/hardware.txt"
 pmset -g therm > "$LOGDIR/thermal-after.txt" 2>&1 || true
 uptime > "$LOGDIR/uptime-after.txt"
-ps -axo pid,ppid,etime,%cpu,%mem,state,command > "$LOGDIR/processes-after.txt"
+ps -axo pid,ppid,etime,%cpu,%mem,state,comm > "$LOGDIR/processes-after.txt"
 benchmark_stop_monitor
 trap - EXIT HUP INT TERM
 
