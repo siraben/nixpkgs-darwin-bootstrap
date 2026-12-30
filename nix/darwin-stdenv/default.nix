@@ -155,7 +155,7 @@ let
                     inherit (upstream) lib;
                     llvm = original.${llvmName} or super.${llvmName};
                     arm64 = !intel;
-                    withRuntimes = xclang;
+                    firstBuild = xclang;
                   };
                 }
                 // upstream.lib.optionalAttrs xclang {

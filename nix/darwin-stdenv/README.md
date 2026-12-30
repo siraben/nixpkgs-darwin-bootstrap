@@ -94,9 +94,10 @@ scripts/inspect-darwin-stdenv.py --system "$system" --final
 ```
 
 Each build includes its prerequisites. Stage xclang prepares the tools
-for the first rebuild of Clang. Stage 2 uses that compiler. Stages 3
-and 4 repeat the process to remove references to the seed. See the
-[complete list of steps](../../scripts/darwin-stdenv-stages.txt) and the
+for the first rebuild of Clang. The temporary compiler used in stage 2
+needs only the X86 and AArch64 backends. Stage 3 restores the full set
+of LLVM targets. Stage 4 uses that compiler to rebuild the remaining
+tools. See the [complete list of steps](../../scripts/darwin-stdenv-stages.txt) and the
 [verification record](../../docs/STATUS.md) for what has run.
 
 The [same program](check.nix) exercises the stage 1, stage 2 and

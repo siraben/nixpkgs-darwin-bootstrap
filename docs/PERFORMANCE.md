@@ -89,6 +89,21 @@ changes in contention, so they cannot establish a speedup.
 
 ### LLVM target selection on 30 December 2026
 
+The [temporary compiler](../nix/darwin-stdenv/llvm.nix) needs only
+X86 and AArch64. To measure how much work those targets require,
+we configured each LLVM release twice with the Intel Clang 21 and
+asked Ninja for the commands to build the shared LLVM library.
+The two configurations differed only in `LLVM_TARGETS_TO_BUILD`.
+
+| LLVM release | All targets | X86 and AArch64 | Commands saved |
+| --- | ---: | ---: | ---: |
+| 21.1.8 | 3,340 | 2,195 | 1,145 |
+| 23.1.7 | 3,540 | 2,326 | 1,214 |
+
+These are command counts from `ninja -n LLVM`. The effect on build
+time depends on the cost of each command. In both Nixpkgs plans the
+final compiler retains its default targets and test suite.
+
 A Make command with separate targets for Clang, LLD and each tool
 walked the same dependencies repeatedly. [One CMake target](../nix/native/llvm.sh)
 lets Make share that work. On the same completed Arm build tree with
