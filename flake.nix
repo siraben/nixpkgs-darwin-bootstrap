@@ -25,6 +25,11 @@
       # and extra-platforms = x86_64-darwin for those builds. The native
       # outputs below use their own seed and never pass through pkgsFor.
       chainSystem = system: if system == "aarch64-darwin" then "x86_64-darwin" else system;
+      intelSeed = import ./nix/darwin-seed-packages.nix { nixpkgs = nixpkgs-intel.outPath; };
+      intelStages = import ./nix/darwin-stdenv {
+        nixpkgs = nixpkgs-intel.outPath;
+        seed = intelSeed;
+      };
       bootstrapFor =
         system:
         let
@@ -38,7 +43,7 @@
       lib.freshBootstrap = seedTag: (bootstrapFor "x86_64-darwin").override { inherit seedTag; };
 
       # Compare both Intel build graphs without starting any builders.
-      lib.darwinSeedStages = import ./nix/darwin-stdenv { nixpkgs = nixpkgs-intel.outPath; };
+      lib.darwinSeedStages = intelStages.plan;
 
       packages = forAllSystems (
         system:
@@ -58,9 +63,7 @@
         // {
           default = packages.gcc-latest-strict;
         }
-        // nixpkgs.lib.optionalAttrs (system == "x86_64-darwin") (
-          import ./nix/darwin-seed-packages.nix { nixpkgs = nixpkgs-intel.outPath; }
-        )
+        // nixpkgs.lib.optionalAttrs (system == "x86_64-darwin") (intelSeed // intelStages.packages)
         // nixpkgs.lib.optionalAttrs (system == "aarch64-darwin") {
           native-hex0 = native.raw;
           native-hex1 = native.hex1;

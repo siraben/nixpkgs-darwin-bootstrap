@@ -1,17 +1,15 @@
-# An evaluation probe. Keep the real Darwin stages and their assertions.
-# Asking for drvPath exposes a plan without offering a compiler that
-# would still need the missing Clang, runtime and linker.
-{ nixpkgs }:
+# Retain Nixpkgs' seven Darwin stages and their bootstrap assertions.
+# Supply the tools and SDK before the first stage creates its wrappers.
+{ nixpkgs, seed }:
 let
   system = "x86_64-darwin";
-  args = { inherit nixpkgs; };
-  early = import ../darwin-seed.nix args;
-  stage1 = import ../darwin-seed-stage1.nix args;
-  source = import ../darwin-sdk (args // { inherit stage1; });
-  sdk = import ../darwin-sdk/prepare.nix (args // { inherit stage1 source; });
-  headers = import ../darwin-sdk/libcxx.nix {
-    inherit stage1;
-    inherit (source) reader;
+  early = import ../darwin-seed.nix { inherit nixpkgs; };
+  source = seed.seed-sdk-source;
+  sdk = seed.seed-apple-sdk;
+  headers = seed.seed-libcxx-headers;
+  bootstrapFiles = {
+    bootstrapTools = seed.seed-bootstrap-tools;
+    unpack = seed.seed-bootstrap-unpack;
   };
   fetch = import ./fetch.nix { inherit (early) stdenv; };
 
@@ -55,9 +53,6 @@ let
                       assert laterSdk.version == "14.4";
                       laterSdk.overrideAttrs { src = source; };
                 }
-                // upstream.lib.optionalAttrs first {
-                  inherit (stage1) expand-response-params;
-                }
                 // upstream.lib.optionalAttrs xclang {
                   darwin = original.darwin.overrideScope (
                     _: previous: {
@@ -72,45 +67,69 @@ let
     in
     [ (builtins.head stages) ] ++ map adapt (builtins.tail stages);
 
-  describe =
+  packageSet =
     options:
+    import nixpkgs (
+      {
+        inherit system;
+        overlays = [ ];
+        config = { };
+      }
+      // options
+    );
+  experiment = packageSet {
+    inherit stdenvStages;
+    config.replaceBootstrapFiles = _: bootstrapFiles;
+  };
+
+  # The last stage re-exports the previous stdenv. Walk its boot packages
+  # back to the first stage with a C compiler and the one before it.
+  stages =
+    pkgs:
     let
-      packages = import nixpkgs (
-        {
-          inherit system;
-          overlays = [ ];
-          config = { };
-        }
-        // options
-      );
-      walk =
-        pkgs:
-        let
-          env = pkgs.stdenv;
-          first = env.name == "bootstrap-stage0-stdenv-darwin";
-        in
-        [
-          {
-            inherit (env) name drvPath;
-            compiler = if first then null else env.cc.drvPath;
-          }
-        ]
-        ++ (if first then [ ] else walk env.__bootPackages);
-      firstSet = packages.stdenv.__bootPackages;
+      env = pkgs.stdenv;
     in
-    assert packages.stdenv.drvPath == firstSet.stdenv.drvPath;
-    walk firstSet;
+    [ pkgs ]
+    ++ (if env.name == "bootstrap-stage0-stdenv-darwin" then [ ] else stages env.__bootPackages);
+  first = builtins.head (
+    builtins.filter (p: p.stdenv.name == "bootstrap-stage1-stdenv-darwin") (
+      stages experiment.stdenv.__bootPackages
+    )
+  );
+  describe =
+    pkgs:
+    let
+      previous = pkgs.stdenv.__bootPackages;
+      describeStage =
+        p:
+        let
+          env = p.stdenv;
+        in
+        {
+          inherit (env) name drvPath;
+          compiler = if env.name == "bootstrap-stage0-stdenv-darwin" then null else env.cc.drvPath;
+        };
+    in
+    assert pkgs.stdenv.drvPath == previous.stdenv.drvPath;
+    map describeStage (stages previous);
 in
 {
-  stock = describe { };
-  experiment = describe {
-    inherit stdenvStages;
-    config.replaceBootstrapFiles = _: early.bootstrapFiles;
+  plan = {
+    stock = describe (packageSet { });
+    experiment = describe experiment;
+    selected = {
+      raw = source.drvPath;
+      sdk = sdk.drvPath;
+      libcxx = headers.drvPath;
+      response = first.stdenv.__bootPackages.expand-response-params.drvPath;
+      bundle = bootstrapFiles.bootstrapTools.drvPath;
+      unpack = bootstrapFiles.unpack.drvPath;
+    };
   };
-  selected = {
-    raw = source.drvPath;
-    sdk = sdk.drvPath;
-    libcxx = headers.drvPath;
-    response = stage1.expand-response-params.drvPath;
+
+  packages = {
+    seed-stage1-stdenv = first.stdenv;
+    seed-stage1-hello = first.hello;
+    seed-darwin-stdenv = experiment.stdenv;
   };
 }

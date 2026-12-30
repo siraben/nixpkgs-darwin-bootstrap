@@ -83,11 +83,23 @@ def compare(plan, stock, experiment):
         (key,) = (k for k, d in experiment.items() if d["name"] == name)
         return key
 
-    tools = only("bootstrap-tools")
-    check(
-        inputs(experiment[tools]) == {only("darwin-seed-unpack"), only("darwin-stage0-cc")},
-        "bootstrap files were not replaced",
-    )
+    # The small C stdenv and the full Clang stdenv both use Nixpkgs'
+    # bootstrap-tools derivation. Identify each one by its two inputs.
+    early = {only("darwin-seed-unpack"), only("darwin-stage0-cc")}
+    native = {chosen["unpack"], chosen["bundle"]}
+    payloads = {k: inputs(d) for k, d in experiment.items() if d["name"] == "bootstrap-tools"}
+    check(len(payloads) == 2, "expected the TinyCC and Clang bootstrap tools")
+    check(early in payloads.values() and native in payloads.values(), "unexpected bootstrap files")
+    tools = next(k for k, deps in payloads.items() if deps == native)
+    check(tools in closure(experiment, after[-2]["compiler"]), "wrapper bypasses seed Clang")
+    check(tools in inputs(experiment[chosen["response"]]), "response helper bypasses seed Clang")
+    runtime_inputs = {
+        only("darwin-seed-llvm-21.1.8"),
+        only("darwin-seed-runtimes-21.1.8"),
+        only("darwin-seed-compiler-rt-21.1.8"),
+        only("darwin-seed-sigtool"),
+    }
+    check(runtime_inputs <= inputs(experiment[chosen["bundle"]]), "missing native tools")
     out = experiment[tools]["env"]["out"]
     final = experiment[Path(after[0]["drvPath"]).name]
     check(out in final["env"]["disallowedRequisites"].split(), "final output check disappeared")
@@ -138,8 +150,8 @@ def compare(plan, stock, experiment):
         },
         "unchangedFixedOutputs": len(baseline & current),
         "removedFixedOutputs": sorted(removed),
-        "nativePathsToVerify": references,
-        "validation": "Evaluation only. The first compiler wrapper still requires bin/clang.",
+        "nativePaths": references,
+        "validation": "Evaluation only. Building the stages also tests the installed tools.",
     }
 
 
