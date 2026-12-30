@@ -103,10 +103,13 @@ tools. See the [complete list of steps](../../scripts/darwin-stdenv-stages.txt) 
 [verification record](../../docs/STATUS.md) for what has run.
 
 The [same program](check.nix) exercises the stage 1, stage 2 and
-final compilers. Each wrapper must compile C, archive the object and
-link a profiled C++ client against CoreFoundation. At stage 1 the
-client needs the seed libc++. At stage 2 and in the final environment,
-it should use the system libc++ named by the Apple stub.
+final compilers. An archive holds two objects. A C function uses
+CoreFoundation to return 40. An Objective-C category gives Foundation's
+`NSNumber` a method that adds two. Only the first object has
+a symbol the client requests. The linker needs `-ObjC` to find the
+category. An Objective-C++ block calls its method and the client
+prints 42 through `std::cout`. Stage 1 uses the seed libc++. Stage 2
+and the final environment use the system libc++ named by the Apple stub.
 
 Darwin records the provider of each imported symbol. In the first
 runtime test, `llvm-nm -m` must report `__Unwind_Resume (from libc++)`.

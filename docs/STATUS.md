@@ -54,6 +54,11 @@ can pass before its last compiler has been built.
   archive, ran a block and caught an exception from a shared library.
   Both loader traces showed the new libc++ and libunwind alongside
   the system libraries loaded by Foundation.
+  The [updated client](../nix/darwin-stdenv/check.nix) loads an
+  `NSNumber` category from the same archive as the C function.
+  On both pilots, omitting `-ObjC` lost the method and the program
+  reported the missing category. With the flag, both printed 42
+  and recorded one call to `main`.
 * **Darwin tools.** The new `codesign_allocate` matched the output of
   cctools 1010.6 at two signature sizes on each target. For Intel,
   we built all eight Csu objects twice with the same Clang. The

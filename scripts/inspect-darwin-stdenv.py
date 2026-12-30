@@ -427,6 +427,7 @@ def inspect_installed(bundle, answer):
     # Include install names as well as imports. An SDK or system copy of
     # libc++ can otherwise satisfy a reference to the wrong library.
     libraries = set()
+    client = set()
     image = ""
     for line in otool("-L").splitlines():
         if not line.startswith("\t"):
@@ -436,13 +437,18 @@ def inspect_installed(bundle, answer):
         # Coreutils loads libstdbuf by path. Its own ID is relative.
         if image.endswith("/libexec/coreutils/libstdbuf.so") and library == "src/libstdbuf.so":
             continue
+        if image == str(answer):
+            client.add(library)
         libraries.add(library)
     expected = {
         "/usr/lib/libSystem.B.dylib",
+        "/usr/lib/libobjc.A.dylib",
         "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+        "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
         bundle["runtimes"] + "/lib/libc++.1.dylib",
-        bundle["runtimes"] + "/lib/libunwind.1.dylib",
     }
+    check(client == expected, f"changed stage 1 imports: {sorted(client ^ expected)}")
+    expected.add(bundle["runtimes"] + "/lib/libunwind.1.dylib")
     check(libraries == expected, f"changed libraries: {sorted(libraries ^ expected)}")
     check_profile(tools, answer, bundle["runtimes"])
     return {

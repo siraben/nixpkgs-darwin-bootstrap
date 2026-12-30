@@ -17,21 +17,48 @@ stdenv.mkDerivation {
   buildCommand = ''
     cat > "framework call.c" << 'EOF_C'
     #include <CoreFoundation/CoreFoundation.h>
-    int answer(void) { return CFBooleanGetValue(kCFBooleanTrue) ? 42 : 0; }
+    int initial_value(void) { return CFBooleanGetValue(kCFBooleanTrue) ? 40 : 0; }
     EOF_C
     printf '%s\n' '-c "framework call.c" -o answer.o' > args
     "$CC" @args
-    "$AR" rcs libanswer.a answer.o
+    # No undefined symbol asks the linker to load a category. -ObjC
+    # must find it in the archive and keep it through dead stripping.
+    cat > category.h << 'EOF_H'
+    #import <Foundation/Foundation.h>
+    @interface NSNumber (Bootstrap)
+    - (int)bootstrapAnswer;
+    @end
+    EOF_H
+    cat > category.m << 'EOF_M'
+    #import "category.h"
+    @implementation NSNumber (Bootstrap)
+    - (int)bootstrapAnswer { return self.intValue + 2; }
+    @end
+    EOF_M
+    "$CC" -fobjc-arc -c category.m -o category.o
+    "$AR" rcs libanswer.a answer.o category.o
 
-    cat > client.cc << 'EOF_CXX'
+    cat > client.mm << 'EOF_CXX'
+    #import "category.h"
     #include <iostream>
-    extern "C" int answer();
-    int main() { std::cout << answer() << std::endl; }
+    extern "C" int initial_value(void);
+    int main()
+    {
+        @autoreleasepool {
+            NSNumber *number = @(initial_value());
+            if (![number respondsToSelector:@selector(bootstrapAnswer)]) {
+                std::cerr << "linker dropped the NSNumber category" << std::endl;
+                return 1;
+            }
+            int (^answer)(void) = ^{ return [number bootstrapAnswer]; };
+            std::cout << answer() << std::endl;
+        }
+    }
     EOF_CXX
     mkdir -p "$out/bin"
     exe="$out/bin/answer"
-    "$CXX" -std=c++17 -fprofile-instr-generate client.cc libanswer.a \
-        -framework CoreFoundation -o "$exe"
+    "$CXX" -std=c++17 -fobjc-arc -fblocks -fprofile-instr-generate client.mm \
+        -Wl,-ObjC,-dead_strip libanswer.a -framework Foundation -framework CoreFoundation -o "$exe"
     otool -L "$exe" > libraries
     grep -Fq "${libcxx}" libraries
     otool -l "$exe" > commands
