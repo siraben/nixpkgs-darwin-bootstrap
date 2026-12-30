@@ -92,7 +92,11 @@ The optional `--installed` check runs on the Mac after the build. It
 resolves links once, checks that scripts use the packaged Bash and asks
 Apple's `codesign` to verify each Mach-O signature. The new `llvm-otool`
 then reports the architecture and the libraries recorded by the linker.
-This extra check adds no tools to the build.
+The check also reads the architecture of the objects in the LLVM and
+compiler-rt archives. It runs the stage 1 program again and uses the
+installed `llvm-profdata` to verify that `main` ran once. The program
+should reference only the new runtime package in the store. All these
+checks run outside the build.
 
 ## Keeping the linkers consistent
 

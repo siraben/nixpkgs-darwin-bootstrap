@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Inspect the Darwin build plan without starting a builder."""
+"""Compare Darwin build plans and optionally check an installed toolchain."""
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -211,6 +213,52 @@ def compare(plan, stock, experiment, system="x86_64-darwin"):
     }
 
 
+def inspect_archives(bundle, tools, lib):
+    """Check the libraries selected by Clang and the Darwin wrappers."""
+    (resource,) = (lib / "clang").iterdir()
+    builtins = Path(bundle["compilerRT"]) / "lib/darwin"
+    for name in ("libclang_rt.osx.a", "libclang_rt.profile_osx.a"):
+        for directory in (lib, lib / "darwin", resource / "lib/darwin"):
+            check((directory / name).samefile(builtins / name), f"unexpected {name} in {directory}")
+
+    # Ask for all headers at once. An archive may contain both targets
+    # even when the compiler itself has the expected architecture.
+    archives = sorted(lib.glob("*.a"))
+    check((lib / "libLLVMCore.a") in archives, "missing LLVM archives")
+    headers = subprocess.check_output([tools / "llvm-otool", "-hv", *archives], text=True)
+    arch = bundle["arch"].upper()
+    objects = 0
+    sections = headers.split("Archive : ")[1:]
+    check(len(sections) == len(archives), "missing archive headers")
+    for file, section in zip(archives, sections, strict=True):
+        lines = section.splitlines()
+        members = [s.split() for s in lines if s.startswith("MH_")]
+        check(lines[0] == str(file) and members, f"no objects in {file}")
+        for row in members:
+            check(
+                row[:2] == ["MH_MAGIC_64", arch] and row[4:5] == ["OBJECT"], f"bad object in {file}"
+            )
+        objects += len(members)
+    return {"archives": len(archives), "objects": objects}
+
+
+def check_profile(tools, answer, runtimes):
+    """Read back the profile with the same LLVM release that wrote it."""
+    references = subprocess.check_output(
+        ["nix-store", "--query", "--references", answer.parent.parent], text=True
+    ).splitlines()
+    check(references == [runtimes], f"unexpected stage 1 references: {references}")
+    with TemporaryDirectory() as directory:
+        profile = Path(directory) / "answer.profraw"
+        env = {**os.environ, "LLVM_PROFILE_FILE": str(profile)}
+        check(subprocess.check_output([answer], env=env) == b"42\n", "unexpected stage 1 answer")
+        report = subprocess.check_output(
+            [tools / "llvm-profdata", "show", "--function=main", "--counts", profile], text=True
+        )
+        lines = {line.strip() for line in report.splitlines()}
+        check({"main:", "Function count: 1"} <= lines, f"unexpected stage 1 profile: {report}")
+
+
 def inspect_installed(bundle, answer):
     """Ask Darwin to check the installed code, outside the build."""
     tools = Path(bundle["out"]) / "bin"
@@ -254,7 +302,9 @@ def inspect_installed(bundle, answer):
         bundle["runtimes"] + "/lib/libunwind.1.dylib",
     }
     check(libraries == expected, f"changed libraries: {sorted(libraries ^ expected)}")
+    check_profile(tools, answer, bundle["runtimes"])
     return {
+        **inspect_archives(bundle, tools, lib),
         "signedImages": len(images),
         "scripts": len(files) - len(images),
         "libraries": sorted(libraries),
