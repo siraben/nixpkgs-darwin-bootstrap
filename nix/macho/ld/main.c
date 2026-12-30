@@ -2,46 +2,10 @@
 #include <unistd.h>
 #include "ld.h"
 
+const char *program_name = "ld";
 const char *output_path = "a.out", *map_path, *sdk;
 unsigned deployment = 0x0a0800;
 int system_library;
-
-void fail(const char *detail, const char *path)
-{
-    fprintf(stderr, "ld: %s", detail);
-    if (path) fprintf(stderr, ": %s", path);
-    fputc('\n', stderr);
-    exit(1);
-}
-
-void *allocate(size_t count, size_t size)
-{
-    if (size && count > LIMIT / size) fail("table too large", NULL);
-    void *p = calloc(count ? count : 1, size);
-    if (!p) fail("out of memory", NULL);
-    return p;
-}
-
-char *join(const char *a, const char *b, const char *c)
-{
-    char *s = allocate(strlen(a) + strlen(b) + strlen(c) + 1, 1);
-    strcpy(s, a);
-    strcat(s, b);
-    return strcat(s, c);
-}
-
-char *read_file(const char *path, unsigned *length)
-{
-    FILE *f = fopen(path, "rb");
-    if (!f || fseek(f, 0, SEEK_END)) fail("cannot open", path);
-    long n = ftell(f);
-    if (n < 0 || n > LIMIT) fail("bad file size", path);
-    char *p = allocate(n + 1, 1);
-    rewind(f);
-    if (fread(p, 1, n, f) != (size_t)n || fclose(f)) fail("cannot read", path);
-    *length = n;
-    return p;
-}
 
 /* Mach-O alignments are base-two exponents. */
 unsigned align_to(unsigned n, unsigned power)

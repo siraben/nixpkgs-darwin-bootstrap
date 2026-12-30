@@ -9,7 +9,6 @@
 #include "macho.h"
 
 #define BASE 0x100000000ULL
-#define PAGE_SIZE 4096
 #define LIMIT 0x40000000
 
 typedef struct object Object;
@@ -73,6 +72,7 @@ typedef struct
     unsigned size, capacity;
 } Buffer;
 
+extern const char *program_name;
 extern Object *objects;
 extern Symbol *globals;
 extern Output *sections;

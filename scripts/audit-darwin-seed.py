@@ -19,6 +19,7 @@ PACKAGES = (
     "seed-response-params",
     "seed-as",
     "seed-ld",
+    "seed-nm",
     "seed-sdk-source",
     "seed-apple-sdk",
     "seed-libcxx-headers",
@@ -43,6 +44,7 @@ ZLIB = "zlib-1.3.2"
 BZIP = "bzip2-1.0.8"
 AS = "darwin-seed-as-1010.6"
 LD = "darwin-seed-ld"
+NM = "darwin-seed-nm"
 CCTOOLS = "https://github.com/apple-oss-distributions/cctools/archive/cctools-1010.6.tar.gz"
 
 # Entries without an explicit URL must match nix/pins.txt. The two
@@ -73,6 +75,7 @@ EDGES = {
     READER: {TOOLS, STAGE1, ZLIB, XZ},
     AS: {TOOLS, STAGE1, "darwin-stage0-tools", "source.tar.gz"},
     LD: {TOOLS, STAGE1},
+    NM: {TOOLS, STAGE1, AS},
     SDK: {TOOLS, STAGE1, READER, INSTALLER},
     PREPARED: {TOOLS, STAGE1, SDK, HEADERS, "darwin-stage0-tools"},
     CXX_HEADERS: {TOOLS, STAGE1, READER, CXX_INSTALLER},
@@ -176,7 +179,7 @@ def audit(drvs):
             drv["system"] == SYSTEM and drv["builder"] == out(shell) + "/bin/bash",
             f"builder for {name}",
         )
-        if name in (BZIP, "expand-response-params", ZLIB, XZ, READER, SDK, CXX_HEADERS, AS, LD):
+        if name in (BZIP, "expand-response-params", ZLIB, XZ, READER, SDK, CXX_HEADERS, AS, LD, NM):
             check(attrs.get("allowedReferences") == "", f"references allowed for {name}")
 
     headers = env(CXX_HEADERS)

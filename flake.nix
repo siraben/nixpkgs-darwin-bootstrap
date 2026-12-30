@@ -65,11 +65,13 @@
             };
             stage1 = import ./nix/darwin-seed-stage1.nix pin;
             source = import ./nix/darwin-sdk (pin // { inherit stage1; });
+            assembler = import ./nix/macho/assembler.nix { inherit stage1; };
           in
           {
             seed-bzip2 = (import ./nix/darwin-seed.nix pin).bzip2;
             seed-response-params = stage1.expand-response-params;
-            seed-as = import ./nix/macho/assembler.nix { inherit stage1; };
+            seed-as = assembler;
+            seed-nm = import ./nix/macho/nm.nix { inherit assembler stage1; };
             seed-ld = import ./nix/macho/linker.nix { inherit stage1; };
             seed-sdk-source = source;
             seed-libcxx-headers = import ./nix/darwin-sdk/libcxx.nix {

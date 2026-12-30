@@ -7,7 +7,10 @@ for header in as/{app,as,atof-ieee,expr,flonum,frags,md,read,struc-symbol,symbol
     mv header.new "$header"
 done
 for header in as/{bignum,relax}.h; do
-    { echo '#pragma once'; cat "$header"; } > header.new
+    {
+        echo '#pragma once'
+        cat "$header"
+    } > header.new
     mv header.new "$header"
 done
 
@@ -27,7 +30,7 @@ mkdir -p "$out/bin"
 
 # GCC emits an external branch and a paired subtraction in its unwind
 # table. Verify that the assembler produces an x86_64 MH_OBJECT.
-cat > probe.s <<'EOF'
+cat > probe.s << 'EOF'
 .text
 .globl _call
 _call:
