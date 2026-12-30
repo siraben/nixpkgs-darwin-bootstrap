@@ -37,6 +37,9 @@
       # source or digest. Every derivation consuming that seed must rebuild.
       lib.freshBootstrap = seedTag: (bootstrapFor "x86_64-darwin").override { inherit seedTag; };
 
+      # Compare both Intel build graphs without starting any builders.
+      lib.darwinSeedStages = import ./nix/darwin-stdenv { nixpkgs = nixpkgs-intel.outPath; };
+
       packages = forAllSystems (
         system:
         let

@@ -94,3 +94,6 @@ Replacing it requires native object generation, assembly and linking,
 the Clang resource headers, compiler runtime, C++ libraries and signing.
 The archive's `as` script delegates to Clang's integrated assembler.
 A GCC driver alone cannot fill that role.
+
+[Inspecting the later stages](../darwin-stdenv/README.md) explains
+where the full Intel stdenv would still look for native tools.
