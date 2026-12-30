@@ -12,7 +12,9 @@ done
 # code. None of the first shell's TinyCC adaptations are needed.
 export INSTALL
 INSTALL=$(type -P install)
-export INTLBISON=: bash_cv_dev_fd=absent bash_cv_dev_stdin=absent
+# The Xcode project check reads a process substitution. Use Darwin's
+# open descriptors so the reader never has to wait for a named pipe.
+export INTLBISON=: bash_cv_dev_fd=standard bash_cv_dev_stdin=absent
 "$BASH" ./configure --prefix="$out" \
     --build="$triple" --host="$triple" \
     --without-bash-malloc --disable-command-timing \
@@ -37,4 +39,6 @@ grep -q LC_CODE_SIGNATURE commands
         [[ "$? ${PIPESTATUS[*]}" == "7 3 7 0" ]]
     fi
     [[ hello42 =~ ^hello([0-9]+)$ && ${BASH_REMATCH[1]} == 42 ]]
+    readarray -t -d - parts < <(printf 'left-right')
+    [[ ${parts[*]} == 'left right' ]]
 EOF
