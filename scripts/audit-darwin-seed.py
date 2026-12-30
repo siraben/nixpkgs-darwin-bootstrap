@@ -40,6 +40,8 @@ PACKAGES = (
     "seed-llvm",
     "seed-compiler-rt",
     "seed-runtimes",
+    "seed-bootstrap-tools",
+    "seed-bootstrap-unpack",
     "seed-sdk-source",
     "seed-apple-sdk",
     "seed-libcxx-headers",
@@ -85,6 +87,8 @@ LD = "darwin-seed-ld"
 NM = "darwin-seed-nm"
 LIBGCC = "darwin-seed-libgcc-4.6.4"
 GCC46 = "darwin-seed-gcc-4.6.4"
+BUNDLE = "darwin-seed-bootstrap-tools"
+BUNDLE_UNPACK = "darwin-seed-bootstrap-unpack"
 NATIVE_TOOLS = "darwin-seed-native-tools"
 BINTOOLS = "darwin-seed-bintools-1010.6"
 WRAPPER_ENV = "darwin-seed-wrapper-stdenv"
@@ -156,6 +160,8 @@ EDGES = {
     NATIVE_ENV: {TOOLS, NATIVE_TOOLS, LOCALE, BINTOOLS, CC_WRAPPER},
     "darwin-seed-wrapper-check": {TOOLS, NATIVE_ENV, PREPARED},
     "which-2.23": {TOOLS, NATIVE_ENV, "which-2.23.tar.gz"},
+    BUNDLE: {TOOLS, STAGE1, NATIVE_TOOLS, SIGN, LLVM, RUNTIMES, COMPILER_RT, PREPARED},
+    BUNDLE_UNPACK: {TOOLS, STAGE1, NATIVE_TOOLS},
     COMPILER_RT: CLANG,
     RUNTIMES: {*CLANG, PYTHON, UNAME, COMPILER_RT},
     LLVM: {*NATIVE, CMAKE, PYTHON, LLVM_SOURCE},

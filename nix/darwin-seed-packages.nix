@@ -82,9 +82,15 @@ let
     seed-apple-sdk = sdk;
   };
   wrapped = import ./macho/native-stdenv.nix { inherit nixpkgs stage1 packages; };
+  bootstrapFiles = import ./native/bootstrap-files.nix {
+    inherit stage1 packages;
+    inherit (wrapped) tools;
+  };
 in
 packages
 // {
+  seed-bootstrap-tools = bootstrapFiles.bootstrapTools;
+  seed-bootstrap-unpack = bootstrapFiles.unpack;
   seed-wrapper-check = wrapped.check;
   seed-which = import ./macho/which.nix {
     inherit nixpkgs;
