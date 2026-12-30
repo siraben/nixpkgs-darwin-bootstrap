@@ -242,7 +242,11 @@ in
       name = "darwin-seed-stage1-check";
       libcxx = "${seed.seed-runtimes}/lib/libc++.1.dylib";
     };
-    seed-stage1-hello = first.hello;
+    # Hello asks for -liconv before the SDK propagates it. Use the
+    # same GNU library that Nixpkgs gives gettext at this stage.
+    seed-stage1-hello = first.hello.overrideAttrs (old: {
+      buildInputs = old.buildInputs ++ [ first.libiconvReal ];
+    });
     seed-stage-xclang-stdenv = byName.bootstrap-stage-xclang-stdenv-darwin.stdenv;
     seed-stage2-stdenv = second.stdenv;
     seed-stage2-check = import ./check.nix {

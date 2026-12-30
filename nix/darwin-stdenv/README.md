@@ -103,6 +103,11 @@ link a profiled C++ client against CoreFoundation. At stage 1 the
 client needs the seed libc++. At stage 2 and in the final environment,
 it should use the system libc++ named by the Apple stub.
 
+GNU Hello exercises the full Nixpkgs package recipe, including its
+tests and install checks. Its Darwin link flags request `-liconv`.
+The first SDK does not propagate that library yet, so this check adds
+the GNU libiconv that stage 1 already builds for gettext.
+
 The optional `--installed` check runs on the Mac after the build. It
 resolves links once, checks that scripts use the packaged Bash and asks
 Apple's `codesign` to verify each Mach-O signature. The new `llvm-otool`
