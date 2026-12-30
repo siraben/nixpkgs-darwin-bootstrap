@@ -97,6 +97,28 @@ The last four rows used an earlier stage 1 with the updated tools
 supplied to the packages. Builds shared the machine. Differences include
 changes in contention, so they cannot establish a speedup.
 
+### Where the first GNU Hello build spent its time
+
+The updated Intel pilot already had the compiler, SDK and file tools.
+Nix built nine missing derivations in 4,585.06 s with one job and
+three cores. Other builds shared the machine. These are elapsed times
+for individual derivations.
+
+| Stage | Seconds |
+| --- | ---: |
+| Perl 5.42.3 for libxcrypt | 1,124.09 |
+| libxcrypt 4.5.2 | 249.00 |
+| GNU libiconv 1.19 | 311.49 |
+| Perl 5.42.3 with libxcrypt | 1,309.34 |
+| Coreutils 9.11 | 1,354.48 |
+| GNU Hello 2.12.3 | 228.09 |
+| Three configuration helpers | 1.08 |
+
+The two Perl builds accounted for 53% of the command. The first
+uses no libxcrypt. The second supplies the rest of stage 1, including
+the gettext module that help2man uses later. Keeping the module on
+that interpreter avoids a third Perl build on both targets.
+
 ### LLVM target selection on 30 December 2026
 
 The [temporary compiler](../nix/darwin-stdenv/llvm.nix) needs only

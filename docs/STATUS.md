@@ -67,6 +67,9 @@ can pass before its last compiler has been built.
   macOS lacks `/dev/full` and the long-greeting test runs near a full
   moon. Separate checks exercised a broken pipe and a 20,480-byte
   greeting. The signed program linked only libiconv and libSystem.
+  The updated Intel pilot repeated the Hello checks. Both Perl
+  interpreters loaded all 50 signed extension bundles and ran
+  `List::Util::sum` on a second thread.
 * **Source checks.** Both package graphs exclude the stock downloads.
   We verified the hashes of 200 distinct downloads for the later
   stages. The audit also checked 261 direct file inputs on Intel and
