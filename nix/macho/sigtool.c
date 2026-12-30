@@ -1,5 +1,5 @@
 /* Nixpkgs signingUtils needs two operations before C++ and OpenSSL exist.
- * Check for installable Intel images, then replace their ad hoc signatures.
+ * Check for installable thin images, then replace their ad hoc signatures.
  * Keep allocation here so the seed needs no separate codesign_allocate. */
 #include <fcntl.h>
 #include <stdio.h>
@@ -10,6 +10,7 @@
 #include "macho.h"
 #include "code-directory.h"
 
+#define CPU_ARM64 0x0100000c
 #define MH_BUNDLE 8
 #define MAX_IMAGE (1u << 30)
 #define CD_HEADER 88
@@ -204,7 +205,10 @@ static void process(int fd, struct header *h, unsigned size, unsigned mode,
     unsigned length = hashes + pages * HASH;
     sig->size = (DIRECTORY + length + 15) & ~15u;
     linkedit->filesize = limit + sig->size - linkedit->offset;
-    linkedit->vmsize = (linkedit->filesize + PAGE - 1) & ~(PAGE - 1);
+    /* Arm64 maps 16 KiB pages. The CodeDirectory still hashes 4 KiB
+     * slots on both architectures. */
+    unsigned page = h->cpu == CPU_ARM64 ? 16384 : PAGE;
+    linkedit->vmsize = (linkedit->filesize + page - 1) & ~(page - 1);
 
     /* Start with the seed's CodeDirectory and size its identifier to the
      * installed filename. A dylib or bundle is never the main executable. */
@@ -279,13 +283,13 @@ int main(int argc, char **argv)
     {
         if (head.magic == 0xbebafeca || head.magic == 0xbfbafeca ||
             head.magic == 0xfeedface || head.magic == 0xcffaedfe)
-            fail("expected a thin Intel image");
+            fail("expected a thin 64-bit image");
         if (check) return 1;
         fail("not a Mach-O file");
     }
-    if (size < sizeof head || head.cpu != CPU_X86_64 ||
+    if (size < sizeof head || (head.cpu != CPU_X86_64 && head.cpu != CPU_ARM64) ||
         head.size > size - sizeof head || head.size > 8 * 1024 * 1024)
-        fail("invalid Intel header");
+        fail("invalid x86_64 or arm64 header");
     if (head.type == MH_OBJECT && check) return 1;
     if (head.type != MH_EXECUTE && head.type != MH_DYLIB && head.type != MH_BUNDLE)
         fail("unsupported file type");

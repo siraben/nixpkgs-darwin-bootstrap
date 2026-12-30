@@ -1,5 +1,5 @@
 # Before OpenSSL and C++11, implement the two commands that Nixpkgs
-# signingUtils uses for thin Intel executables, libraries and bundles.
+# signingUtils uses for thin Darwin executables, libraries and bundles.
 { nixpkgs, stage1 }:
 let
   signingUtils = builtins.toFile "signing-utils.sh" (
