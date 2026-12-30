@@ -10,6 +10,12 @@
 #define HAVE_DECL_STRTOULL 1
 #define HAVE_ALLOCA_H 1
 #define HAVE_SYS_STAT_H 1
+#define HAVE_SYS_MOUNT_H 1
+#define HAVE_STRUCT_STATFS 1
+#define HAVE_STRUCT_STATFS_F_FSTYPENAME 1
+/* XNU bsd/sys/types.h splits dev_t into an 8-bit major and 24-bit minor. */
+#define major(x) (((unsigned int)(x) >> 24) & 0xff)
+#define minor(x) ((x) & 0xffffff)
 #define HAVE_SYS_TIME_H 1
 #define TIME_WITH_SYS_TIME 1
 #define HAVE_STRUCT_TIMESPEC 1

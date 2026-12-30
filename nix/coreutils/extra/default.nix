@@ -17,7 +17,7 @@ stage1.stdenv.mkDerivation {
     cp ${./config.h} config.h
     cp ${./mktemp.c} mktemp.c
     for patch in ${../../patches/coreutils-hash-no-float.patch} \
-        ${./cp.patch} ${./head.patch} ${./tail.patch}; do
+        ${./cp.patch} ${./head.patch} ${./stat.patch} ${./tail.patch}; do
         ${seed.tools}/bin/boot-patch -s "$patch"
     done
     source ${./build.sh}
@@ -32,6 +32,12 @@ stage1.stdenv.mkDerivation {
     printf 'input\n' > inputs/file
     cp -r --preserve=timestamps --reflink=auto -- inputs copy
     cmp inputs/file copy/file
+
+    # patchShebangs restores the timestamp after rewriting the interpreter.
+    touch -t 200002291234.56 original
+    touch --date "$(stat --printf '%y' original)" rewritten
+    stat --printf '%Y' rewritten > actual
+    printf %s 951827696 | cmp - actual
 
     test -d "$(mktemp -d)"
     test -f "$(mktemp configure.mtime.reference.XXXXXX)"

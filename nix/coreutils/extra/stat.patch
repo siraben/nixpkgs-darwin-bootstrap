@@ -1,0 +1,89 @@
+--- src/stat.c
++++ src/stat.c
+@@ -90,2 +90,5 @@
+ 
++/* --printf leaves record separators to the caller.  */
++static int append_newline = 1;
++
+ static struct option const long_options[] = {
+@@ -94,2 +97,3 @@
+   {"format", required_argument, 0, 'c'},
++  {"printf", required_argument, 0, 'p'},
+   {"filesystem", no_argument, 0, 'f'},
+@@ -327,3 +331,4 @@
+     }
+-  nstrftime (str, sizeof str, "%Y-%m-%d %H:%M:%S.%N %z", tm, 0, 0);
++  /* get_date in this release parses whole seconds, as used by touch.  */
++  nstrftime (str, sizeof str, "%Y-%m-%d %H:%M:%S %z", tm, 0, 0);
+   return str;
+@@ -351,4 +356,5 @@
+ #else
+-      strcat (pformat, "Lx");
+-      printf (pformat, statfsbuf->f_fsid);
++      strcat (pformat, PRIxMAX);
++      printf (pformat, ((uintmax_t) (unsigned) statfsbuf->f_fsid.val[1] << 32)
++                       | (unsigned) statfsbuf->f_fsid.val[0]);
+ #endif
+@@ -448,4 +454,4 @@
+     case 'i':
+-      strcat (pformat, "d");
+-      printf (pformat, (int) statbuf->st_ino);
++      strcat (pformat, PRIuMAX);
++      printf (pformat, (uintmax_t) statbuf->st_ino);
+       break;
+@@ -477,3 +483,2 @@
+       strcat (pformat, "s");
+-      setpwent ();
+       pw_ent = getpwuid (statbuf->st_uid);
+@@ -487,3 +492,2 @@
+       strcat (pformat, "s");
+-      setgrent ();
+       gw_ent = getgrgid (statbuf->st_gid);
+@@ -520,4 +524,4 @@
+     case 'X':
+-      strcat (pformat, "d");
+-      printf (pformat, (int) statbuf->st_atime);
++      strcat (pformat, PRIdMAX);
++      printf (pformat, (intmax_t) statbuf->st_atime);
+       break;
+@@ -528,4 +532,4 @@
+     case 'Y':
+-      strcat (pformat, "d");
+-      printf (pformat, (int) statbuf->st_mtime);
++      strcat (pformat, PRIdMAX);
++      printf (pformat, (intmax_t) statbuf->st_mtime);
+       break;
+@@ -536,4 +540,4 @@
+     case 'Z':
+-      strcat (pformat, "d");
+-      printf (pformat, (int) statbuf->st_ctime);
++      strcat (pformat, PRIdMAX);
++      printf (pformat, (intmax_t) statbuf->st_ctime);
+       break;
+@@ -556,3 +560,4 @@
+ 
+-  char *dest = xmalloc (strlen (format) + 1);
++  /* Allow a one-byte directive to expand to a type such as "llu".  */
++  char *dest = xmalloc (strlen (format) + sizeof (PRIuMAX));
+ 
+@@ -585,3 +590,3 @@
+ 	    }
+-	  b = p + 1;
++	  b = *p ? p + 1 : NULL;
+ 	}
+@@ -595,3 +600,4 @@
+   free (dest);
+-  fputc ('\n', stdout);
++  if (append_newline)
++    fputc ('\n', stdout);
+ }
+@@ -689,2 +695,3 @@
+   -c  --format=FORMAT   use the specified FORMAT instead of the default\n\
++      --printf=FORMAT   like --format, without the trailing newline\n\
+   -L, --dereference     follow links\n\
+@@ -776,3 +783,5 @@
+ 	{
++	case 'p':
+ 	case 'c':
++	  append_newline = c == 'c';
+ 	  format = optarg;

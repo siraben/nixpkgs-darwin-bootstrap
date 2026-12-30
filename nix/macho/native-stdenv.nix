@@ -31,7 +31,7 @@ let
       keep=()
       for tool in ${bootstrap}/bin/*; do
           case ''${tool##*/} in
-              cc | ar | ranlib | cp | head | tail | mktemp | tar) continue ;;
+              cc | ar | ranlib | cp | head | tail | mktemp | tar | touch) continue ;;
           esac
           keep+=("$tool")
       done

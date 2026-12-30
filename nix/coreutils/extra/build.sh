@@ -13,6 +13,10 @@ build_coreutil() {
 build_coreutil head "${count[@]}"
 build_coreutil tail "${count[@]}" \
     lib/{argmatch,memrchr,offtostr,quote,xnanosleep,xstrtod,xstrtoul}.c
+# Coreutils 5.0 includes both the generated date parser and nstrftime.
+# The earlier touch omits the parser to keep the compiler path small.
+build_coreutil touch lib/{argmatch,getdate,posixtm,posixver,quote}.c
+build_coreutil stat -Dmy_strftime=nstrftime lib/{file-type,filemode,quote,strftime,xreadlink,xstrdup}.c
 build_coreutil cp src/{copy,cp-hash}.c \
     lib/{acl,addext,argmatch,backupfile,basename,dirname,euidaccess,full-write,hash,hash-pjw}.c \
     lib/{makepath,path-concat,quote,safe-read,safe-write,same,savedir,stpcpy,stripslash}.c \
