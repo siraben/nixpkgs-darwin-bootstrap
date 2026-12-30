@@ -17,11 +17,14 @@ SYSTEM = "x86_64-darwin"
 PACKAGES = (
     "seed-bzip2",
     "seed-response-params",
+    "seed-findutils",
+    "seed-patch",
     "seed-as",
     "seed-ld",
     "seed-nm",
     "seed-libgcc",
     "seed-gcc46",
+    "seed-gcc10-source",
     "seed-sdk-source",
     "seed-apple-sdk",
     "seed-libcxx-headers",
@@ -41,6 +44,11 @@ INSTALLER = "CLTools_macOSNMOS_SDK.pkg"
 CXX_INSTALLER = "macOS-26.5.pkg"
 CXX_HEADERS = "darwin-seed-libcxx-headers-26.5"
 XZ = "xz-embedded-52f2742"
+XZ_MINI = "xzminidec-52f2742"
+FIND = "darwin-seed-findutils-4.2.33"
+PATCH = "darwin-seed-patch-2.5.9"
+GCC10_SOURCE = "darwin-seed-gcc-10.5.0-source"
+GCC10_ARCHIVES = {"gcc-10.5.0.tar.xz", "gmp-6.3.0.tar.xz", "mpfr-4.2.2.tar.xz", "mpc-1.4.1.tar.xz"}
 XZ_SOURCE = "52f2742ffcc8e19ad8fed94c03b8b16337b28bd0.tar.gz"
 ZLIB = "zlib-1.3.2"
 BZIP = "bzip2-1.0.8"
@@ -51,12 +59,15 @@ LIBGCC = "darwin-seed-libgcc-4.6.4"
 GCC46 = "darwin-seed-gcc-4.6.4"
 CCTOOLS = "https://github.com/apple-oss-distributions/cctools/archive/cctools-1010.6.tar.gz"
 
-# Entries without an explicit URL must match nix/pins.txt. The two
+# Entries without an explicit URL must match a recorded pin. The two
 # Apple packages use the same basename but serve different purposes.
 SOURCES = {
     BZIP + ".tar.gz": "https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz",
     ZLIB + ".tar.gz": "https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.gz",
     XZ_SOURCE: None,
+    "patch-2.5.9.tar.gz": None,
+    "findutils-4.2.33.tar.gz": None,
+    **dict.fromkeys(GCC10_ARCHIVES),
     INSTALLER: None,
     CXX_INSTALLER: None,
     HEADERS: None,
@@ -76,6 +87,10 @@ EDGES = {
     "expand-response-params": {TOOLS, STAGE1, seed["EXPAND"]},
     ZLIB: {TOOLS, STAGE1, "darwin-stage0-tools", ZLIB + ".tar.gz"},
     XZ: {TOOLS, STAGE1, "hex0-raw", XZ_SOURCE},
+    XZ_MINI: {TOOLS, STAGE1, XZ_SOURCE},
+    FIND: {TOOLS, STAGE1, "darwin-stage0-tools", "findutils-4.2.33.tar.gz"},
+    PATCH: {TOOLS, STAGE1, "darwin-stage0-tools", "patch-2.5.9.tar.gz"},
+    GCC10_SOURCE: {TOOLS, STAGE1, XZ_MINI, *GCC10_ARCHIVES},
     READER: {TOOLS, STAGE1, ZLIB, XZ},
     AS: {TOOLS, STAGE1, "darwin-stage0-tools", "source.tar.gz"},
     LD: {TOOLS, STAGE1},
@@ -156,11 +171,12 @@ def audit(drvs):
             "https://swcdn.apple.com/content/downloads/09/08/047-91568-A_Y1CFZWQCD4/4xekpyz43i26dbp4enxfro8eb1q7wiujh5/CLTools_macOSNMOS_SDK.pkg",
         ),
     }
-    for line in (ROOT / "nix/pins.txt").read_text().splitlines():
-        digest, url = line.split()
-        filename = url.rsplit("/", 1)[1]
-        check(filename not in pins, f"conflicting pin for {filename}")
-        pins[filename] = (digest, url)
+    for path in ("nix/pins.txt", "scripts/tarballs.txt"):
+        for line in (ROOT / path).read_text().splitlines():
+            digest, url = line.split()
+            filename = url.rsplit("/", 1)[1]
+            check(filename not in pins, f"conflicting pin for {filename}")
+            pins[filename] = (digest, url)
     for line in (ROOT / "nix/darwin-stdenv/sources.txt").read_text().splitlines():
         digest, kind, url = line.split()
         if url == CCTOOLS and kind == "tar":
@@ -205,7 +221,22 @@ def audit(drvs):
             drv["system"] == SYSTEM and drv["builder"] == out(shell) + "/bin/bash",
             f"builder for {name}",
         )
-        if name in (BZIP, "expand-response-params", ZLIB, XZ, READER, SDK, CXX_HEADERS, AS, LD, NM):
+        if name in (
+            BZIP,
+            "expand-response-params",
+            ZLIB,
+            XZ,
+            XZ_MINI,
+            FIND,
+            PATCH,
+            GCC10_SOURCE,
+            READER,
+            SDK,
+            CXX_HEADERS,
+            AS,
+            LD,
+            NM,
+        ):
             check(attrs.get("allowedReferences") == "", f"references allowed for {name}")
 
     headers = env(CXX_HEADERS)
@@ -231,7 +262,8 @@ def audit(drvs):
         "missing CC setup hook",
     )
     check(not env(STAGE1)["defaultBuildInputs"], "implicit stage 1 libraries")
-    check(not env(SDK).get("outputHash"), "SDK tree could reuse a fixed output")
+    for source in (SDK, GCC10_SOURCE):
+        check(not env(source).get("outputHash"), f"{source} could reuse a fixed output")
     return {
         "packages": list(PACKAGES),
         "independent": len(independent),
@@ -241,11 +273,12 @@ def audit(drvs):
     }
 
 
+def nar_hash(path):
+    return subprocess.check_output(["nix", "hash", "path", path], text=True).strip()
+
+
 def check_sdk(source, prepared):
     """Compare outside the build, where the stock SDK cannot supply its input."""
-
-    def nar_hash(path):
-        return subprocess.check_output(["nix", "hash", "path", path], text=True).strip()
 
     source = source.resolve(strict=True)
     prepared = prepared.resolve(strict=True)
@@ -287,12 +320,25 @@ if __name__ == "__main__":
         metavar=("SOURCE", "PREPARED"),
         help="also verify two existing SDK outputs",
     )
+    parser.add_argument(
+        "--gcc10-source",
+        type=Path,
+        metavar="SOURCE",
+        help="compare a seed extraction to the four archives unpacked with bsdtar",
+    )
     args = parser.parse_args()
     try:
         report = audit(graph())
         if args.sdk:
             check_sdk(*args.sdk)
             report["sdkVerified"] = True
+        if args.gcc10_source:
+            check(
+                nar_hash(args.gcc10_source.resolve())
+                == "sha256-uibHzA3o/DXBfBYm1Qo/J4hQpZfewsuD/9nhlQ11sH8=",
+                "GCC 10 source tree differs",
+            )
+            report["gcc10SourceVerified"] = True
         print(json.dumps(report, indent=2))
     except (KeyError, ValueError, OSError, subprocess.CalledProcessError) as exc:
         sys.exit(f"Darwin seed audit failed: {exc}")
