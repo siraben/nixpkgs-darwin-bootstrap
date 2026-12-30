@@ -53,12 +53,13 @@ static const void *table(const char *path, const char *data, unsigned size,
 static void object(const char *path, const char *data, unsigned size, int selected)
 {
     const struct header *h = table(path, data, size, 0, 1, sizeof(*h));
-    if (h->magic != MH_MAGIC_64 || h->cpu != CPU_X86_64 || h->type != MH_OBJECT)
-        fail("expected x86_64 Mach-O object", path);
+    if (h->magic != MH_MAGIC_64 || h->cpu != CPU_X86_64 ||
+        (h->type != MH_OBJECT && !(selected && h->type == MH_DYLIB)))
+        fail("expected x86_64 Mach-O input", path);
 
     Object *obj = allocate(1, sizeof(Object));
     obj->path = path;
-    obj->selected = selected;
+    obj->selected = selected && h->type == MH_OBJECT;
     const char *p = table(path, data, size, sizeof(*h), h->size, 1);
     const char *end = p + h->size;
     for (unsigned i = 0; i < h->count; i++)
@@ -70,15 +71,21 @@ static void object(const char *path, const char *data, unsigned size, int select
         if (cmd->kind == LC_SEGMENT_64)
         {
             const struct segment *seg = (const void *)p;
-            if (obj->sections || cmd->size < sizeof(*seg) || seg->count > 255 ||
+            if (cmd->size < sizeof(*seg) || seg->count > 255 - obj->nsections ||
                 (cmd->size - sizeof(*seg)) / sizeof(struct section) < seg->count)
                 fail("bad section table", path);
-            obj->nsections = seg->count;
-            obj->sections = allocate(seg->count, sizeof(Input));
+            unsigned first = obj->nsections;
+            obj->nsections += seg->count;
+            if (seg->count)
+            {
+                obj->sections = realloc(obj->sections, obj->nsections * sizeof(Input));
+                if (!obj->sections) fail("out of memory", path);
+                memset(obj->sections + first, 0, seg->count * sizeof(Input));
+            }
             const struct section *s = (const void *)(seg + 1);
             for (unsigned j = 0; j < seg->count; j++, s++)
             {
-                Input *in = &obj->sections[j];
+                Input *in = &obj->sections[first + j];
                 in->header = s;
                 if (s->align > 28 || s->size > LIMIT) fail("invalid section", path);
                 if ((s->flags & 255) != S_ZEROFILL)
@@ -86,6 +93,16 @@ static void object(const char *path, const char *data, unsigned size, int select
                 in->relocs = table(path, data, size, s->relocations, s->count,
                                    sizeof(struct relocation));
             }
+        }
+        else if (cmd->kind == LC_ID_DYLIB)
+        {
+            const struct dylib_command *lib = (const void *)p;
+            if (h->type != MH_DYLIB || obj->library || cmd->size < sizeof(*lib) ||
+                lib->name < sizeof(*lib) || lib->name >= cmd->size ||
+                p[cmd->size - 1] != 0)
+                fail("bad library install name", path);
+            obj->library = lib;
+            obj->install_name = p + lib->name;
         }
         else if (cmd->kind == LC_SYMTAB)
         {
@@ -103,6 +120,7 @@ static void object(const char *path, const char *data, unsigned size, int select
         p += cmd->size;
     }
     if (p != end) fail("incorrect load command count", path);
+    if (h->type == MH_DYLIB && !obj->library) fail("missing library ID", path);
     *tail = obj;
     tail = &obj->next;
 }

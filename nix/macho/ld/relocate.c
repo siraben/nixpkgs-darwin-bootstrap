@@ -5,7 +5,7 @@
 
 Buffer rebase, bind;
 
-static void uleb(Buffer *b, uint64_t n)
+void uleb(Buffer *b, uint64_t n)
 {
     while (n >= 128)
     {
@@ -25,20 +25,26 @@ static void sleb(Buffer *b, int64_t n)
     byte(b, n & 127);
 }
 
-/* The loader slides pointers within this executable and binds imports
- * to libSystem. __DATA is segment two, counting from __PAGEZERO. */
+/* __DATA is segment two for an executable. Libraries omit __PAGEZERO
+ * so their __DATA is segment one. Bind each import to its provider. */
 static void pointer(char *image, unsigned pos, Symbol *s, uint64_t value)
 {
     if (pos < text_end) fail("absolute pointer in read-only text", NULL);
     if (s && s->kind == IMPORT)
     {
-        byte(&bind, 0x11); /* library ordinal one */
+        if (s->ordinal < 16)
+            byte(&bind, 0x10 | s->ordinal);
+        else
+        {
+            byte(&bind, 0x20);
+            uleb(&bind, s->ordinal);
+        }
         byte(&bind, 0x40 | !s->required);
         string(&bind, s->name);
         byte(&bind, 0x51); /* pointer */
         byte(&bind, 0x60);
         sleb(&bind, value);
-        byte(&bind, 0x72);
+        byte(&bind, dylib ? 0x71 : 0x72);
         uleb(&bind, pos - text_end);
         byte(&bind, 0x90); /* bind once */
         value = 0;
@@ -46,7 +52,7 @@ static void pointer(char *image, unsigned pos, Symbol *s, uint64_t value)
     else if (!s || s->kind != ABSOLUTE)
     {
         byte(&rebase, 0x11); /* pointer */
-        byte(&rebase, 0x22);
+        byte(&rebase, dylib ? 0x21 : 0x22);
         uleb(&rebase, pos - text_end);
         byte(&rebase, 0x51); /* rebase once */
     }
@@ -133,7 +139,7 @@ static void fix_section(char *image, Object *obj, Input *in)
                 dest = stubs->header.address + s->stub - 1;
             else if (s && s->kind == IMPORT)
                 fail("direct reference to import", s->name);
-            uint64_t origin = s ? BASE + pos + 4 : delta(in);
+            uint64_t origin = s ? image_base + pos + 4 : delta(in);
             relative(image + pos, dest - origin + (int32_t)addend, obj->path);
         }
     }

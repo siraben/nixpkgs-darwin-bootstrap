@@ -8,7 +8,7 @@
 #include <string.h>
 #include "macho.h"
 
-#define BASE 0x100000000ULL
+#define EXECUTABLE_BASE 0x100000000ULL
 #define LIMIT 0x40000000
 
 typedef struct object Object;
@@ -27,6 +27,9 @@ struct object
     const char *strings;
     Symbol **symbols;
     int selected;
+    const struct dylib_command *library;
+    const char *install_name;
+    unsigned ordinal;
 };
 
 struct input
@@ -62,7 +65,8 @@ struct symbol
     Object *owner;
     uint64_t value;
     unsigned align;
-    int weak, required;
+    int weak, required, hidden;
+    unsigned ordinal;
     unsigned got, stub;
 };
 
@@ -82,7 +86,12 @@ extern Symbol *cells;
 extern Buffer rebase, bind;
 extern const char *output_path, *map_path, *sdk;
 extern unsigned deployment;
-extern int system_library;
+extern int system_library, dylib;
+extern uint64_t image_base;
+extern const char *install_name;
+extern unsigned current_version, compatibility_version;
+extern const char **rpaths;
+extern unsigned nrpaths;
 
 void fail(const char *detail, const char *path);
 void *allocate(size_t count, size_t size);
@@ -91,6 +100,9 @@ char *read_file(const char *path, unsigned *length);
 unsigned align_to(unsigned n, unsigned power);
 unsigned append(Buffer *b, const void *p, unsigned size);
 void byte(Buffer *b, unsigned value);
+void uleb(Buffer *b, uint64_t value);
+void exports(Buffer *b);
+unsigned command_space(void);
 void string(Buffer *b, const char *s);
 void add_file(const char *path);
 Symbol *lookup(const char *name, int create);

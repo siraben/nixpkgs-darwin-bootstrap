@@ -53,6 +53,7 @@ static void define(Object *obj, Symbol *s, const struct nlist *n)
         if (!s->weak) fail("duplicate definition", s->name);
     }
     s->weak = n->desc & N_WEAK_DEF;
+    s->hidden = n->type & N_PEXT;
     s->owner = obj;
     s->value = n->value;
     s->section = NULL;
@@ -106,8 +107,8 @@ static int needed(Object *obj)
 
 void resolve(void)
 {
-    Symbol *entry = lookup("_main", 1);
-    entry->required = 1;
+    Symbol *entry = dylib ? NULL : lookup("_main", 1);
+    if (entry) entry->required = 1;
     for (Object *obj = objects; obj; obj = obj->next)
         if (obj->selected) include_object(obj);
 
@@ -119,7 +120,7 @@ void resolve(void)
         changed = 0;
         for (Object *obj = objects; obj; obj = obj->next)
         {
-            if (!obj->selected && needed(obj))
+            if (!obj->selected && !obj->library && needed(obj))
             {
                 include_object(obj);
                 changed = 1;
@@ -127,7 +128,29 @@ void resolve(void)
         }
     } while (changed);
 
-    if (entry->kind != DEFINED) fail("missing entry point", entry->name);
+    if (entry && entry->kind != DEFINED) fail("missing entry point", entry->name);
+    /* The load-command order defines the two-level namespace. libSystem
+     * is first. Prefer explicit libraries over its reexports. */
+    unsigned ordinal = 1;
+    for (Object *obj = objects; obj; obj = obj->next)
+    {
+        if (!obj->library) continue;
+        if (++ordinal > 253) fail("too many libraries", obj->path);
+        obj->ordinal = ordinal;
+        for (unsigned i = 0; i < obj->count; i++)
+        {
+            const struct nlist *n = &obj->names[i];
+            if ((n->type & (N_STAB | N_EXT | N_PEXT)) != N_EXT ||
+                (n->type & N_TYPE) == N_UNDF)
+                continue;
+            Symbol *s = lookup(obj->strings + n->name, 0);
+            if (s && s->kind == MISSING)
+            {
+                s->kind = IMPORT;
+                s->ordinal = ordinal;
+            }
+        }
+    }
     if (system_library)
     {
         if (!sdk) fail("-lSystem requires -syslibroot", NULL);
@@ -137,11 +160,12 @@ void resolve(void)
     for (Symbol *s = globals; s; s = s->next)
     {
         if (s->kind != MISSING) continue;
-        if (!strcmp(s->name, "__mh_execute_header") ||
+        if (!strcmp(s->name, dylib ? "__mh_dylib_header" : "__mh_execute_header") ||
             !strcmp(s->name, "___dso_handle"))
         {
             s->kind = DEFINED;
-            s->value = BASE;
+            s->value = image_base;
+            s->hidden = 1;
         }
         else if (s->required)
         {

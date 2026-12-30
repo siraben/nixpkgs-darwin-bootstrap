@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 : "${out:?}" "${compat:?}" "${version:?}"
 
 # Apple uses #import to read a header just once. TinyCC understands

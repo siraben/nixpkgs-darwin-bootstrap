@@ -42,29 +42,60 @@ static void segment(const char *name, uint64_t addr, uint64_t length, unsigned o
                 *p++ = o->header;
 }
 
+static void load_path(unsigned cmd, const char *name)
+{
+    unsigned *p = command(cmd, 12 + strlen(name) + 1);
+    p[2] = 12;
+    strcpy((char *)p + 12, name);
+}
+
+static void library(unsigned cmd, const char *name, unsigned current, unsigned compat)
+{
+    struct dylib_command *lib = command(cmd, sizeof(*lib) + strlen(name) + 1);
+    lib->name = sizeof(*lib);
+    lib->timestamp = 2;
+    lib->current = current;
+    lib->compatibility = compat;
+    strcpy((char *)(lib + 1), name);
+}
+
+unsigned command_space(void)
+{
+    /* The fixed-size commands fit in 1024 bytes. Reserve the remaining
+     * variable-sized strings before assigning the address of __text. */
+    uint64_t size = 1024;
+    if (dylib) size += 32 + strlen(install_name);
+    for (Object *o = objects; o; o = o->next)
+        if (o->library) size += 32 + strlen(o->install_name);
+    for (unsigned i = 0; i < nrpaths; i++)
+        size += 24 + strlen(rpaths[i]);
+    if (size > LIMIT) fail("too many load commands", NULL);
+    return size;
+}
+
 static void loader(void)
 {
-    const char *dyld = "/usr/lib/dyld";
-    unsigned *path = command(LC_LOAD_DYLINKER, 12 + strlen(dyld) + 1);
-    path[2] = 12;
-    strcpy((char *)path + 12, dyld);
-
-    const char *system = "/usr/lib/libSystem.B.dylib";
-    unsigned *lib = command(LC_LOAD_DYLIB, 24 + strlen(system) + 1);
-    lib[2] = 24;
-    lib[3] = 2;
-    lib[4] = lib[5] = 1 << 16;
-    strcpy((char *)lib + 24, system);
-
+    if (dylib)
+        library(LC_ID_DYLIB, install_name, current_version, compatibility_version);
+    else
+        load_path(LC_LOAD_DYLINKER, "/usr/lib/dyld");
+    library(LC_LOAD_DYLIB, "/usr/lib/libSystem.B.dylib", 1 << 16, 1 << 16);
+    for (Object *o = objects; o; o = o->next)
+        if (o->library)
+            library(LC_LOAD_DYLIB, o->install_name, o->library->current,
+                    o->library->compatibility);
+    for (unsigned i = 0; i < nrpaths; i++)
+        load_path(LC_RPATH, rpaths[i]);
     unsigned *version = command(LC_VERSION_MIN_MACOSX, 16);
     version[2] = deployment;
     version[3] = 0x0e0400; /* SDK 14.4 */
+    if (dylib) return;
     Symbol *main = lookup("_main", 0);
-    if (!main->section || address(main) < BASE + header_end ||
-        address(main) >= BASE + text_end)
+    if (!main->section || address(main) < image_base + header_end ||
+        address(main) >= image_base + text_end)
         fail("entry point outside __TEXT", main->name);
     uint64_t *entry = command(LC_MAIN, 24);
-    entry[1] = address(main) - BASE;
+    entry[1] = address(main) - image_base;
 }
 
 static unsigned add_buffer(Buffer *b)
@@ -86,7 +117,7 @@ static void symbols(void)
     {
         for (Symbol *s = globals; s; s = s->next)
         {
-            if ((s->kind == IMPORT) != imports) continue;
+            if (s->hidden || (s->kind == IMPORT) != imports) continue;
             struct nlist n = {0};
             n.name = strings.size;
             string(&strings, s->name);
@@ -94,7 +125,7 @@ static void symbols(void)
             {
                 imported++;
                 n.type = N_EXT;
-                n.desc = 0x100 | (s->required ? 0 : N_WEAK_REF);
+                n.desc = (s->ordinal << 8) | (s->required ? 0 : N_WEAK_REF);
             }
             else
             {
@@ -116,6 +147,26 @@ static void symbols(void)
     dyn[7] = imported;
 }
 
+/* Hash the completed page table with the UUID field still zero.
+ * This gives a reproducible version-8 UUID without a second pass over
+ * the program. The UUID command is first, so only page zero changes. */
+static void identify(char *slots, unsigned length)
+{
+    char digest[HASH];
+    unsigned pos = 0;
+    sha256_start();
+    while (pos + 64 <= length)
+    {
+        sha256_block(slots + pos);
+        pos += 64;
+    }
+    sha256_finish(slots + pos, length, digest);
+    digest[6] = (digest[6] & 15) | 0x80;
+    digest[8] = (digest[8] & 63) | 0x80;
+    memcpy(image.data + sizeof(struct header) + sizeof(struct command), digest, 16);
+    hash_page(image.data, slots);
+}
+
 static void sign_image(unsigned limit, unsigned size)
 {
     unsigned *sig = command(LC_CODE_SIGNATURE, 16);
@@ -125,19 +176,23 @@ static void sign_image(unsigned limit, unsigned size)
     h->magic = MH_MAGIC_64;
     h->cpu = CPU_X86_64;
     h->subtype = 3;
-    h->type = MH_EXECUTE;
+    h->type = dylib ? MH_DYLIB : MH_EXECUTE;
     h->size = commands.size;
-    h->flags = MH_NOUNDEFS | MH_DYLDLINK | MH_TWOLEVEL | MH_PIE;
+    h->flags = MH_NOUNDEFS | MH_DYLDLINK | MH_TWOLEVEL |
+               (dylib ? MH_NO_REEXPORTED_DYLIBS : MH_PIE);
     if (commands.size + sizeof(*h) > header_end) fail("too many load commands", NULL);
     memcpy(h + 1, commands.data, commands.size);
 
     if (!init_sha256()) fail("out of memory", NULL);
-    char *slot = prepare_signature(image.data + limit, limit, text_end);
+    char *slots = prepare_signature(image.data + limit, limit, text_end);
+    char *slot = slots;
+    if (dylib) put_be(image.data + limit + DIRECTORY + 84, 0);
     for (unsigned pos = 0; pos < limit; pos += PAGE)
     {
         hash_page(image.data + pos, slot);
         slot += HASH;
     }
+    identify(slots, slot - slots);
 }
 
 static void publish(void)
@@ -165,20 +220,28 @@ void emit(void)
 {
     append(&image, NULL, data_end);
     relocate(image.data);
-    segment("__PAGEZERO", 0, BASE, 0, 0, 0);
-    segment("__TEXT", BASE, text_end, 0, text_end, 5);
-    segment("__DATA", BASE + text_end, vm_end - text_end, text_end, data_end - text_end,
-            3);
+    command(LC_UUID, 24);
+    if (!dylib) segment("__PAGEZERO", 0, image_base, 0, 0, 0);
+    segment("__TEXT", image_base, text_end, 0, text_end, 5);
+    segment("__DATA", image_base + text_end, vm_end - text_end, text_end,
+            data_end - text_end, 3);
 
-    /* The fourth segment covers all loader tables and the signature.
+    /* The final segment covers all loader tables and the signature.
      * Its length is only known after building those tables. */
     unsigned linkedit = commands.size;
-    segment("__LINKEDIT", BASE + vm_end, 0, data_end, 0, 1);
+    segment("__LINKEDIT", image_base + vm_end, 0, data_end, 0, 1);
     unsigned *info = command(LC_DYLD_INFO_ONLY, 48);
     info[2] = add_buffer(&rebase);
     info[3] = rebase.size;
     info[4] = add_buffer(&bind);
     info[5] = bind.size;
+    if (dylib)
+    {
+        Buffer trie = {0};
+        exports(&trie);
+        info[10] = add_buffer(&trie);
+        info[11] = trie.size;
+    }
     symbols();
     loader();
 

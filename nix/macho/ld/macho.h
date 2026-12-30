@@ -8,6 +8,8 @@
 #define CPU_X86_64 0x01000007
 #define MH_OBJECT 1
 #define MH_EXECUTE 2
+#define MH_DYLIB 6
+#define MH_NO_REEXPORTED_DYLIBS 0x100000
 #define MH_NOUNDEFS 1
 #define MH_DYLDLINK 4
 #define MH_TWOLEVEL 0x80
@@ -17,7 +19,10 @@
 #define LC_SYMTAB 2
 #define LC_DYSYMTAB 0xb
 #define LC_LOAD_DYLIB 0xc
+#define LC_ID_DYLIB 0xd
+#define LC_RPATH 0x8000001c
 #define LC_LOAD_DYLINKER 0xe
+#define LC_UUID 0x1b
 #define LC_CODE_SIGNATURE 0x1d
 #define LC_DYLD_INFO_ONLY 0x80000022
 #define LC_VERSION_MIN_MACOSX 0x24
@@ -34,6 +39,7 @@
 #define N_STAB 0xe0
 #define N_TYPE 0x0e
 #define N_EXT 1
+#define N_PEXT 0x10
 #define N_UNDF 0
 #define N_ABS 2
 #define N_SECT 0x0e
@@ -74,6 +80,11 @@ struct section
     char name[16], segment[16];
     uint64_t address, size;
     uint32_t offset, align, relocations, count, flags, reserved[3];
+};
+struct dylib_command
+{
+    struct command cmd;
+    uint32_t name, timestamp, current, compatibility;
 };
 struct symtab
 {

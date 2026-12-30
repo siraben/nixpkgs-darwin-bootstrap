@@ -5,7 +5,12 @@
 const char *program_name = "ld";
 const char *output_path = "a.out", *map_path, *sdk;
 unsigned deployment = 0x0a0800;
-int system_library;
+int system_library, dylib;
+uint64_t image_base = EXECUTABLE_BASE;
+const char *install_name;
+unsigned current_version = 0x10000, compatibility_version = 0x10000;
+const char **rpaths;
+unsigned nrpaths;
 
 /* Mach-O alignments are base-two exponents. */
 unsigned align_to(unsigned n, unsigned power)
@@ -60,7 +65,7 @@ static unsigned version(const char *s)
     {
         char *end;
         unsigned long part = strtoul(s, &end, 10);
-        if (end == s || part > 255) fail("bad deployment target", s);
+        if (end == s || part > (i ? 255 : 65535)) fail("bad deployment target", s);
         v |= part << (16 - 8 * i);
         if (!*end) return v;
         if (*end != '.') fail("bad deployment target", s);
@@ -70,8 +75,21 @@ static unsigned version(const char *s)
     return 0;
 }
 
+static int try_library(const char *dir, const char *name)
+{
+    char *path = join(dir, "/", name);
+    if (!access(path, R_OK))
+    {
+        add_file(path);
+        return 1;
+    }
+    free(path);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
+    rpaths = allocate(argc, sizeof(char *));
     const char **dirs = allocate(argc, sizeof(char *));
     int ndirs = 0;
     for (int i = 1; i < argc; i++)
@@ -88,6 +106,20 @@ int main(int argc, char **argv)
             add_file(a);
         else if (!strcmp(a, "-o"))
             output_path = argument(a, argv + ++i);
+        else if (!strcmp(a, "-dylib"))
+        {
+            dylib = 1;
+            image_base = 0;
+        }
+        else if (!strcmp(a, "-install_name") || !strcmp(a, "-dylib_install_name"))
+            install_name = argument(a, argv + ++i);
+        else if (!strcmp(a, "-current_version") || !strcmp(a, "-dylib_current_version"))
+            current_version = version(argument(a, argv + ++i));
+        else if (!strcmp(a, "-compatibility_version") ||
+                 !strcmp(a, "-dylib_compatibility_version"))
+            compatibility_version = version(argument(a, argv + ++i));
+        else if (!strcmp(a, "-rpath"))
+            rpaths[nrpaths++] = argument(a, argv + ++i);
         else if (!strcmp(a, "-map"))
             map_path = argument(a, argv + ++i);
         else if (!strcmp(a, "-syslibroot"))
@@ -114,25 +146,21 @@ int main(int argc, char **argv)
         }
         else if (!strncmp(a, "-l", 2))
         {
-            char *name = join("lib", a + 2, ".a");
+            char *archive = join("lib", a + 2, ".a");
+            char *shared = join("lib", a + 2, ".dylib");
             int j;
             for (j = 0; j < ndirs; j++)
-            {
-                char *path = join(dirs[j], "/", name);
-                if (access(path, R_OK) == 0)
-                {
-                    add_file(path);
+                if (try_library(dirs[j], shared) || try_library(dirs[j], archive))
                     break;
-                }
-                free(path);
-            }
-            if (j == ndirs) fail("library not found", name);
-            free(name);
+            if (j == ndirs) fail("library not found", a);
+            free(archive);
+            free(shared);
         }
         else if (strcmp(a, "-dynamic") && strcmp(a, "-adhoc_codesign") &&
                  strcmp(a, "-no_compact_unwind") && strcmp(a, "-pie"))
             fail("unsupported option", a);
     }
+    if (!install_name) install_name = output_path;
     resolve();
     layout();
     emit();

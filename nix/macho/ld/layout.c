@@ -107,7 +107,7 @@ static unsigned place(unsigned offset, const char *segment, int zeros, unsigned 
         offset = align_to(offset, h->align);
         if (h->size > LIMIT - offset) fail("image too large", NULL);
         out->index = ++*index;
-        h->address = BASE + offset;
+        h->address = image_base + offset;
         if (!zeros) h->offset = offset;
         offset += h->size;
     }
@@ -135,7 +135,7 @@ void layout(void)
     for (Output *out = sections; out; out = out->next)
         count++;
     if (count > 255) fail("too many sections", NULL);
-    header_end = align_to(1024 + count * sizeof(struct section), 12);
+    header_end = align_to(command_space() + count * sizeof(struct section), 12);
     text_end = align_to(place(header_end, "__TEXT", 0, &index), 12);
     data_end = align_to(place(text_end, "__DATA", 0, &index), 12);
     vm_end = align_to(place(data_end, "__DATA", 1, &index), 12);

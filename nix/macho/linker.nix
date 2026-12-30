@@ -11,6 +11,6 @@ stage1.stdenv.mkDerivation {
     cp ${./ld/macho.h} macho.h
     cp ${./ld/ld.h} ld.h
     "$CC" -I. ${./ld/main.c} ${./ld/input.c} ${./ld/resolve.c} ${./ld/tbd.c} \
-        ${./ld/layout.c} ${./ld/relocate.c} ${./ld/output.c} -o "$out/bin/ld"
+        ${./ld/layout.c} ${./ld/relocate.c} ${./ld/exports.c} ${./ld/output.c} -o "$out/bin/ld"
   '';
 }

@@ -88,7 +88,11 @@ void import_system(const char *path)
             else if (mac && symbols)
             {
                 Symbol *sym = lookup(name, 0);
-                if (sym && sym->kind == MISSING) sym->kind = IMPORT;
+                if (sym && sym->kind == MISSING)
+                {
+                    sym->kind = IMPORT;
+                    sym->ordinal = 1;
+                }
             }
         }
     }
