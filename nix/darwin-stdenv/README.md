@@ -143,6 +143,12 @@ second links against it. Give the Perl modules used by help2man that
 second interpreter too. Otherwise the module set builds a third Perl
 whose Configure script still calls the host shell and cat.
 
+Python 3.14 requests OpenSSL 3.5 by name. The Darwin tools ask for
+the default version, which is also 3.5 on the pinned Arm revision.
+Set [`no-docs`](../../docs/PERFORMANCE.md#installing-openssl-in-stage-1)
+on that version so both use the same build. Both OpenSSL builds
+in the bootstrap still run their upstream tests.
+
 The optional `--installed` check runs on the Mac after the build.
 It follows the bundle's store references to find helpers such as
 `libexec/coreutils/libstdbuf.so`. Every link must stay inside that set

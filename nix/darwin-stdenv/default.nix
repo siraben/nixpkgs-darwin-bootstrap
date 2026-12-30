@@ -9,6 +9,7 @@ let
   intel = system == "x86_64-darwin";
   source = seed.seed-sdk-source;
   llvmName = if system == "aarch64-darwin" then "llvmPackages_23" else "llvmPackages_21";
+  opensslName = if intel then "openssl_3_6" else "openssl_3_5";
   sdk = seed.seed-apple-sdk;
   headers = seed.seed-libcxx-headers;
   libcxxVersion =
@@ -101,6 +102,14 @@ let
                       });
                 }
                 // upstream.lib.optionalAttrs stage1 {
+                  # Only install the programs, headers and libraries here.
+                  # Python 3.14 asks for openssl_3_5 by name. Override the
+                  # versioned package so it shares OpenSSL with sigtool.
+                  ${opensslName} = super.${opensslName}.overrideAttrs (old: {
+                    configureFlags = old.configureFlags ++ [ "no-docs" ];
+                    outputs = upstream.lib.subtractLists [ "man" "doc" ] old.outputs;
+                  });
+
                   # Perl generates helpers before parsing -Dsh. Give Configure
                   # the same shell as the build, including for libxcrypt's Perl.
                   perl = ((original.perl or super.perl).override { self = self.perl; }).overrideAttrs (old: {

@@ -145,6 +145,20 @@ It excludes compiler construction and work on other packages.
 | Coreutils 9.12 | 329.91 |
 | GNU Hello 2.12.3 and its checks | 73.51 |
 
+### Installing OpenSSL in stage 1
+
+On the Arm pilot, OpenSSL 3.5.10 took 1,089.34 s. The build spent
+268 s compiling, 328 s testing, 96 s installing and 373 s in fixup.
+The last step compressed manuals and rewrote links. There were 6,513
+entries in the manual output and 907 in the documentation output.
+
+With [`no-docs` in stage 1](../nix/darwin-stdenv/default.nix), the
+same three-core build took 646.85 s. Both runs passed 4,486 tests in
+349 files. The library exports and imports matched. Of 142 headers,
+only `configuration.h` changed. It now defines `OPENSSL_NO_DOCS`.
+Concurrent work varied between runs. The later OpenSSL build still
+installs its documentation.
+
 ### LLVM target selection on 30 December 2026
 
 The [first linker](../nix/native/macho-only.patch) handles Mach-O on
