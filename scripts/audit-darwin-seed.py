@@ -114,7 +114,7 @@ EDGES = {
     XZ: {TOOLS, STAGE1, "hex0-raw", XZ_SOURCE},
     XZ_MINI: {TOOLS, STAGE1, XZ_SOURCE},
     EXTRA: {TOOLS, STAGE1, "darwin-stage0-tools", "coreutils-5.0.tar.gz"},
-    UNAME: {TOOLS, STAGE1, "coreutils-5.0.tar.gz"},
+    UNAME: {TOOLS, STAGE1, "darwin-stage0-tools", "coreutils-5.0.tar.gz"},
     TAR: {
         TOOLS,
         STAGE1,

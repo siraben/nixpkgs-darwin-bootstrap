@@ -1,6 +1,9 @@
 # CMake and config.guess query the running kernel before a full libc is
 # available. Build the GNU frontend against a local sys/utsname.h.
 { stage1 }:
+let
+  seed = import ../stage0 { system = "x86_64-darwin"; };
+in
 stage1.stdenv.mkDerivation {
   pname = "darwin-seed-uname";
   version = "5.0";
@@ -15,6 +18,7 @@ stage1.stdenv.mkDerivation {
     cp ${./config.h} config.h
     cp ${./utsname.h} sys/utsname.h
     cp ${./uname.c} darwin.c
+    ${seed.tools}/bin/boot-patch -s ${./processor.patch}
 
     "$CC" -I. -Ilib -DHAVE_CONFIG_H "-DVERSION=\"$version\"" \
         src/uname.c darwin.c \
@@ -23,5 +27,6 @@ stage1.stdenv.mkDerivation {
 
     test "$("$out/bin/uname")" = Darwin
     test "$("$out/bin/uname" -m)" = x86_64
+    test "$("$out/bin/uname" -p)" = i386
   '';
 }

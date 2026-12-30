@@ -1,0 +1,13 @@
+--- src/uname.c
++++ src/uname.c
+@@ -248,5 +248,9 @@
+       }
+ #endif
+-#ifdef UNAME_PROCESSOR
++#if defined __i386__ || defined __x86_64__
++      /* Apple's uname reports the processor family. config.guess uses
++         the compiler's __LP64__ to choose i386 or x86_64.  */
++      element = "i386";
++#elif defined UNAME_PROCESSOR
+       if (element == unknown)
+ 	{
