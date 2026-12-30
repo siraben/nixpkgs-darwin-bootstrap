@@ -20,7 +20,7 @@ stage1.stdenv.mkDerivation {
     cd "$root"
     ${seed.tools}/bin/boot-patch -p1 < ${./as/seed.patch}
     ${seed.tools}/bin/boot-patch -p1 < ${./as/deployment.patch}
-    ${seed.tools}/bin/boot-patch -p1 < ${./as/movq.patch}
+    ${seed.tools}/bin/boot-patch -p1 < ${./as/opcodes.patch}
     compat=$PWD/compat
     mkdir -p "$compat"/{mach,stuff}
     cp ${./as/include/libc.h} "$compat/libc.h"

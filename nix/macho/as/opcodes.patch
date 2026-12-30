@@ -11,3 +11,11 @@
  {"movq",     2, 0xf30f7e,X,CpuSSE2,NoSuf|IgnoreSize|Modrm, { RegXMM|LLongMem, RegXMM, 0 } },
  {"movq",     2, 0x660fd6,X,CpuSSE2,NoSuf|IgnoreSize|Modrm, { RegXMM, RegXMM|LLongMem, 0 } },
  {"movq",   2,	0x88, X, Cpu64,	 NoSuf|D|W|Modrm|Size64,{ Reg64, Reg64|AnyMem, 0 } },
+@@ -1438,4 +1442,7 @@
+ {"swapgs",   0, 0x0f01, 0xf8, Cpu64,	NoSuf|ImmExt,		{ 0, 0, 0} },
+ {"rdtscp",   0, 0x0f01, 0xf9, CpuSledgehammer,NoSuf|ImmExt,	{ 0, 0, 0} },
++
++/* Query enabled processor state in LLVM's CPU dispatch code.  */
++{"xgetbv",   0, 0x0f01, 0xd0, Cpu64, NoSuf|ImmExt, { 0, 0, 0 } },
+ 
+ /* VIA PadLock extensions.  */
