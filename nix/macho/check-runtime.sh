@@ -45,3 +45,24 @@ EOF_CXX
 grep -Fq 'libgcc.a(_divdi3.o)' unwind.map
 grep -Fq 'libgcc.a(unwind-dw2-fde-darwin.o)' unwind.map
 ./unwind
+
+# Resolve a function through a stub and its data through the GOT. Both
+# accesses must refer to the same variable after dyld slides the library.
+cat > shared.c << 'EOF_C'
+int value = 41;
+int *address = &value;
+int read_value(void) { return *address; }
+EOF_C
+cat > client.c << 'EOF_C'
+extern int value;
+extern int read_value(void);
+int main(void)
+{
+    if (read_value() != 41) return 1;
+    value++;
+    return read_value() != 42;
+}
+EOF_C
+"$out/bin/gcc" -fPIC -dynamiclib -install_name @rpath/libvalue.dylib shared.c -o libvalue.dylib
+"$out/bin/gcc" client.c -L. -lvalue -Wl,-rpath,@loader_path -o client
+./client
