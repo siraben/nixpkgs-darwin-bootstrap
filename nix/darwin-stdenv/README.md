@@ -79,11 +79,14 @@ build_seed() {
 build_seed gcc46
 build_seed gcc10
 build_seed llvm
+scripts/inspect-darwin-stdenv.py --system "$system" --verify-store llvm
 
 # On Apple silicon, set system=aarch64-darwin here to build the Arm payload.
 build_seed runtimes
 build_seed file-tools
 build_seed bootstrap-tools
+build_seed bootstrap-unpack
+scripts/inspect-darwin-stdenv.py --system "$system" --verify-store bundle
 build_seed stage1-stdenv
 build_seed stage1-check
 scripts/inspect-darwin-stdenv.py --system "$system" --installed
@@ -101,6 +104,16 @@ needs only the X86 and AArch64 backends. Stage 3 restores the full set
 of LLVM targets. Stage 4 uses that compiler to rebuild the remaining
 tools. See the [complete list of steps](../../scripts/darwin-stdenv-stages.txt) and the
 [verification record](../../docs/STATUS.md) for what has run.
+
+Run the optional `--verify-store` checks while the intermediate outputs
+are still available. The compiler can run after Nix has collected its
+build tools. Auditing its construction also needs those tools and the
+source archives. For each ordinary build, the local Nix database must
+record the expected derivation and mark the result as locally trusted.
+Two fetchers may have supplied the same fixed output. In that case the
+bytes must still match the selected hash. Finally, `nix store verify`
+checks the contents of every output against the database. This check
+relies on the local Nix installation and its records.
 
 The [same program](check.nix) exercises the stage 1, stage 2 and
 final compilers. An archive holds two objects. A C function uses

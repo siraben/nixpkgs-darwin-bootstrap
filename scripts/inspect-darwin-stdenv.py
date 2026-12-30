@@ -2,6 +2,8 @@
 """Compare Darwin build plans and optionally check an installed toolchain."""
 
 import argparse
+import base64
+import hashlib
 import json
 import os
 import re
@@ -328,6 +330,62 @@ def compare(plan, stock, experiment, system="x86_64-darwin"):
     }
 
 
+def file_hash(path):
+    """Flat source hashes cover the file, without its Nix archive header."""
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return "sha256-" + base64.b64encode(digest.digest()).decode()
+
+
+def verify_store(graph, selected, checkpoint):
+    """Verify the seed derivations, including tools that left no runtime references."""
+    bundle = graph[Path(selected["bundle"]).name]
+    if checkpoint == "llvm":
+        compiler = bundle["env"]["llvm"]
+        (key,) = (k for k in inputs(bundle) if graph[k]["env"]["out"] == compiler)
+        nodes = closure(graph, key)
+    else:
+        nodes = closure(graph, selected["bundle"]) | closure(graph, selected["unpack"])
+
+    paths = {}
+    for key in sorted(nodes):
+        drv = graph[key]
+        check(set(drv["outputs"]) == {"out"}, f"expected a single seed output: {key}")
+        path = drv["env"]["out"]
+        check(path not in paths, f"two seed recipes produce {path}")
+        paths[path] = key
+    missing = [p for p in paths if not Path(p).exists()]
+    check(not missing, f"missing build outputs ({len(missing)}): {missing[:5]}")
+    info = nix("path-info", "--json", "--json-format", "1", *paths)
+    fixed = 0
+    for path, key in paths.items():
+        output = graph[key]["outputs"]["out"]
+        record = info[path]
+        if "hash" not in output:
+            check(record["deriver"] == str(STORE / key), f"wrong builder for {path}")
+            check(record["ultimate"], f"no local build recorded for {path}")
+            continue
+
+        # Two recipes can fetch the same fixed output. Compare its bytes
+        # with the selected recipe even if Nix recorded another producer.
+        if output["method"] == "flat":
+            actual = file_hash(path)
+        else:
+            check(output["method"] == "nar", f"unknown hash method for {path}")
+            actual = record["narHash"]
+        check(actual == output["hash"], f"fixed output differs: {path}")
+        fixed += 1
+
+    # Recompute the archive hashes that the local database reports.
+    subprocess.run(
+        ["nix", "store", "verify", "--offline", "--option", "substitute", "false", *paths],
+        check=True,
+    )
+    return {"through": checkpoint, "localBuilds": len(paths) - fixed, "fixedOutputs": fixed}
+
+
 def inspect_archives(bundle, tools, lib, archives):
     """Check the libraries selected by Clang and the Darwin wrappers."""
     (resource,) = (lib / "clang").iterdir()
@@ -467,6 +525,11 @@ if __name__ == "__main__":
         "--system", choices=("x86_64-darwin", "aarch64-darwin"), default="x86_64-darwin"
     )
     parser.add_argument(
+        "--verify-store",
+        choices=("llvm", "bundle"),
+        help="verify all stored inputs through LLVM or through the bundle and unpacker",
+    )
+    parser.add_argument(
         "--installed", action="store_true", help="also verify the built payload and stage 1 program"
     )
     parser.add_argument(
@@ -479,6 +542,9 @@ if __name__ == "__main__":
         plan = nix("eval", "--json", "--no-write-lock-file", f".#lib.{plan_name}")
         experiment = graph(plan["experiment"])
         result = compare(plan, graph(plan["stock"]), experiment, system)
+        if args.verify_store:
+            result["store"] = verify_store(experiment, plan["selected"], args.verify_store)
+            result["validation"] = "Evaluated the seven stages and verified the stored seed inputs."
         if args.installed:
             bundle = experiment[Path(plan["selected"]["bundle"]).name]["env"]
             output = nix(
