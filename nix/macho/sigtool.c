@@ -123,6 +123,9 @@ static struct signature *layout(int fd, struct header *h, unsigned size,
             {
                 if (*text || s->offset || !s->filesize) fail("invalid __TEXT");
                 *text = s;
+                /* A library that only re-exports symbols can have no
+                 * sections. Its header must still fit inside __TEXT. */
+                if (h->type == MH_DYLIB && !s->count) first = s->filesize;
                 struct section *sec = (void *)(s + 1);
                 for (unsigned j = 0; j < s->count; ++j)
                 {

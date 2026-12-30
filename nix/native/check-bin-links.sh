@@ -18,12 +18,19 @@ ar rc libanswer.a answer.o
 ranlib -t libanswer.a
 ld -dylib -all_load libanswer.a -lSystem -headerpad_max_install_names \
     -install_name @rpath/old.dylib -o libanswer.dylib
+
+# Like Apple's libiconv, publish a symbol from another library.
+# Give the client only the public library so a lost re-export fails.
+ld -dylib -reexport_library libanswer.dylib -lSystem -headerpad_max_install_names \
+    -install_name @loader_path/libpublic.dylib -o libpublic.dylib
 install_name_tool -id @loader_path/libanswer.dylib libanswer.dylib
+install_name_tool libpublic.dylib -change @rpath/old.dylib @loader_path/libanswer.dylib
+strip -S libpublic.dylib
 
 echo 'int answer(void); int main(void) { return answer() != 42; }' > main.c
-clang -isysroot "$SDKROOT" main.c libanswer.dylib -o main
+clang -isysroot "$SDKROOT" main.c libpublic.dylib -o main
 strip -S -o stripped main
-for file in libanswer.dylib stripped; do
+for file in libanswer.dylib libpublic.dylib stripped; do
     lipo "$file" -verify_arch "$arch"
     codesign -f -s - "$file"
     otool -l "$file" > commands

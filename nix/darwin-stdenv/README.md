@@ -156,6 +156,14 @@ Each rule combines assembly with at most one C file. The
 input order and assembles the result once. The assembler preserves
 the private symbols needed by the final linker.
 
+Apple's libiconv re-exports libcharset. After installation, the build
+changes the library path in `LC_REEXPORT_DYLIB` and strips the file.
+Both operations go through [LLVM's Mach-O writer](../native/reexport-dylib.patch).
+The [link test](../native/check-bin-links.sh) puts the only function
+in a second library. The first library has no code of its own, so the
+writer and signer must keep its header mapped even without sections.
+The client links against the first library alone.
+
 ## Which library supplies a conversion?
 
 Clang can turn a cast from `float` to `_Float16` into a call to
