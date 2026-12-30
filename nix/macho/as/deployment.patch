@@ -1,0 +1,109 @@
+--- a/as/as.c
++++ b/as/as.c
+@@ -110,4 +110,5 @@
+ char **envp)
+ {
++    static const char minimum[] = "-mmacosx-version-min=";
+     int	work_argc;	/* variable copy of argc */
+     char **work_argv;	/* variable copy of argv */
+@@ -179,4 +180,9 @@
+ 		debug_type = DEBUG_DWARF2;
+ 		*work_argv = NULL; /* NULL means 'not a file-name' */
++		continue;
++	    }
++	    if(strncmp(arg, minimum, sizeof(minimum) - 1) == 0){
++		set_macosx_version_min(arg + sizeof(minimum) - 1);
++		*work_argv = NULL;
+ 		continue;
+ 	    }
+@@ -825,8 +831,4 @@
+ 	    as_fatal("-g can't be specified if -n is specified");
+ 
+-#if defined(I386) || defined(ARM)
+-	as_warn("%s: this system assembler is deprecated. Please migrate to "
+-		"the clang integrated assembler (`as -q').", progname);
+-#endif
+ 	/*
+ 	 * If we haven't seen a -force_cpusubtype_ALL or an -arch flag for a
+--- a/as/write_object.c
++++ b/as/write_object.c
+@@ -84,4 +84,53 @@
+ #define RELOC_PAIR		ARM_RELOC_PAIR
+ #endif
++
++/*
++ * GCC 10 passes the deployment target to the assembler.  A relocatable
++ * object records the minimum OS, leaving the SDK version to the linker.
++ * macOS 10.14 introduced LC_BUILD_VERSION.
++ */
++static union {
++    struct load_command command;
++    struct version_min_command legacy;
++    struct build_version_command current;
++} deployment;
++
++void
++set_macosx_version_min(const char *version)
++{
++    const char *p = version;
++    uint32_t part[3] = {0, 0, 0};
++    uint32_t packed;
++    int i;
++
++    if (deployment.command.cmdsize)
++        as_fatal("multiple -mmacosx-version-min options");
++    for (i = 0; i < 3; i++) {
++        if (*p < '0' || *p > '9')
++            as_fatal("invalid macOS version: %s", version);
++        do {
++            part[i] = 10 * part[i] + (*p++ - '0');
++            if (part[i] > (i ? 255 : 65535))
++                as_fatal("invalid macOS version: %s", version);
++        } while (*p >= '0' && *p <= '9');
++        if (*p == '\0')
++            break;
++        if (*p++ != '.' || i == 2)
++            as_fatal("invalid macOS version: %s", version);
++    }
++    if (!part[0])
++        as_fatal("invalid macOS version: %s", version);
++    packed = (part[0] << 16) | (part[1] << 8) | part[2];
++    if (packed < 0x000a0e00) {
++        deployment.legacy.cmd = LC_VERSION_MIN_MACOSX;
++        deployment.legacy.cmdsize = sizeof(deployment.legacy);
++        deployment.legacy.version = packed;
++    } else {
++        deployment.current.cmd = LC_BUILD_VERSION;
++        deployment.current.cmdsize = sizeof(deployment.current);
++        deployment.current.platform = PLATFORM_MACOS;
++        deployment.current.minos = packed;
++    }
++}
+ 
+ /*
+@@ -215,4 +264,8 @@
+ 	header.ncmds = 0;
+ 	header.sizeofcmds = 0;
++	if(deployment.command.cmdsize){
++	    header.ncmds++;
++	    header.sizeofcmds += deployment.command.cmdsize;
++	}
+ 	if(nsects != 0){
+ 	    header.ncmds += 1;
+@@ -405,4 +458,9 @@
+ 		   sizeof(section_t));
+ 	    offset += sizeof(section_t);
++	}
++
++	if(deployment.command.cmdsize){
++	    memcpy(output_addr + offset, &deployment, deployment.command.cmdsize);
++	    offset += deployment.command.cmdsize;
+ 	}
+ 
+--- a/as/write_object.h
++++ b/as/write_object.h
+@@ -1,2 +1,4 @@
++extern void set_macosx_version_min(const char *version);
++
+ extern void write_object(
+     char *out_file_name);
