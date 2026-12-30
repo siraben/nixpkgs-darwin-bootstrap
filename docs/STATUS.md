@@ -63,6 +63,14 @@ can pass before its last compiler has been built.
   stripping. Both versions of [llvm-lipo](../nix/native/lipo-archives.patch)
   combined and separated Intel and Arm compiler-rt archives without
   changing either archive. We repeated the comparison with cctools.
+* **Runtime dependencies.** We repeated both pilot handoffs with
+  the Mach-O-only LLD. Each bundle retained 21 store paths and each
+  unpacker retained 17, counting the output itself. A file tool with
+  an extra link to the SDK caused Nix to reject both outputs.
+  The only temporary build paths in the earlier pilots came from
+  `jq --build-configuration`. Recording just the feature switches
+  removed them. Nix reproduced both jq binaries with one build job
+  after building them with two.
 * **Intel packages.** An earlier stage 1 environment supplied with the
   new LLD and GNU tools built GMP, Coreutils, GNU libiconv and GNU
   Hello. GMP passed 199 tests and skipped `t-addaddmul`. Hello 2.12.3
@@ -76,8 +84,12 @@ can pass before its last compiler has been built.
 * **Source checks.** Both package graphs exclude the stock downloads.
   We verified the hashes of 200 distinct downloads for the later
   stages. The audit also checked 261 direct file inputs on Intel and
-  248 on Arm. Nix verified the prepared Intel sources, including
-  LLVM 21, against the hashes in Nixpkgs.
+  248 on Arm. Nix verified the prepared sources, including LLVM 21
+  on Intel and LLVM 23 on Arm, against the hashes in Nixpkgs.
+* **Downstream plans.** On both systems, GNU Hello from
+  [the final package set](../nix/darwin-stdenv/README.md#using-the-final-package-set)
+  and a separate recipe using `callPackage` selected the same final
+  stdenv as the audit. These were evaluations with building disabled.
 * **Still to verify.** Repeat both handoffs with every compiler built
   inside Nix. Build through the final Darwin stdenv and check its
   closure. The default flake still uses Nixpkgs' bootstrap files.
