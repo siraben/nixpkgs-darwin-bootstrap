@@ -55,6 +55,9 @@
         // {
           default = packages.gcc-latest-strict;
         }
+        // nixpkgs.lib.optionalAttrs (system == "x86_64-darwin") {
+          seed-bzip2 = (import ./nix/darwin-seed.nix { nixpkgs = nixpkgs-intel.outPath; }).bzip2;
+        }
         // nixpkgs.lib.optionalAttrs (system == "aarch64-darwin") {
           native-hex0 = native.raw;
           native-hex1 = native.hex1;
