@@ -47,7 +47,7 @@ PACKAGES = (
     "seed-libcxx-headers",
 )
 
-ARM_PACKAGES = ("seed-compiler-rt", "seed-runtimes", "seed-llvm")
+ARM_PACKAGES = ("seed-compiler-rt", "seed-runtimes", "seed-llvm", "seed-bash", "seed-sigtool")
 UNPACK = "darwin-seed-unpack"
 TOOLS = "bootstrap-tools"
 STAGE0 = "bootstrap-stage0-stdenv-darwin"
@@ -74,6 +74,8 @@ LLVM_SOURCE = "darwin-seed-llvm-source-21.1.8"
 LLVM = "darwin-seed-llvm-21.1.8"
 COMPILER_RT = "darwin-seed-compiler-rt-21.1.8"
 RUNTIMES = "darwin-seed-runtimes-21.1.8"
+ARM_BASH = "darwin-seed-bash-arm64-5.3.20"
+ARM_SIGN = "darwin-seed-sigtool-arm64"
 ARM_LLVM = "darwin-seed-llvm-arm64-21.1.8"
 ARM_COMPILER_RT = "arm64-" + COMPILER_RT
 ARM_RUNTIMES = "arm64-" + RUNTIMES
@@ -124,6 +126,7 @@ SOURCES = {
 }
 NATIVE = {TOOLS, STAGE1, AS, LD, NM, GCC10, PREPARED, FIND, UNAME}
 CLANG = {TOOLS, STAGE1, LLVM, LLVM_SOURCE, CMAKE, PREPARED}
+ARM_C = {TOOLS, STAGE1, LLVM, PREPARED, ARM_COMPILER_RT, NATIVE_TOOLS}
 WRAPPERS = {TOOLS, WRAPPER_ENV, NATIVE_TOOLS, PREPARED, "expand-response-params"}
 EDGES = {
     UNPACK: {
@@ -168,6 +171,8 @@ EDGES = {
     BUNDLE_UNPACK: {TOOLS, STAGE1, NATIVE_TOOLS},
     COMPILER_RT: CLANG,
     ARM_COMPILER_RT: CLANG,
+    ARM_BASH: {*ARM_C, "bash-5.3.tar.gz", *seed["BASH_PATCHES"]},
+    ARM_SIGN: ARM_C,
     ARM_LLVM: {*CLANG, PYTHON, UNAME, ARM_COMPILER_RT, ARM_RUNTIMES},
     ARM_RUNTIMES: {*CLANG, PYTHON, UNAME, ARM_COMPILER_RT},
     RUNTIMES: {*CLANG, PYTHON, UNAME, COMPILER_RT},
@@ -375,6 +380,8 @@ def audit(drvs):
             LLVM_SOURCE,
             COMPILER_RT,
             ARM_COMPILER_RT,
+            ARM_BASH,
+            ARM_SIGN,
             READER,
             SDK,
             CXX_HEADERS,
@@ -404,6 +411,11 @@ def audit(drvs):
     ):
         check(env(builtins)["arch"] == env(runtimes)["arch"] == arch, f"wrong {arch} target")
         check(env(runtimes)["compilerRT"] == out(builtins), f"wrong {arch} builtins")
+    for name in (ARM_BASH, ARM_SIGN):
+        check(
+            env(name)["darwinArch"] == "arm64" and env(name)["compilerRT"] == out(ARM_COMPILER_RT),
+            f"wrong arm64 C toolchain for {name}",
+        )
     check(
         env(ARM_LLVM)["arch"] == "arm64"
         and env(ARM_LLVM)["compilerRT"] == out(ARM_COMPILER_RT)

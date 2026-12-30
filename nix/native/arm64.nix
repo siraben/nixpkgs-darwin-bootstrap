@@ -4,9 +4,15 @@
 let
   lib = import (nixpkgs + "/lib");
   early = import ../darwin-seed-stage1.nix { inherit nixpkgs; };
+  target = lib.systems.elaborate "aarch64-darwin";
+  tools = import ./tools.nix {
+    inherit (early) stdenv;
+    inherit seed target;
+    compilerRT = runtime.compiler-rt;
+  };
   runtime = import ./runtimes.nix {
     inherit (early) stdenv;
-    target = lib.systems.elaborate "aarch64-darwin";
+    inherit target;
     sdk = seed.seed-apple-sdk;
     llvmSource = seed.seed-llvm-source;
     llvm = seed.seed-llvm;
@@ -30,6 +36,8 @@ let
   };
 in
 {
+  seed-bash = tools.bash;
+  seed-sigtool = tools.sigtool;
   seed-llvm = llvm;
   seed-compiler-rt = runtime.compiler-rt;
   seed-runtimes = runtime.runtimes;
