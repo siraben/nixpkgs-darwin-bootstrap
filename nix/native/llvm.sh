@@ -6,20 +6,37 @@ set -eu -o pipefail
 : "${src:?}" "${version:?}" "${out:?}" "${NIX_BUILD_CORES:?}"
 export PYTHONDONTWRITEBYTECODE=1
 major=${version%%.*}
+arch=${arch:-x86_64}
 
-# The seed assembler predates the optional AVX implementations. Avoid
-# dead stripping until LLD can do it. Neither changes the target ISAs.
+# The seed assembler predates LLVM's optional AVX implementations.
+# Only the first linker needs to omit dead stripping.
+no_dead_strip=ON
+if [[ $arch == arm64 ]]; then
+    no_dead_strip=OFF
+    : "${compilerRT:?}" "${cxxRuntime:?}"
+    # Let the first Clang see one complete runtime for the new architecture.
+    # Its builtin headers work on both targets, but each has its own archives.
+    resource=$PWD/resource
+    mkdir "$resource"
+    ln -s "$("$CC" -print-resource-dir)/include" "$resource/"
+    ln -s "$compilerRT/lib" "$resource/"
+    export CFLAGS="-resource-dir=$resource -arch $arch -ffile-prefix-map=$src=."
+    export ASMFLAGS="$CFLAGS"
+    export CXXFLAGS="$CFLAGS -nostdinc++ -isystem $cxxRuntime/include/c++/v1"
+    export LDFLAGS="-L$cxxRuntime/lib -Wl,-dead_strip"
+fi
+
 cmake -S "$src/llvm" -B build -G 'Unix Makefiles' \
     -DCMAKE_INSTALL_PREFIX="$out" -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_C_FLAGS_RELEASE="-O1 -g0 -DNDEBUG" \
     -DCMAKE_CXX_FLAGS_RELEASE="-O1 -g0 -DNDEBUG" \
     -DCMAKE_FIND_USE_CMAKE_SYSTEM_PATH=OFF -DCMAKE_OSX_SYSROOT="$SDKROOT" \
-    -DCMAKE_OSX_ARCHITECTURES=x86_64 -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET" \
+    -DCMAKE_OSX_ARCHITECTURES="$arch" -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET" \
     -DCMAKE_AR="$AR" -DCMAKE_RANLIB="$RANLIB" -DCMAKE_NM="$NM" -DCMAKE_LINKER="$LD" \
     -DPython3_EXECUTABLE="$(type -P python3)" \
     -DLLVM_ENABLE_PROJECTS='clang;lld' -DLLVM_TARGETS_TO_BUILD='X86;AArch64' \
-    -DLLVM_HOST_TRIPLE=x86_64-apple-darwin -DLLVM_DEFAULT_TARGET_TRIPLE=x86_64-apple-darwin \
-    -DLLVM_NO_DEAD_STRIP=ON -DLLVM_DISABLE_ASSEMBLY_FILES=ON \
+    -DLLVM_HOST_TRIPLE="$arch-apple-darwin" -DLLVM_DEFAULT_TARGET_TRIPLE="$arch-apple-darwin" \
+    -DLLVM_NO_DEAD_STRIP="$no_dead_strip" -DLLVM_DISABLE_ASSEMBLY_FILES=ON \
     -DLLVM_ENABLE_ZSTD=OFF -DLLVM_ENABLE_ZLIB=OFF -DLLVM_ENABLE_LIBXML2=OFF \
     -DLLVM_ENABLE_LIBEDIT=OFF -DLLVM_ENABLE_FFI=OFF -DLLVM_ENABLE_BINDINGS=OFF \
     -DLLVM_ENABLE_PLUGINS=OFF -DLLVM_ENABLE_THREADS=ON -DLLVM_INCLUDE_UTILS=OFF \
@@ -32,7 +49,8 @@ cmake -S "$src/llvm" -B build -G 'Unix Makefiles' \
 
 cd build
 tools=(llvm-readtapi llvm-ar llvm-libtool-darwin llvm-lipo llvm-nm llvm-objcopy
-    llvm-objdump llvm-size llvm-strings llvm-cxxfilt llvm-dwarfdump llvm-symbolizer dsymutil)
+    llvm-objdump llvm-size llvm-strings llvm-cxxfilt llvm-profdata
+    llvm-dwarfdump llvm-symbolizer dsymutil)
 make -j"$NIX_BUILD_CORES" clang lld clang-resource-headers "${tools[@]}"
 
 # Use the command name to select each tool's Darwin frontend.
@@ -51,11 +69,11 @@ cp lib/libLLVM*.a "$out/lib/"
     ln -s llvm-symbolizer llvm-addr2line
 )
 
-# The C runtime is still to come. Link only against the SDK, and verify
-# that LLD embedded a signature before launching the first Clang output.
+# Link a first program using only the SDK and our new tools. Confirm
+# the compiler's default target and the linker's signature before launch.
 export PATH="$out/bin:$PATH"
-llvm-readtapi --extract --arch=x86_64 "$SDKROOT/usr/lib/libSystem.tbd" -o system.tbd
-grep -q 'x86_64-macos' system.tbd
+llvm-readtapi --extract --arch="$arch" "$SDKROOT/usr/lib/libSystem.tbd" -o system.tbd
+grep -q "$arch-macos" system.tbd
 cat > answer.c << 'EOF_C'
 #include <stddef.h>
 int answer(void) { return 42; }
@@ -64,6 +82,8 @@ echo 'int answer(void); int main(void) { return answer() != 42; }' > main.c
 clang -isysroot "$SDKROOT" -c answer.c -o answer.o
 llvm-ar rcs libanswer.a answer.o
 clang -isysroot "$SDKROOT" -nostdlib main.c libanswer.a -lSystem -o answer
+llvm-otool -hv answer > header
+grep -iq "$arch" header
 llvm-otool -l answer > commands
 grep -q LC_CODE_SIGNATURE commands
 ./answer

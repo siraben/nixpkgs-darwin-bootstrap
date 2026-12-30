@@ -16,7 +16,7 @@ let
     llvm
     cmake
   ];
-  buildRuntime =
+  buildWithClang =
     {
       pname,
       script,
@@ -43,7 +43,7 @@ let
         '';
       }
     );
-  compiler-rt = buildRuntime {
+  compiler-rt = buildWithClang {
     pname = "compiler-rt";
     script = ./compiler-rt.sh;
     env = {
@@ -51,7 +51,7 @@ let
       allowedReferences = [ ];
     };
   };
-  runtimes = buildRuntime {
+  runtimes = buildWithClang {
     pname = "runtimes";
     script = ./runtimes.sh;
     extra = [
@@ -65,5 +65,5 @@ let
   };
 in
 {
-  inherit compiler-rt runtimes;
+  inherit buildWithClang compiler-rt runtimes;
 }

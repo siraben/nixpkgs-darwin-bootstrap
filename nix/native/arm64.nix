@@ -14,8 +14,23 @@ let
     python = seed.seed-python;
     uname = seed.seed-uname;
   };
+  # LLVM builds TableGen for the new machine and runs it immediately.
+  # These executables and the resulting compiler link to the arm64 libc++.
+  llvm = runtime.buildWithClang {
+    pname = "llvm-arm64";
+    script = ./llvm.sh;
+    extra = [
+      seed.seed-python
+      seed.seed-uname
+    ];
+    env = {
+      compilerRT = runtime.compiler-rt;
+      cxxRuntime = runtime.runtimes;
+    };
+  };
 in
 {
+  seed-llvm = llvm;
   seed-compiler-rt = runtime.compiler-rt;
   seed-runtimes = runtime.runtimes;
 }

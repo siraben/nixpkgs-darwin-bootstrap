@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the opt-in Intel stdenv and its arm64 runtimes. No builders are started."""
+"""Check the opt-in Intel stdenv and its arm64 toolchain. No builders are started."""
 
 import argparse
 import hashlib
@@ -47,7 +47,7 @@ PACKAGES = (
     "seed-libcxx-headers",
 )
 
-ARM_PACKAGES = ("seed-compiler-rt", "seed-runtimes")
+ARM_PACKAGES = ("seed-compiler-rt", "seed-runtimes", "seed-llvm")
 UNPACK = "darwin-seed-unpack"
 TOOLS = "bootstrap-tools"
 STAGE0 = "bootstrap-stage0-stdenv-darwin"
@@ -74,6 +74,7 @@ LLVM_SOURCE = "darwin-seed-llvm-source-21.1.8"
 LLVM = "darwin-seed-llvm-21.1.8"
 COMPILER_RT = "darwin-seed-compiler-rt-21.1.8"
 RUNTIMES = "darwin-seed-runtimes-21.1.8"
+ARM_LLVM = "darwin-seed-llvm-arm64-21.1.8"
 ARM_COMPILER_RT = "arm64-" + COMPILER_RT
 ARM_RUNTIMES = "arm64-" + RUNTIMES
 CMAKE = "darwin-seed-cmake-4.1.6"
@@ -167,6 +168,7 @@ EDGES = {
     BUNDLE_UNPACK: {TOOLS, STAGE1, NATIVE_TOOLS},
     COMPILER_RT: CLANG,
     ARM_COMPILER_RT: CLANG,
+    ARM_LLVM: {*CLANG, PYTHON, UNAME, ARM_COMPILER_RT, ARM_RUNTIMES},
     ARM_RUNTIMES: {*CLANG, PYTHON, UNAME, ARM_COMPILER_RT},
     RUNTIMES: {*CLANG, PYTHON, UNAME, COMPILER_RT},
     LLVM: {*NATIVE, CMAKE, PYTHON, LLVM_SOURCE},
@@ -402,6 +404,12 @@ def audit(drvs):
     ):
         check(env(builtins)["arch"] == env(runtimes)["arch"] == arch, f"wrong {arch} target")
         check(env(runtimes)["compilerRT"] == out(builtins), f"wrong {arch} builtins")
+    check(
+        env(ARM_LLVM)["arch"] == "arm64"
+        and env(ARM_LLVM)["compilerRT"] == out(ARM_COMPILER_RT)
+        and env(ARM_LLVM)["cxxRuntime"] == out(ARM_RUNTIMES),
+        "native Clang requires arm64 runtime libraries",
+    )
     check(
         drvs[paths[TOOLS]]["args"]
         == [out(UNPACK) + "/bootstrap-tools-unpack.sh", out("darwin-stage0-cc")],
