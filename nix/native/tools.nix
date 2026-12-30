@@ -1,45 +1,64 @@
-# The seed's Clang can target arm64 before we have an arm64 compiler.
-# Configure tests run on the build Mac, including those for the new shell.
+# Use the first Clang for both targets. Configure runs the target's
+# programs on the build Mac, starting with a full Bash.
 {
+  nixpkgs,
   stdenv,
   seed,
   target,
   compilerRT,
 }:
 let
-  inherit (seed) seed-llvm seed-apple-sdk;
-  inherit (seed.seed-bootstrap-tools) tools;
-  inherit (import ../stage0 { }) bash;
+  inherit (seed) seed-llvm seed-apple-sdk seed-build-tools;
+  inherit (target) darwinArch;
+  source = (import ../stage0 { }).bash;
   build =
     attrs:
     stdenv.mkDerivation (
       attrs
       // {
-        inherit compilerRT;
-        inherit (target) darwinArch;
+        inherit compilerRT darwinArch;
+        triple = "${target.parsed.cpu.name}-apple-darwin";
         llvm = seed-llvm;
         SDKROOT = seed-apple-sdk.sdkroot;
         MACOSX_DEPLOYMENT_TARGET = target.darwinMinVersion;
         allowedReferences = attrs.allowedReferences or [ ];
         buildCommand = ''
-          export PATH="${seed-llvm}/bin:${tools}/bin"
+          export PATH="${seed-llvm}/bin:${seed-build-tools}/bin"
           source ${./tools.sh}
           ${attrs.buildCommand}
         '';
       }
     );
+  bash = build {
+    pname = "darwin-seed-bash-${darwinArch}";
+    version = "5.3.${toString (builtins.length source.releases)}";
+    inherit (source) src releases;
+    buildCommand = "source ${./bash.sh}";
+  };
+  gnu = import ./gnu.nix {
+    inherit
+      nixpkgs
+      seed
+      target
+      build
+      bash
+      ;
+  };
 in
 {
-  inherit build;
-  bash = build {
-    pname = "darwin-seed-bash-${target.darwinArch}";
-    version = "5.3.${toString (builtins.length bash.releases)}";
-    inherit (bash) src releases;
-    buildCommand = "source ${./bash.sh}";
+  inherit bash;
+  inherit (gnu) coreutils xz;
+
+  files = stdenv.mkDerivation {
+    name = "darwin-seed-tools-${darwinArch}";
+    inherit darwinArch;
+    inputs = [ bash ] ++ builtins.attrValues gnu;
+    llvm = seed-llvm;
+    buildCommand = "source ${./gnu-tools.sh}";
   };
 
   sigtool = build {
-    name = "darwin-seed-sigtool-${target.darwinArch}";
+    name = "darwin-seed-sigtool-${darwinArch}";
     inherit (seed.seed-sigtool) buildCommand;
   };
 }

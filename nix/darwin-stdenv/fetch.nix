@@ -1,7 +1,7 @@
 # Keep Nixpkgs' fixed output names and hashes. Nix can fetch a file
 # directly when its hash covers the download. For a tree or an edited
 # patch, check the transport bytes and the final result separately.
-{ stdenv, xz }:
+{ stdenv }:
 let
   inherit (import ./sources.nix) pins download;
 
@@ -39,7 +39,7 @@ let
     allowedReferences = [ ];
     buildCommand = ''
       set -o pipefail
-      ${xz}/bin/xz -dc "$src" | tar xf - debian/patches
+      xz -dc "$src" | tar xf - debian/patches
       mv debian/patches "$out"
     '';
   };

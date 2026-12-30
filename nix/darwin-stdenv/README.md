@@ -30,10 +30,14 @@ already knows where every program lives.
    The first Clang emits arm64 code. Its integrated assembler handles
    the assembly files. LLD links each program against the Arm libraries
    from step 5. The new TableGen programs run during the LLVM build.
-   Build [Bash and the signer](../native/tools.nix), then use that Bash
-   to build [the GNU tools](../native/gnu.sh). Check them with only
-   [their own programs](../native/gnu-tools.sh) on PATH.
-7. [Install the tools](../native/bundle.sh) and pass them to the [same
+   Rebuild the signing tool for Arm as well.
+7. On both targets, use the first Clang to build [Bash](../native/tools.nix)
+   and [the GNU tools](../native/gnu.sh). The older utilities were enough
+   to build GCC. Nixpkgs also needs `install -t` for Darwin headers,
+   `sed -E` for Python and `diff --strip-trailing-cr` for LLVM. Exercise
+   those commands with only [the new programs](../native/gnu-tools.sh)
+   on PATH.
+8. [Install the tools](../native/bundle.sh) and pass them to the [same
    Darwin stages](default.nix) as the pinned Nixpkgs. Nixpkgs builds
    its response-file helper with the new Clang and wraps the compiler.
 
@@ -70,6 +74,7 @@ build_seed llvm
 
 # On Apple silicon, set system=aarch64-darwin here to build the Arm payload.
 build_seed runtimes
+build_seed file-tools
 build_seed bootstrap-tools
 build_seed stage1-stdenv
 build_seed stage1-check
@@ -136,7 +141,7 @@ stages of the corresponding Nixpkgs revision.
 
 | Target | Stock derivations | With seed tools | Stock fixed outputs with the same path, hash and mode |
 | --- | ---: | ---: | ---: |
-| Intel | 505 | 633 | 142 of 153 |
+| Intel | 505 | 657 | 142 of 153 |
 | Apple silicon | 516 | 676 | 158 of 169 |
 
 On each target, 11 fixed outputs change. They supply the stock bootstrap

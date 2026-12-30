@@ -14,6 +14,9 @@ seed-llvm-source
 seed-llvm
 seed-compiler-rt
 seed-runtimes
+seed-bash
+seed-coreutils
+seed-file-tools
 seed-bootstrap-unpack
 seed-bootstrap-tools
 seed-stage1-stdenv

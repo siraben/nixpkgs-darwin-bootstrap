@@ -34,7 +34,6 @@ let
           # back from this stage so a fetch cannot depend on a later one.
           fetch = import ./fetch.nix {
             stdenv = if stage0 then stdenv else (upstream.lib.last (stages prev)).stdenv;
-            xz = seed.seed-xz;
           };
         in
         if stdenv.name == "stdenv-darwin" then

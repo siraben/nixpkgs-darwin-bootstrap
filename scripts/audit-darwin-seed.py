@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the opt-in Intel stdenv and its arm64 toolchain. No builders are started."""
+"""Check the opt-in Intel and Arm toolchains. No builders are started."""
 
 import argparse
 import hashlib
@@ -40,6 +40,9 @@ PACKAGES = (
     "seed-llvm",
     "seed-compiler-rt",
     "seed-runtimes",
+    "seed-bash",
+    "seed-coreutils",
+    "seed-file-tools",
     "seed-bootstrap-tools",
     "seed-bootstrap-unpack",
     "seed-sdk-source",
@@ -86,7 +89,6 @@ LLVM_SOURCE = "darwin-seed-llvm-source-21.1.8"
 LLVM = "darwin-seed-llvm-21.1.8"
 COMPILER_RT = "darwin-seed-compiler-rt-21.1.8"
 RUNTIMES = "darwin-seed-runtimes-21.1.8"
-ARM_BASH = "darwin-seed-bash-arm64-5.3.20"
 ARM_SIGN = "darwin-seed-sigtool-arm64"
 ARM_LLVM = "darwin-seed-llvm-arm64-21.1.8"
 ARM_COMPILER_RT = "arm64-" + COMPILER_RT
@@ -109,25 +111,25 @@ BUNDLE = "darwin-seed-bootstrap-tools"
 BUNDLE_UNPACK = "darwin-seed-bootstrap-unpack"
 ARM_BUNDLE = "arm64-" + BUNDLE
 ARM_UNPACK = "arm64-" + BUNDLE_UNPACK
+FILES = "darwin-seed-tools-x86_64"
 ARM_FILES = "darwin-seed-tools-arm64"
-ARM_COREUTILS = "darwin-seed-coreutils-arm64-9.11"
-ARM_PROGRAMS = {
-    ARM_COREUTILS: "coreutils-9.11.tar.xz",
-    "darwin-seed-bzip2-arm64-1.0.8": "bzip2-1.0.8.tar.gz",
-    "darwin-seed-diffutils-arm64-3.12": "diffutils-3.12.tar.xz",
-    "darwin-seed-findutils-arm64-4.10.0": "findutils-4.10.0.tar.xz",
-    "darwin-seed-gawk-arm64-5.4.1": "gawk-5.4.1.tar.xz",
-    "darwin-seed-gnugrep-arm64-3.12": "grep-3.12.tar.xz",
-    "darwin-seed-gnumake-arm64-4.4.1": "make-4.4.1.tar.gz",
-    "darwin-seed-gnused-arm64-4.10": "sed-4.10.tar.xz",
-    "darwin-seed-gnutar-arm64-1.35": "tar-1.35.tar.xz",
-    "darwin-seed-gzip-arm64-1.14": "gzip-1.14.tar.xz",
-    "darwin-seed-jq-arm64-1.8.2": "jq-1.8.2.tar.gz",
-    "darwin-seed-patch-arm64-2.8.1": "patch-2.8.1.tar.xz",
-    "darwin-seed-xz-arm64-5.8.4": "xz-5.8.4.tar.xz",
+GNU_SOURCES = {
+    "coreutils": "coreutils-9.11.tar.xz",
+    "bzip2": "bzip2-1.0.8.tar.gz",
+    "diffutils": "diffutils-3.12.tar.xz",
+    "findutils": "findutils-4.10.0.tar.xz",
+    "gawk": "gawk-5.4.1.tar.xz",
+    "gnugrep": "grep-3.12.tar.xz",
+    "gnumake": "make-4.4.1.tar.gz",
+    "gnused": "sed-4.10.tar.xz",
+    "gnutar": "tar-1.35.tar.xz",
+    "gzip": "gzip-1.14.tar.xz",
+    "jq": "jq-1.8.2.tar.gz",
+    "patch": "patch-2.8.1.tar.xz",
+    "xz": "xz-5.8.4.tar.xz",
 }
 # diff invokes pr. xargs uses echo when given no command.
-USE_COREUTILS = {"darwin-seed-diffutils-arm64-3.12", "darwin-seed-findutils-arm64-4.10.0"}
+USE_COREUTILS = {"diffutils", "findutils"}
 NATIVE_TOOLS = "darwin-seed-native-tools"
 BINTOOLS = "darwin-seed-bintools-1010.6"
 WRAPPER_ENV = "darwin-seed-wrapper-stdenv"
@@ -147,7 +149,7 @@ SOURCES = {
     "patch-2.8.1.tar.xz": None,
     **{
         archive: f"https://mirrors.kernel.org/gnu/{archive.split('-')[0]}/{archive}"
-        for archive in ARM_PROGRAMS.values()
+        for archive in GNU_SOURCES.values()
         if archive.endswith(".tar.xz") and not archive.startswith(("patch-", "xz-"))
     },
     "jq-1.8.2.tar.gz": None,
@@ -166,8 +168,35 @@ SOURCES = {
 }
 NATIVE = {TOOLS, STAGE1, AS, LD, NM, GCC10, PREPARED, FIND, UNAME}
 CLANG = {TOOLS, STAGE1, LLVM, LLVM_SOURCE, CMAKE, PREPARED}
-ARM_C = {TOOLS, STAGE1, LLVM, PREPARED, ARM_COMPILER_RT, NATIVE_TOOLS}
+NATIVE_C = {TOOLS, STAGE1, LLVM, PREPARED, NATIVE_TOOLS}
 WRAPPERS = {TOOLS, WRAPPER_ENV, NATIVE_TOOLS, PREPARED, "expand-response-params"}
+
+
+def bash_package(arch):
+    return f"darwin-seed-bash-{arch}-5.3.20"
+
+
+def program(arch, tool):
+    version = GNU_SOURCES[tool].split(".tar.")[0].split("-")[-1]
+    return f"darwin-seed-{tool}-{arch}-{version}"
+
+
+def file_tools(arch, builtins, files):
+    compiler = {*NATIVE_C, builtins}
+    bash = bash_package(arch)
+    programs = {program(arch, tool) for tool in GNU_SOURCES}
+    edges = {
+        bash: {*compiler, "bash-5.3.tar.gz", *seed["BASH_PATCHES"]},
+        files: {TOOLS, STAGE1, LLVM, bash, *programs},
+    }
+    for tool, source in GNU_SOURCES.items():
+        parents = {*compiler, bash, source}
+        if tool in USE_COREUTILS:
+            parents.add(program(arch, "coreutils"))
+        edges[program(arch, tool)] = parents
+    return edges
+
+
 EDGES = {
     UNPACK: {
         "darwin-stage0-" + tool
@@ -207,17 +236,13 @@ EDGES = {
     NATIVE_ENV: {TOOLS, NATIVE_TOOLS, LOCALE, BINTOOLS, CC_WRAPPER},
     "darwin-seed-wrapper-check": {TOOLS, NATIVE_ENV, PREPARED},
     "which-2.23": {TOOLS, NATIVE_ENV, "which-2.23.tar.gz"},
-    BUNDLE: {TOOLS, STAGE1, NATIVE_TOOLS, SIGN, LLVM, RUNTIMES, COMPILER_RT, PREPARED},
-    BUNDLE_UNPACK: {TOOLS, STAGE1, NATIVE_TOOLS},
+    **file_tools("x86_64", COMPILER_RT, FILES),
+    **file_tools("arm64", ARM_COMPILER_RT, ARM_FILES),
+    BUNDLE: {TOOLS, STAGE1, FILES, SIGN, LLVM, RUNTIMES, COMPILER_RT, PREPARED},
+    BUNDLE_UNPACK: {TOOLS, STAGE1, FILES},
     COMPILER_RT: CLANG,
     ARM_COMPILER_RT: CLANG,
-    ARM_BASH: {*ARM_C, "bash-5.3.tar.gz", *seed["BASH_PATCHES"]},
-    ARM_SIGN: ARM_C,
-    **{
-        tool: {*ARM_C, ARM_BASH, source} | ({ARM_COREUTILS} if tool in USE_COREUTILS else set())
-        for tool, source in ARM_PROGRAMS.items()
-    },
-    ARM_FILES: {TOOLS, STAGE1, LLVM, ARM_BASH, *ARM_PROGRAMS},
+    ARM_SIGN: {*NATIVE_C, ARM_COMPILER_RT},
     ARM_BUNDLE: {
         TOOLS,
         STAGE1,
@@ -441,7 +466,8 @@ def audit(drvs):
             LLVM_SOURCE,
             COMPILER_RT,
             ARM_COMPILER_RT,
-            ARM_BASH,
+            bash_package("arm64"),
+            bash_package("x86_64"),
             ARM_SIGN,
             READER,
             SDK,
@@ -477,14 +503,20 @@ def audit(drvs):
     ):
         check(env(builtins)["arch"] == env(runtimes)["arch"] == arch, f"wrong {arch} target")
         check(env(runtimes)["compilerRT"] == out(builtins), f"wrong {arch} builtins")
-    for name in ARM_PROGRAMS:
-        allowed = {"out", out(ARM_COREUTILS)} if name in USE_COREUTILS else {"out"}
-        check(set(env(name)["allowedReferences"].split()) == allowed, f"references for {name}")
-    for name in (ARM_BASH, ARM_SIGN, *ARM_PROGRAMS):
-        check(
-            env(name)["darwinArch"] == "arm64" and env(name)["compilerRT"] == out(ARM_COMPILER_RT),
-            f"wrong arm64 C toolchain for {name}",
-        )
+        for tool in GNU_SOURCES:
+            name = program(arch, tool)
+            allowed = {"out"}
+            if tool in USE_COREUTILS:
+                allowed.add(out(program(arch, "coreutils")))
+            check(set(env(name)["allowedReferences"].split()) == allowed, f"references for {name}")
+        programs = [bash_package(arch)] + [program(arch, tool) for tool in GNU_SOURCES]
+        if arch == "arm64":
+            programs.append(ARM_SIGN)
+        for name in programs:
+            check(
+                env(name)["darwinArch"] == arch and env(name)["compilerRT"] == out(builtins),
+                f"wrong {arch} C toolchain for {name}",
+            )
     check(
         env(ARM_LLVM)["arch"] == "arm64"
         and env(ARM_LLVM)["compilerRT"] == out(ARM_COMPILER_RT)

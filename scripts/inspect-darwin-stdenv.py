@@ -144,7 +144,7 @@ def compare(plan, stock, experiment, system="x86_64-darwin"):
     programs = {
         "llvm": only(f"darwin-seed-llvm{suffix}-21.1.8"),
         "signer": only(f"darwin-seed-sigtool{suffix}"),
-        "tools": only("darwin-seed-tools-arm64" if arm else "darwin-seed-native-tools"),
+        "tools": only(f"darwin-seed-tools-{arch}"),
         "runtimes": only("darwin-seed-runtimes-21.1.8"),
         "compilerRT": only("darwin-seed-compiler-rt-21.1.8"),
     }

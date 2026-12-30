@@ -1,13 +1,13 @@
 # shellcheck shell=bash
-# Assemble a native PATH before handing the first arm64 builder to Nix.
+# Assemble a native PATH before handing the first builder to Nix.
 set -eu -o pipefail
-: "${inputs:?}" "${out:?}" "${llvm:?}"
+: "${darwinArch:?}" "${inputs:?}" "${out:?}" "${llvm:?}"
 mkdir -p "$out/bin"
 for package in $inputs; do
     ln -s "$package"/bin/* "$out/bin/"
     for program in "$package"/bin/* "$package"/libexec/coreutils/libstdbuf.so; do
         if [[ ! -f $program || -L $program ]]; then continue; fi
-        "$llvm/bin/llvm-lipo" "$program" -verify_arch arm64
+        "$llvm/bin/llvm-lipo" "$program" -verify_arch "$darwinArch"
         "$llvm/bin/llvm-otool" -l "$program" > commands
         grep -q LC_CODE_SIGNATURE commands
     done
@@ -43,6 +43,12 @@ tar cf - example | gzip -n > release.tar.gz
 mv example original
 gunzip -c release.tar.gz | tar xf -
 diff -r original example
+
+# Darwin headers, Python and LLVM use these GNU options during bootstrap.
+install -Dm644 -t headers "original/run me"
+sed -E -i 's/(echo) 42/\1 43/' "headers/run me"
+printf '#!%s\r\necho 43\r\n' "$SHELL" > expected
+diff --strip-trailing-cr expected "headers/run me"
 find example -type f -print0 | xargs -0 -n1 test -x
 test "$("example/run me")" = 42
 printf 'hello\n' | PATH='' "$out/bin/xargs" > actual

@@ -2,7 +2,7 @@
 # Use the release Makefiles. Ask for generated headers before compiling
 # individual programs so we can leave the documentation tools for later.
 set -eu -o pipefail
-: "${src:?}" "${version:?}" "${tool:?}" "${out:?}" "${NIX_BUILD_CORES:?}"
+: "${triple:?}" "${darwinArch:?}" "${src:?}" "${version:?}" "${tool:?}" "${out:?}" "${NIX_BUILD_CORES:?}"
 export SHELL="$BASH" CONFIG_SHELL="$BASH"
 mkdir -p source "$out/bin"
 cd source
@@ -18,7 +18,7 @@ done
 
 configure() {
     "$BASH" ./configure --prefix="$out" --disable-dependency-tracking \
-        --build=aarch64-apple-darwin --host=aarch64-apple-darwin "$@"
+        --build="$triple" --host="$triple" "$@"
 }
 build() {
     make -j"$NIX_BUILD_CORES" SHELL="$BASH" "$@"
@@ -30,7 +30,7 @@ case "$tool" in
             --enable-install-program=kill,uptime --enable-single-binary=symlinks
         # libstdbuf may finish before ginstall points to a linked binary.
         build INSTALL=install install-exec
-        test "$("$out/bin/uname" -m)" = arm64
+        test "$("$out/bin/uname" -m)" = "$darwinArch"
         printf 'a,1\0b,2\0' | "$out/bin/cut" -zd, -f2 > fields
         printf '1\0002\000' | cmp - fields
         ;;

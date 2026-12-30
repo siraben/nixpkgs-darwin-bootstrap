@@ -7,12 +7,8 @@ let
   target = lib.systems.elaborate "aarch64-darwin";
   tools = import ./tools.nix {
     inherit (early) stdenv;
-    inherit seed target;
-    compilerRT = runtime.compiler-rt;
-  };
-  gnu = import ./gnu.nix {
     inherit nixpkgs seed target;
-    inherit (tools) build bash;
+    compilerRT = runtime.compiler-rt;
   };
   runtime = import ./runtimes.nix {
     inherit (early) stdenv;
@@ -38,12 +34,6 @@ let
       cxxRuntime = runtime.runtimes;
     };
   };
-  files = early.stdenv.mkDerivation {
-    name = "darwin-seed-tools-arm64";
-    inputs = [ tools.bash ] ++ builtins.attrValues gnu;
-    llvm = seed.seed-llvm;
-    buildCommand = "source ${./gnu-tools.sh}";
-  };
   packages = {
     inherit (seed) seed-sdk-source seed-apple-sdk;
     seed-libcxx-headers = import ../darwin-sdk/libcxx.nix {
@@ -52,9 +42,9 @@ let
       version = "27.0";
     };
     seed-bash = tools.bash;
-    seed-coreutils = gnu.coreutils;
-    seed-xz = gnu.xz;
-    seed-file-tools = files;
+    seed-coreutils = tools.coreutils;
+    seed-xz = tools.xz;
+    seed-file-tools = tools.files;
     seed-sigtool = tools.sigtool;
     seed-llvm = llvm;
     seed-compiler-rt = runtime.compiler-rt;
@@ -62,7 +52,7 @@ let
   };
   bootstrapFiles = import ./bootstrap-files.nix {
     inherit target packages;
-    tools = files;
+    tools = tools.files;
     stage1 = early;
   };
 in

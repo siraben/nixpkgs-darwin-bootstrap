@@ -73,6 +73,10 @@ let
     seed-llvm-source = llvmSource;
     seed-llvm = native.llvm;
     seed-compiler-rt = native.compiler-rt;
+    seed-build-tools = wrapped.tools;
+    seed-bash = programs.bash;
+    seed-coreutils = programs.coreutils;
+    seed-file-tools = programs.files;
     seed-runtimes = native.runtimes;
     seed-sdk-source = source;
     seed-libcxx-headers = import ./darwin-sdk/libcxx.nix {
@@ -82,9 +86,16 @@ let
     seed-apple-sdk = sdk;
   };
   wrapped = import ./macho/native-stdenv.nix { inherit nixpkgs stage1 packages; };
+  programs = import ./native/tools.nix {
+    inherit nixpkgs;
+    inherit (stage1) stdenv;
+    seed = packages;
+    target = stage1.stdenv.hostPlatform;
+    compilerRT = native.compiler-rt;
+  };
   bootstrapFiles = import ./native/bootstrap-files.nix {
     inherit stage1 packages;
-    inherit (wrapped) tools;
+    tools = programs.files;
   };
 in
 packages
