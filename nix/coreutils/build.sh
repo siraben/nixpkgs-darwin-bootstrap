@@ -48,12 +48,13 @@ rm src/dircolors.h
 # Keep the upstream program list and use the C compilation rule from
 # Make. The Darwin headers supply the constants for errno, char and
 # locale categories. Some library files never include config.h.
-# GCC invokes env when testing depcomp, even with an explicit shell.
-sed 's/^COREUTILS = /COREUTILS = env /' "$makefile" > coreutils.mk
+cp "$makefile" coreutils.mk
 cat > bootstrap.mk << 'EOF'
 # The bootstrap libc provides dirfd. Omit the fallback that returns -1.
 # Set this before Make reads the archive prerequisites.
 override LIB_OBJECTS = $(patsubst %,$(LIB_DIR)/%.o,$(filter-out dirfd,$(LIB_SRC)))
+# GCC invokes env when testing depcomp, even with an explicit shell.
+override BINARIES = $(addprefix $(SRC_DIR)/,env $(COREUTILS))
 include coreutils.mk
 CC = tcc-darwin-cc
 AR = boot-ar
