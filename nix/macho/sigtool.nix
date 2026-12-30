@@ -28,8 +28,8 @@ stage1.stdenv.mkDerivation {
     checkRequiresSignature check/sigtool
     signIfRequired check/sigtool
     check/sigtool --file "$out/bin/sigtool" check-requires-signature
-    cp check/sigtool first
-    sign check/sigtool
-    cmp first check/sigtool
+    cp check/sigtool check/sigtool.new
+    "$out/bin/codesign" -f -i sigtool -s - check/sigtool.new
+    cmp check/sigtool check/sigtool.new
   '';
 }

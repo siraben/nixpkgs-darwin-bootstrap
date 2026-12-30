@@ -192,13 +192,13 @@ static void copy_pages(int input, int output, struct header *h, unsigned size,
     }
 }
 
-static void process(int fd, struct header *h, unsigned size, unsigned mode, int check)
+static void process(int fd, struct header *h, unsigned size, unsigned mode,
+                    const char *id)
 {
     struct segment *text = NULL, *linkedit = NULL;
     struct signature *sig = layout(fd, h, size, &text, &linkedit);
-    if (check) return;
+    if (!id) return;
     unsigned limit = sig->offset, pages = (limit + PAGE - 1) / PAGE;
-    const char *id = name(path);
     unsigned hashes = (CD_HEADER + strlen(id) + 1 + 15) & ~15u;
     if (hashes < SLOTS) hashes = SLOTS;
     unsigned length = hashes + pages * HASH;
@@ -222,7 +222,7 @@ static void process(int fd, struct header *h, unsigned size, unsigned mode, int 
 
     /* Publish a fresh inode only after the complete signature is on disk.
      * The kernel may already have cached the installed program's pages. */
-    unsigned prefix = id - path;
+    unsigned prefix = name(path) - path;
     char *tmp = malloc(prefix + sizeof ".sigtool.XXXXXX");
     if (!tmp) fail("out of memory");
     memcpy(tmp, path, prefix);
@@ -239,8 +239,9 @@ static void process(int fd, struct header *h, unsigned size, unsigned mode, int 
 int main(int argc, char **argv)
 {
     int check = !strcmp(name(argv[0]), "sigtool");
+    const char *id = NULL;
     const char *usage = check ? "sigtool --file FILE check-requires-signature"
-                              : "codesign -f -s - FILE";
+                              : "codesign -f [-i IDENTIFIER] -s - FILE";
     if (argc == 2 && (!strcmp(argv[1], "--help") || !strcmp(argv[1], "-h")))
     {
         puts(usage);
@@ -249,9 +250,15 @@ int main(int argc, char **argv)
     if (check && argc == 4 && !strcmp(argv[1], "--file") &&
         !strcmp(argv[3], "check-requires-signature"))
         path = argv[2];
-    else if (!check && argc == 5 && !strcmp(argv[1], "-f") && !strcmp(argv[2], "-s") &&
-             !strcmp(argv[3], "-"))
-        path = argv[4];
+    else if (!check && (argc == 5 || argc == 7) && !strcmp(argv[1], "-f") &&
+             (argc == 5 || !strcmp(argv[2], "-i")) && !strcmp(argv[argc - 3], "-s") &&
+             !strcmp(argv[argc - 2], "-"))
+    {
+        /* The Nixpkgs unpacker signs FILE.new with FILE's final basename. */
+        path = argv[argc - 1];
+        id = argc == 7 ? argv[3] : name(path);
+        if (!*id || strlen(id) > 255) fail("invalid identifier");
+    }
     else
     {
         fprintf(stderr, "usage: %s\n", usage);
@@ -288,6 +295,6 @@ int main(int argc, char **argv)
     if (!h) fail("out of memory");
     *h = head;
     read_all(fd, h + 1, head.size);
-    process(fd, h, size, st.st_mode, check);
+    process(fd, h, size, st.st_mode, id);
     return 0;
 }
