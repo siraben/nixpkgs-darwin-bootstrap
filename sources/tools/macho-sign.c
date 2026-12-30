@@ -11,9 +11,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-#include "sha256.h"
+#include "code-directory.h"
 
-#define PAGE 4096
 #define HEADER 32
 #define SEGMENT 25
 #define SIGNATURE 29
@@ -40,15 +39,6 @@ void put_le(char *p, unsigned value)
     p[1] = value >> 8;
     p[2] = value >> 16;
     p[3] = value >> 24;
-}
-
-void hash_page(char *page, char *digest)
-{
-    sha256_start();
-    int offset;
-    for (offset = 0; offset < PAGE; offset = offset + 64)
-        sha256_block(page + offset);
-    sha256_finish(page, PAGE, digest);
 }
 
 /* Only accept our two thin executable layouts. Both start with
@@ -129,38 +119,6 @@ int prepare_header(char *page, int limit, int blob_size)
     put_le(linkedit + 36, 0);
     put_le(linkedit + 48, blob_size);
     return text;
-}
-
-/* One SuperBlob entry points to a version 0x20400 CodeDirectory.
- * Its 88-byte header and 16-byte identifier precede the page hashes. */
-#define DIRECTORY 20
-#define SLOTS 104
-
-char *prepare_signature(char *blob, int limit, int text)
-{
-    int pages = limit / PAGE;
-    int length = SLOTS + (pages * HASH);
-    put_be(blob, 0xfade0cc0);
-    put_be(blob + 4, DIRECTORY + length);
-    put_be(blob + 8, 1);
-    put_be(blob + 16, DIRECTORY);
-
-    char *cd = blob + DIRECTORY;
-    put_be(cd, 0xfade0c02);
-    put_be(cd + 4, length);
-    put_be(cd + 8, 0x20400);
-    put_be(cd + 12, 0x20002); /* CS_ADHOC | CS_LINKER_SIGNED */
-    put_be(cd + 16, SLOTS);
-    put_be(cd + 20, 88);
-    put_be(cd + 28, pages);
-    put_be(cd + 32, limit);
-    cd[36] = HASH;
-    cd[37] = 2; /* SHA-256 */
-    cd[39] = 12;
-    put_be(cd + 76, text);
-    put_be(cd + 84, 1); /* main executable */
-    memcpy(cd + 88, "darwin-stage0", 13);
-    return cd + SLOTS;
 }
 
 /* Most of an early executable is zero-filled address space. Hash
