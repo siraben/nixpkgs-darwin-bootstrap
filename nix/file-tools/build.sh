@@ -34,6 +34,8 @@ EOF
 
 (
     cd tar-1.12
+    # Git archives split longer names across two USTAR fields.
+    boot-patch -s "${ustar:?}"
     rm lib/getdate.c
     byacc -o lib/getdate.c lib/getdate.y
     # getgrgid looks up a single group. It needs no enumeration cursor.

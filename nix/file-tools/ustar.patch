@@ -1,0 +1,57 @@
+--- src/list.c
++++ src/list.c
+@@ -270,6 +270,32 @@
+     assign_string (&save_name, NULL);
+ }
+ 
++/* USTAR stores long paths as a prefix and a name.  Both fields can be
++   full, with no trailing NUL.  Old GNU headers use the prefix bytes for
++   other purposes and record long names in a preceding member.  */
++static void
++read_member_names (struct posix_header *header, char *long_name, char *long_link)
++{
++  char name[sizeof header->prefix + 1 + sizeof header->name + 1];
++  char linkname[sizeof header->linkname + 1];
++  size_t n = 0;
++
++  if (memcmp (header->magic, TMAGIC, TMAGLEN) == 0 && header->prefix[0])
++    {
++      memcpy (name, header->prefix, sizeof header->prefix);
++      name[sizeof header->prefix] = '\0';
++      n = strlen (name);
++      name[n++] = '/';
++    }
++  memcpy (name + n, header->name, sizeof header->name);
++  name[n + sizeof header->name] = '\0';
++  memcpy (linkname, header->linkname, sizeof header->linkname);
++  linkname[sizeof header->linkname] = '\0';
++
++  assign_string (&current_file_name, long_name ? long_name : name);
++  assign_string (&current_link_name, long_link ? long_link : linkname);
++}
++
+ /*-----------------------------------------------------------------------.
+ | Read a block that's supposed to be a header block.  Return its address |
+ | in "current_header", and if it is good, the file's size in             |
+@@ -359,7 +385,6 @@
+       else
+ 	current_stat.st_size = from_oct (1 + 12, header->header.size);
+ 
+-      header->header.name[NAME_FIELD_SIZE - 1] = '\0';
+       if (header->header.typeflag == GNUTYPE_LONGNAME
+ 	  || header->header.typeflag == GNUTYPE_LONGLINK)
+ 	{
+@@ -395,12 +420,7 @@
+ 	}
+       else
+ 	{
+-	  assign_string (&current_file_name,
+-			 (next_long_name ? next_long_name
+-			  : current_header->header.name));
+-	  assign_string (&current_link_name,
+-			 (next_long_link ? next_long_link
+-			  : current_header->header.linkname));
++	  read_member_names (&header->header, next_long_name, next_long_link);
+ 	  next_long_link = next_long_name = 0;
+ 	  return HEADER_SUCCESS;
+ 	}

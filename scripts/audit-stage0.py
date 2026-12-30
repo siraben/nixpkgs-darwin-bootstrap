@@ -66,7 +66,10 @@ PACKAGE_FILES = {
             "nix/patches/coreutils-hash-no-float.patch",
         ),
     },
-    FILE_TOOLS: {"script": ("nix/file-tools/build.sh",)},
+    FILE_TOOLS: {
+        "script": ("nix/file-tools/build.sh",),
+        "ustar": ("nix/file-tools/ustar.patch",),
+    },
     BYACC: {"script": ("nix/byacc/build.sh",)},
     BASH: {
         "script": ("nix/bash/build.sh",),

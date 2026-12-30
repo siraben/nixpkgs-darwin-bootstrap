@@ -17,5 +17,6 @@ derivation {
   tools = text-tools;
   diffutils = archives."diffutils-2.7.tar.gz";
   gzip = archives."gzip-1.2.4.tar.gz";
+  ustar = ./ustar.patch;
   tar = archives."tar-1.12.tar.gz";
 }
