@@ -64,6 +64,7 @@ PACKAGE_FILES = {
         "darwinPatches": (
             "nix/patches/coreutils-touch.patch",
             "nix/patches/coreutils-hash-no-float.patch",
+            "nix/patches/coreutils-env.patch",
         ),
     },
     FILE_TOOLS: {

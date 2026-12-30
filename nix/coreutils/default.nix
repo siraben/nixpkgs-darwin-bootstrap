@@ -17,5 +17,6 @@ derivation {
   darwinPatches = [
     ../patches/coreutils-touch.patch
     ../patches/coreutils-hash-no-float.patch
+    ../patches/coreutils-env.patch
   ];
 }

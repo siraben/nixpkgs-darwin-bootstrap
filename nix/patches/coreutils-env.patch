@@ -1,0 +1,22 @@
+--- src/env.c
++++ src/env.c
+@@ -182,5 +182,18 @@
+   while ((optc = getopt_long (argc, argv, "+iu:", longopts, NULL)) != -1)
+     if (optc == 'u')
+-      putenv (optarg);		/* Requires GNU putenv. */
++      {
++        /* POSIX putenv expects NAME=VALUE. Remove NAME explicitly
++           instead of relying on the GNU extension for bare names. */
++        char **from = environ;
++        char **to = from;
++        size_t n = strlen (optarg);
++        while (*from)
++          {
++            if (strncmp (*from, optarg, n) || (*from)[n] != '=')
++              *to++ = *from;
++            from++;
++          }
++        *to = NULL;
++      }
+ 
+   if (optind != argc && !strcmp (argv[optind], "-"))
