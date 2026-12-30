@@ -102,10 +102,15 @@ case "$tool" in
         ;;
     jq)
         printf '#!%s\necho %s\n' "$BASH" "$version" > scripts/version
-        configure --disable-nls --disable-shared --disable-decnum --with-oniguruma=no
-        build src/builtin.inc src/config_opts.inc src/version.h
+        options=(--disable-nls --disable-shared --disable-decnum --with-oniguruma=no)
+        configure "${options[@]}"
+        # config.status also records the temporary compiler and build directory.
+        # Keep just the feature choices for jq --build-configuration.
+        printf '#define JQ_CONFIG "%s"\n' "${options[*]}" > src/config_opts.inc
+        build src/builtin.inc src/version.h
         build jq
         cp jq "$out/bin/"
+        test "$("$out/bin/jq" --build-configuration)" = "${options[*]}"
         ;;
     xz)
         configure --disable-nls --disable-shared --disable-scripts --disable-xzdec \
