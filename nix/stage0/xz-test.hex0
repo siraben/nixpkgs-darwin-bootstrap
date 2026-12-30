@@ -1,0 +1,6 @@
+# printf 'Darwin\n%.0s' {1..8} | xz --threads=1 --check=none --lzma2=dict=8MiB
+fd377a585a00 0000 ff12d941  # XZ header
+0200210116000000 742fe5a3  # LZMA2 with an 8 MiB dictionary
+e00037000e5d0022184a47a59a792ef36c6d1400 00000000
+00012238 954b36af          # One index record
+06729e7a 01000000 0000595a # Stream footer
