@@ -59,16 +59,23 @@ static void library(unsigned cmd, const char *name, unsigned current, unsigned c
     strcpy((char *)(lib + 1), name);
 }
 
+static size_t path_space(const char *name)
+{
+    size_t n = strlen(name);
+    /* Leave room for a full MAXPATHLEN installation path on Darwin. */
+    return pad_install_names && n < 1024 ? 1024 : n;
+}
+
 unsigned command_space(void)
 {
     /* The fixed-size commands fit in 1024 bytes. Reserve the remaining
      * variable-sized strings before assigning the address of __text. */
-    uint64_t size = 1024;
-    if (dylib) size += 32 + strlen(install_name);
+    uint64_t size = 1024 + header_padding;
+    if (dylib) size += 32 + path_space(install_name);
     for (Library *lib = libraries; lib; lib = lib->next)
-        size += 32 + strlen(lib->name);
+        size += 32 + path_space(lib->name);
     for (unsigned i = 0; i < nrpaths; i++)
-        size += 24 + strlen(rpaths[i]);
+        size += 24 + path_space(rpaths[i]);
     if (size > LIMIT) fail("too many load commands", NULL);
     return size;
 }
@@ -93,6 +100,7 @@ static void loader(void)
         fail("entry point outside __TEXT", main->name);
     uint64_t *entry = command(LC_MAIN, 24);
     entry[1] = address(main) - image_base;
+    entry[2] = stack_size;
 }
 
 static unsigned add_buffer(Buffer *b)

@@ -5,7 +5,8 @@
 const char *program_name = "ld";
 const char *output_path = "a.out", *map_path, *sdk;
 unsigned deployment = 0x0a0800;
-int dylib;
+int dylib, pad_install_names;
+unsigned stack_size, header_padding;
 const char **interfaces;
 unsigned ninterfaces;
 uint64_t image_base = EXECUTABLE_BASE;
@@ -77,6 +78,15 @@ unsigned version(const char *s)
     return 0;
 }
 
+/* ld expresses sizes in hexadecimal, with or without a 0x prefix. */
+static unsigned hex_size(const char *s)
+{
+    char *end;
+    unsigned long n = strtoul(s, &end, 16);
+    if (end == s || *end || n > LIMIT) fail("invalid size", s);
+    return n;
+}
+
 static void input(const char *path)
 {
     size_t n = strlen(path);
@@ -142,6 +152,12 @@ int main(int argc, char **argv)
             compatibility_version = version(argument(a, argv + ++i));
         else if (!strcmp(a, "-rpath"))
             rpaths[nrpaths++] = argument(a, argv + ++i);
+        else if (!strcmp(a, "-stack_size"))
+            stack_size = hex_size(argument(a, argv + ++i));
+        else if (!strcmp(a, "-headerpad"))
+            header_padding = hex_size(argument(a, argv + ++i));
+        else if (!strcmp(a, "-headerpad_max_install_names"))
+            pad_install_names = 1;
         else if (!strcmp(a, "-map"))
             map_path = argument(a, argv + ++i);
         else if (!strcmp(a, "-syslibroot"))
@@ -193,10 +209,15 @@ int main(int argc, char **argv)
             free(archive);
             free(shared);
         }
+        /* Search each directory for all supported formats before continuing.
+         * The linker always signs, uses PIE and keeps DWARF unwind tables. */
         else if (strcmp(a, "-dynamic") && strcmp(a, "-adhoc_codesign") &&
-                 strcmp(a, "-no_compact_unwind") && strcmp(a, "-pie"))
+                 strcmp(a, "-no_compact_unwind") && strcmp(a, "-pie") &&
+                 strcmp(a, "-search_paths_first"))
             fail("unsupported option", a);
     }
+    if (stack_size && (dylib || stack_size % 4096))
+        fail("-stack_size requires a page-aligned executable stack", NULL);
     if (!install_name) install_name = output_path;
     resolve();
     layout();
