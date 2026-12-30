@@ -55,9 +55,21 @@
         // {
           default = packages.gcc-latest-strict;
         }
-        // nixpkgs.lib.optionalAttrs (system == "x86_64-darwin") {
-          seed-bzip2 = (import ./nix/darwin-seed.nix { nixpkgs = nixpkgs-intel.outPath; }).bzip2;
-        }
+        // nixpkgs.lib.optionalAttrs (system == "x86_64-darwin") (
+          let
+            pin = {
+              nixpkgs = nixpkgs-intel.outPath;
+            };
+            stage1 = import ./nix/darwin-seed-stage1.nix pin;
+            source = import ./nix/darwin-sdk (pin // { inherit stage1; });
+          in
+          {
+            seed-bzip2 = (import ./nix/darwin-seed.nix pin).bzip2;
+            seed-response-params = stage1.expand-response-params;
+            seed-sdk-source = source;
+            seed-apple-sdk = import ./nix/darwin-sdk/prepare.nix (pin // { inherit source stage1; });
+          }
+        )
         // nixpkgs.lib.optionalAttrs (system == "aarch64-darwin") {
           native-hex0 = native.raw;
           native-hex1 = native.hex1;
