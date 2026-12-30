@@ -35,6 +35,8 @@ cat > probe.s << 'EOF'
 .text
 .globl _call
 _call:
+    movq %xmm0, %r12
+    movq %r12, %xmm0
     jmp _target
 .section __TEXT,__eh_frame,coalesced,no_toc+strip_static_syms+live_support
 EH_frame1:

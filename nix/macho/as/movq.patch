@@ -1,0 +1,13 @@
+--- a/as/i386-opcode.h
++++ b/as/i386-opcode.h
+@@ -1008,6 +1008,10 @@
+    64bit displacement value.  */
+ {"movq",     2, 0x0f6f, X, CpuMMX, NoSuf|IgnoreSize|Modrm, { RegMMX|LongMem, RegMMX, 0 } },
+ {"movq",     2, 0x0f7f, X, CpuMMX, NoSuf|IgnoreSize|Modrm, { RegMMX, RegMMX|LongMem, 0 } },
++/* GCC spells a transfer between a general register and an XMM
++   register movq in 64-bit mode.  Use MOVD with the REX.W bit.  */
++{"movq",     2, 0x660f6e,X,CpuSSE2,NoSuf|Modrm|Size64, { Reg64, RegXMM, 0 } },
++{"movq",     2, 0x660f7e,X,CpuSSE2,NoSuf|Modrm|Size64, { RegXMM, Reg64|InvMem, 0 } },
+ {"movq",     2, 0xf30f7e,X,CpuSSE2,NoSuf|IgnoreSize|Modrm, { RegXMM|LLongMem, RegXMM, 0 } },
+ {"movq",     2, 0x660fd6,X,CpuSSE2,NoSuf|IgnoreSize|Modrm, { RegXMM, RegXMM|LLongMem, 0 } },
+ {"movq",   2,	0x88, X, Cpu64,	 NoSuf|D|W|Modrm|Size64,{ Reg64, Reg64|AnyMem, 0 } },
