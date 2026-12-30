@@ -226,6 +226,9 @@ let
     map describeStage (stages previous);
 in
 {
+  # Let callers use the same final package set that produced the plan.
+  pkgs = experiment;
+
   plan = {
     stock = describe (packageSet { });
     experiment = describe experiment;

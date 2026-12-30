@@ -46,7 +46,7 @@
           };
         in
         {
-          inherit (stages) plan;
+          inherit (stages) plan pkgs;
           packages = seed // stages.packages;
         };
       darwin = forAllSystems (system: darwinFor system "");
@@ -67,6 +67,9 @@
       # Compare the stock and seed build graphs without starting builders.
       lib.darwinSeedStages = darwin.x86_64-darwin.plan;
       lib.darwinArmSeedStages = darwin.aarch64-darwin.plan;
+
+      # Opt in to the final package set without changing the default bootstrap.
+      lib.darwinPackages = forAllSystems (system: darwin.${system}.pkgs);
 
       packages = forAllSystems (
         system:

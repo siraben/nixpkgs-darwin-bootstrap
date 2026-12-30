@@ -165,6 +165,15 @@ scripts/inspect-darwin-stdenv.py
 scripts/inspect-darwin-stdenv.py --system aarch64-darwin
 ```
 
+The flake also exposes the [final package set](nix/darwin-stdenv/README.md#using-the-final-package-set)
+as `lib.darwinPackages`. For example, inspect the plan for GNU Hello
+on Apple silicon with the replacement bootstrap.
+
+```sh
+scripts/nix-bootstrap.sh --dry-run --offline --option substitute false \
+    .#lib.darwinPackages.aarch64-darwin.hello
+```
+
 ## What remains trusted
 
 * Both paths depend on the machine, macOS kernel, dyld and system

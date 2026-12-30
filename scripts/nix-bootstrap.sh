@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build the Nixpkgs-backed Intel chain locally, including under Rosetta.
+# Build the Darwin chain locally. The Intel steps use Rosetta on Apple silicon.
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 . "$ROOT/scripts/nix-bootstrap-env.sh"

@@ -151,6 +151,35 @@ references. The closure must contain the final compiler wrapper and
 stay within the checked list. This also catches references to the
 individual tools behind the bootstrap symlinks.
 
+## Using the final package set
+
+`seed-stage1-hello` exercises the first compiler wrapper.
+`lib.darwinPackages` exposes the Nixpkgs package set at the other end
+of the seven stages. The same pins, bootstrap files and stage overrides
+produce the stdenv checked above. To see what remains to build, choose
+`aarch64-darwin` or `x86_64-darwin` and ask for an ordinary package.
+
+```sh
+system=aarch64-darwin
+scripts/nix-bootstrap.sh --dry-run --offline --option substitute false \
+    --option allow-import-from-derivation false ".#lib.darwinPackages.$system.hello"
+```
+
+To build it, use the same guard as for the individual stages.
+
+```sh
+log=$(mktemp -d)
+scripts/guard-build.py --report "$log/$system-hello.tsv" -- \
+    scripts/nix-bootstrap.sh --out-link "$log/hello" --option substitute false \
+    --option allow-import-from-derivation false -L ".#lib.darwinPackages.$system.hello"
+"$log/hello/bin/hello"
+```
+
+In another flake, an input named `bootstrap` gives you
+`bootstrap.lib.darwinPackages.${system}.callPackage` for your own
+recipes. A package can still request other inputs, including prebuilt
+programs. The bootstrap audit covers the stdenv used to build it.
+
 ## Keeping the linkers consistent
 
 Rosetta can ask the system to look up a detached signature for each
