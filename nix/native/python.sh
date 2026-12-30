@@ -26,7 +26,10 @@ awk '
         print substr($0, 2)
     }
 ' "$source_dir/Modules/Setup" > Modules/Setup.local
-make -j"$NIX_BUILD_CORES" pybuilddir.txt
+
+# CPython uses __FILE__ in its diagnostics. Shorten those paths for
+# the interpreter without changing the flags for extension modules.
+make -j"$NIX_BUILD_CORES" CFLAGS_NODIST="-ffile-prefix-map=$source_dir=." pybuilddir.txt
 
 # Python and the Python/ directory may name the same file on macOS.
 # Ask Make which suffix it selected on this filesystem.
