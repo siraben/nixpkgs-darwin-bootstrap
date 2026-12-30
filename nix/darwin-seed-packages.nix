@@ -28,6 +28,26 @@ let
     version = sources.gcc10Version;
     archive = sources.gcc10Tarball;
   };
+  gcc10 = import ./macho/gcc10.nix (
+    tools
+    // {
+      inherit findutils;
+      compiler = gcc46.compiler;
+      source = gcc10Source;
+    }
+  );
+  uname = import ./uname { inherit stage1; };
+  native = import ./native (
+    tools
+    // {
+      inherit
+        findutils
+        gcc10
+        uname
+        xz
+        ;
+    }
+  );
 in
 {
   seed-bzip2 = bzip2;
@@ -36,7 +56,7 @@ in
   seed-jq = import ./jq { inherit stage1; };
   seed-patch = import ./gnupatch/seed.nix { inherit stage1; };
   seed-coreutils-extra = import ./coreutils/extra { inherit stage1; };
-  seed-uname = import ./uname { inherit stage1; };
+  seed-uname = uname;
   seed-xz = xz;
   seed-tar = import ./tar { inherit stage1 bzip2 xz; };
   seed-as = assembler;
@@ -45,14 +65,8 @@ in
   seed-libgcc = gcc46.runtime;
   seed-gcc46 = gcc46.compiler;
   seed-gcc10-source = gcc10Source;
-  seed-gcc10 = import ./macho/gcc10.nix (
-    tools
-    // {
-      inherit findutils;
-      compiler = gcc46.compiler;
-      source = gcc10Source;
-    }
-  );
+  seed-gcc10 = gcc10;
+  seed-python = native.python;
   seed-sdk-source = source;
   seed-libcxx-headers = import ./darwin-sdk/libcxx.nix {
     inherit stage1;

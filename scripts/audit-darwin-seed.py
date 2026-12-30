@@ -31,6 +31,7 @@ PACKAGES = (
     "seed-gcc46",
     "seed-gcc10-source",
     "seed-gcc10",
+    "seed-python",
     "seed-sdk-source",
     "seed-apple-sdk",
     "seed-libcxx-headers",
@@ -58,6 +59,7 @@ UNAME = "darwin-seed-uname-5.0"
 XZ_UTILS = "darwin-seed-xz-5.8.4"
 TAR = "darwin-seed-tar-1.12"
 PATCH = "darwin-seed-patch-2.5.9"
+PYTHON = "darwin-seed-python-3.11.18"
 GCC10 = "darwin-seed-gcc-10.5.0"
 GCC10_SOURCE = GCC10 + "-source"
 GCC10_ARCHIVES = {"gcc-10.5.0.tar.xz", "gmp-6.3.0.tar.xz", "mpfr-4.2.2.tar.xz", "mpc-1.4.1.tar.xz"}
@@ -86,7 +88,9 @@ SOURCES = {
     CXX_INSTALLER: None,
     HEADERS: None,
     "source.tar.gz": None,
+    "Python-3.11.18.tar.xz": None,
 }
+NATIVE = {TOOLS, STAGE1, AS, LD, NM, GCC10, PREPARED, FIND, UNAME}
 EDGES = {
     UNPACK: {
         "darwin-stage0-" + tool
@@ -118,6 +122,7 @@ EDGES = {
     JQ: {TOOLS, STAGE1, "jq-1.8.2.tar.gz"},
     FIND: {TOOLS, STAGE1, "darwin-stage0-tools", "findutils-4.2.33.tar.gz"},
     PATCH: {TOOLS, STAGE1, "darwin-stage0-tools", "patch-2.5.9.tar.gz"},
+    PYTHON: {*NATIVE, XZ_UTILS, "Python-3.11.18.tar.xz"},
     GCC10_SOURCE: {TOOLS, STAGE1, XZ_MINI, *GCC10_ARCHIVES},
     READER: {TOOLS, STAGE1, ZLIB, XZ},
     AS: {TOOLS, STAGE1, "darwin-stage0-tools", "source.tar.gz"},

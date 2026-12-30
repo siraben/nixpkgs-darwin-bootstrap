@@ -1,0 +1,57 @@
+# GCC now emits native programs. Keep using the seed shell, Make and
+# archive tools, with explicit paths to the Darwin compiler and SDK.
+{
+  stage1,
+  assembler,
+  linker,
+  nm,
+  sdk,
+  gcc10,
+  findutils,
+  uname,
+  xz,
+}:
+let
+  archives = import ../archives.nix;
+  tools = [
+    gcc10
+    assembler
+    linker
+    nm
+    findutils
+    uname
+  ];
+  binPath = packages: builtins.concatStringsSep ":" (map (tool: "${tool}/bin") packages);
+  build =
+    {
+      pname,
+      version,
+      src,
+      script,
+      extra ? [ ],
+    }:
+    stage1.stdenv.mkDerivation {
+      pname = "darwin-seed-${pname}";
+      inherit version src;
+      buildCommand = ''
+        set -eu -o pipefail
+        export SHELL="$BASH" CONFIG_SHELL="$BASH" SOURCE_DATE_EPOCH=1
+        export SDKROOT=${sdk.sdkroot} MACOSX_DEPLOYMENT_TARGET=10.15
+        export AS=${assembler}/bin/as LD=${linker}/bin/ld NM=${nm}/bin/nm
+        export CC=${gcc10}/bin/gcc CXX=${gcc10}/bin/g++
+        export CFLAGS="-O1 -g0" CXXFLAGS="-O0 -g0"
+        export PATH="${binPath (extra ++ tools)}:$PATH"
+        export MAKE="$(type -P make)"
+        source ${script}
+      '';
+    };
+in
+{
+  python = build rec {
+    pname = "python";
+    version = "3.11.18";
+    src = archives."Python-${version}.tar.xz";
+    script = ./python.sh;
+    extra = [ xz ];
+  };
+}
