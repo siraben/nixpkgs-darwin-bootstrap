@@ -1,0 +1,233 @@
+#!/usr/bin/env python3
+"""Check the opt-in Intel stdenv before running it. No builders are started."""
+
+import argparse
+import hashlib
+import json
+import runpy
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+seed = runpy.run_path(str(ROOT / "scripts/audit-stage0.py"))
+check = seed["check"]
+store_path = seed["store_path"]
+SYSTEM = "x86_64-darwin"
+PACKAGES = ("seed-bzip2", "seed-response-params", "seed-sdk-source", "seed-apple-sdk")
+
+UNPACK = "darwin-seed-unpack"
+TOOLS = "bootstrap-tools"
+STAGE0 = "bootstrap-stage0-stdenv-darwin"
+STAGE1 = "bootstrap-stage1-stdenv-darwin"
+COMPILER = "darwin-seed-cc"
+LOCALE = "bootstrap-stage0-locale"
+READER = "darwin-seed-unpack-sdk"
+SDK = "darwin-seed-sdk-source-14.4"
+PREPARED = "darwin-seed-apple-sdk-14.4"
+HEADERS = "24c87c23664b3ee05dc7a5a87d647ae476a680e4.tar.gz"
+INSTALLER = "CLTools_macOSNMOS_SDK.pkg"
+XZ = "xz-embedded-52f2742"
+XZ_SOURCE = "52f2742ffcc8e19ad8fed94c03b8b16337b28bd0.tar.gz"
+ZLIB = "zlib-1.3.2"
+BZIP = "bzip2-1.0.8"
+
+# Nixpkgs supplies the first two releases. The rest are checked against
+# nix/pins.txt. The installer enters only the SDK branch of the graph.
+SOURCES = {
+    BZIP + ".tar.gz": "https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz",
+    ZLIB + ".tar.gz": "https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.gz",
+    XZ_SOURCE: None,
+    INSTALLER: None,
+    HEADERS: None,
+}
+EDGES = {
+    UNPACK: {
+        "darwin-stage0-" + tool
+        for tool in ("bash", "coreutils", "file-tools", "text-tools", "make")
+    },
+    TOOLS: {UNPACK, "darwin-stage0-cc"},
+    STAGE0: {TOOLS},
+    BZIP: {TOOLS, STAGE0, BZIP + ".tar.gz"},
+    COMPILER: {TOOLS, STAGE0},
+    LOCALE: {TOOLS, STAGE0},
+    STAGE1: {TOOLS, COMPILER, LOCALE},
+    "expand-response-params": {TOOLS, STAGE1, seed["EXPAND"]},
+    ZLIB: {TOOLS, STAGE1, "darwin-stage0-tools", ZLIB + ".tar.gz"},
+    XZ: {TOOLS, STAGE1, "hex0-raw", XZ_SOURCE},
+    READER: {TOOLS, STAGE1, ZLIB, XZ},
+    SDK: {TOOLS, STAGE1, READER, INSTALLER},
+    PREPARED: {TOOLS, STAGE1, SDK, HEADERS, "darwin-stage0-tools"},
+}
+HOST = {
+    "/bin/sh",
+    "/dev/random",
+    "/dev/urandom",
+    "/dev/zero",
+    "/usr/lib/libSystem.B.dylib",
+    "/usr/lib/system/libunc.dylib",
+}
+
+
+def graph():
+    args = [
+        "nix",
+        "derivation",
+        "show",
+        "--recursive",
+        "--offline",
+        "--option",
+        "allow-import-from-derivation",
+        "false",
+    ]
+    refs = [f".#packages.{SYSTEM}.{name}" for name in PACKAGES]
+    result = json.loads(subprocess.check_output(args + refs, cwd=ROOT))
+    return {store_path(k): v for k, v in result.get("derivations", result).items()}
+
+
+def audit(drvs):
+    names = {key: v["env"]["name"] for key, v in drvs.items()}
+    paths = {name: key for key, name in names.items()}
+    check(len(paths) == len(drvs), "duplicate derivation name")
+
+    independent = {k: drv for k, drv in drvs.items() if names[k] in seed["EDGES"]}
+    result = seed["audit"](independent, paths[seed["EXPAND"]], SYSTEM)
+    extra = {name for name in paths if name not in seed["EDGES"]}
+    diff = extra ^ (EDGES.keys() | SOURCES.keys())
+    check(not diff, f"unexpected or missing inputs: {sorted(diff)}")
+    hosts = set(result["hostPaths"])
+
+    def env(name):
+        return drvs[paths[name]]["env"]
+
+    def out(name):
+        return env(name)["out"]
+
+    pins = {}
+    for line in (ROOT / "nix/pins.txt").read_text().splitlines():
+        digest, url = line.split()
+        pins[url.rsplit("/", 1)[1]] = (digest, url)
+    for name in sorted(extra):
+        drv = drvs[paths[name]]
+        attrs = env(name)
+        parents = {names[store_path(k)] for k in drv["inputs"]["drvs"]}
+        files = [store_path(k) for k in drv["inputs"]["srcs"]]
+        host = set(attrs.get("__impureHostDeps", "").split())
+        check(parents == EDGES.get(name, set()), f"{name} has inputs {sorted(parents)}")
+        check(not attrs.get("__noChroot") and not attrs.get("__impure"), f"impure {name}")
+        if name in SOURCES:
+            check(
+                drv["builder"] == "builtin:fetchurl" and not host and not files,
+                f"bad fetcher for {name}",
+            )
+            check(
+                attrs["outputHashAlgo"] == "sha256" and attrs["outputHashMode"] == "flat",
+                name,
+            )
+            if SOURCES[name] is None:
+                check(
+                    (attrs["outputHash"], attrs["url"]) == pins[name],
+                    f"pin changed for {name}",
+                )
+            else:
+                check(
+                    attrs["url"] == SOURCES[name] and attrs["outputHash"].startswith("sha256-"),
+                    name,
+                )
+            continue
+        check(host <= HOST, f"{name} requests {sorted(host - HOST)}")
+        hosts.update(host)
+        for source in files:
+            check(
+                source.is_file() and b"\0" not in source.read_bytes(),
+                f"unexpected binary {source}",
+            )
+        shell = {UNPACK: seed["BASH"], TOOLS: UNPACK}.get(name, TOOLS)
+        check(
+            drv["system"] == SYSTEM and drv["builder"] == out(shell) + "/bin/bash",
+            f"builder for {name}",
+        )
+        if name in (BZIP, "expand-response-params", ZLIB, XZ, READER, SDK):
+            check(attrs.get("allowedReferences") == "", f"references allowed for {name}")
+
+    check(env(PREPARED)["allowedReferences"] == "out", "external SDK references allowed")
+    check(
+        drvs[paths[TOOLS]]["args"]
+        == [out(UNPACK) + "/bootstrap-tools-unpack.sh", out("darwin-stage0-cc")],
+        "wrong bootstrap payload",
+    )
+    for stage in (STAGE0, STAGE1):
+        check(
+            set(env(stage)["initialPath"].split()) == {out(TOOLS)},
+            f"PATH changed for {stage}",
+        )
+    check(
+        out(COMPILER) in env(STAGE1)["defaultNativeBuildInputs"].split(),
+        "missing CC setup hook",
+    )
+    check(not env(STAGE1)["defaultBuildInputs"], "implicit stage 1 libraries")
+    check(not env(SDK).get("outputHash"), "SDK tree could reuse a fixed output")
+    return {
+        "packages": list(PACKAGES),
+        "independent": len(independent),
+        "derivations": len(drvs),
+        "hostPaths": sorted(hosts),
+        "bootstrapInputs": sorted(EDGES[TOOLS]),
+    }
+
+
+def check_sdk(source, prepared):
+    """Compare outside the build, where the stock SDK cannot supply its input."""
+
+    def nar_hash(path):
+        return subprocess.check_output(["nix", "hash", "path", path], text=True).strip()
+
+    source = source.resolve(strict=True)
+    prepared = prepared.resolve(strict=True)
+    check(
+        nar_hash(source) == "sha256-QozDiwY0Czc0g45vPD7G4v4Ra+3DujCJbSads3fJjjM=",
+        "raw SDK hash differs",
+    )
+    check(
+        {p.name for p in prepared.iterdir()} == {"Platforms", "nix-support"},
+        "unexpected SDK contents",
+    )
+    check(
+        nar_hash(prepared / "Platforms") == "sha256-4lYqC8qrGlA/h7IoKqjQwidNnOsyzqXA4ersRlqnhao=",
+        "SDK platforms differ",
+    )
+    support = prepared / "nix-support"
+    check(
+        not support.is_symlink() and list(support.iterdir()) == [support / "setup-hook"],
+        "unexpected setup files",
+    )
+    hook = support / "setup-hook"
+    check(not hook.is_symlink() and hook.is_file(), "expected a regular setup hook")
+    content = hook.read_bytes()
+    check(content.count(bytes(prepared)) == 1, "expected one SDK self-reference")
+    normalized = content.replace(bytes(prepared), b"@out@")
+    check(
+        hashlib.sha256(normalized).hexdigest()
+        == "a60770e9aa97b68f4fe99fbc1ffb21beee2020c116ad7a21062febfbfb581cf5",
+        "SDK setup hook differs",
+    )
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--sdk",
+        type=Path,
+        nargs=2,
+        metavar=("SOURCE", "PREPARED"),
+        help="also verify two existing SDK outputs",
+    )
+    args = parser.parse_args()
+    try:
+        report = audit(graph())
+        if args.sdk:
+            check_sdk(*args.sdk)
+            report["sdkVerified"] = True
+        print(json.dumps(report, indent=2))
+    except (KeyError, ValueError, OSError, subprocess.CalledProcessError) as exc:
+        sys.exit(f"Darwin seed audit failed: {exc}")

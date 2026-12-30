@@ -146,14 +146,15 @@ comparison still needs [verification](docs/STATUS.md). The Nixpkgs
 default GCC has its own baseline because its wrapper and flags differ.
 The flake default is the second compiler, `gcc-latest-strict`.
 
-The [Intel stage 0 experiment](nix/darwin-seed.nix) gives Nixpkgs a
-seed-built Bash and TinyCC in place of its two binary downloads. Its
-first package uses the bzip2 release Makefile and six upstream tests.
-The experiment stops before the Clang and SDK wrappers in stage 1.
-Inspect the graph without starting a build.
+### Experiment with a seed-built stdenv
+
+[The Intel experiment](nix/darwin-sdk/README.md) replaces both bootstrap
+downloads for a small C environment. It exercises bzip2, the Nixpkgs
+response-file helper and SDK preparation. It stops before the LLVM
+rebuild. Inspect the inputs without running any builders.
 
 ```sh
-nix derivation show --recursive .#packages.x86_64-darwin.seed-bzip2
+scripts/audit-darwin-seed.py
 ```
 
 ## What remains trusted
