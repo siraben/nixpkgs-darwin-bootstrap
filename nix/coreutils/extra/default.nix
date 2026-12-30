@@ -17,7 +17,7 @@ stage1.stdenv.mkDerivation {
     cp ${./config.h} config.h
     cp ${./mktemp.c} mktemp.c
     for patch in ${../../patches/coreutils-hash-no-float.patch} \
-        ${./cp.patch} ${./head.patch} ${./stat.patch} ${./tail.patch}; do
+        ${./cp.patch} ${./cut.patch} ${./head.patch} ${./stat.patch} ${./tail.patch}; do
         ${seed.tools}/bin/boot-patch -s "$patch"
     done
     source ${./build.sh}
@@ -26,6 +26,10 @@ stage1.stdenv.mkDerivation {
     # The source-date hook uses NUL records, even for filenames with newlines.
     printf 'old\0new\nfile\0' | tail -n1 --zero-terminated | head -c -1 > actual
     printf 'new\nfile' | cmp - actual
+
+    # The strip hook removes the device and inode from each NUL record.
+    printf '1-2,lib/a,b\nc\0plain\0' | cut -d, -f2- -z > actual
+    printf 'lib/a,b\nc\0plain\0' | cmp - actual
 
     # Directory inputs use GNU cp's fallback when cloning is unavailable.
     mkdir inputs

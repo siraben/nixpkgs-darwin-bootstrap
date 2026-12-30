@@ -10,6 +10,7 @@ build_coreutil() {
     "$CC" -I. -Ilib -DHAVE_CONFIG_H "-DVERSION=\"$version\"" \
         -include config.h "src/$program.c" "${common[@]}" "$@" -o "$out/bin/$program"
 }
+build_coreutil cut lib/{getstr,quote,xstrdup}.c
 build_coreutil head "${count[@]}"
 build_coreutil tail "${count[@]}" \
     lib/{argmatch,memrchr,offtostr,quote,xnanosleep,xstrtod,xstrtoul}.c
