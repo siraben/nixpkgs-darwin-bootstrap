@@ -570,8 +570,10 @@ def check_sdk(source, prepared):
         {p.name for p in prepared.iterdir()} == {"Platforms", "nix-support"},
         "unexpected SDK contents",
     )
+    # The reference is the stock platform tree without the six archives
+    # and two plug-in executables listed in nix/darwin-sdk/README.md.
     check(
-        nar_hash(prepared / "Platforms") == "sha256-4lYqC8qrGlA/h7IoKqjQwidNnOsyzqXA4ersRlqnhao=",
+        nar_hash(prepared / "Platforms") == "sha256-Yz3qmNvG1d7iCT68dYRuQZkSN8fzaX3wXSmfIKj2m0k=",
         "SDK platforms differ",
     )
     support = prepared / "nix-support"

@@ -23,7 +23,11 @@ normally starts by running Bash from `unpack.nar.xz` to extract
    headers and applies both Nixpkgs patches. It expands the package
    exclusions in one `rm` invocation. [Gawk](filter-stubs.awk) edits
    the two TAPI v4 files directly, avoiding the LLVM and jq round trip.
-5. [C++ headers and stubs](libcxx.nix) come from another SDK. The
+5. [Remove compiled code](remove-binaries.sh) from the prepared SDK.
+   Repeat this step before the later Nixpkgs stages install their SDKs.
+   The seed builds its own runtime libraries and links against Apple's
+   text stubs.
+6. [C++ headers and stubs](libcxx.nix) come from another SDK. The
    [Darwin libcxx recipe](https://github.com/NixOS/nixpkgs/blob/932ad98504cf9f3a99eb737068769f8639afcdfa/pkgs/os-specific/darwin/by-name/li/libcxx/package.nix)
    reads only `usr/include/c++`, `libc++abi.tbd` and `libc++.1.tbd` from
    SDK 26.4. The signed 26.5 installer provides the same 1,687 files.
@@ -34,6 +38,25 @@ normally starts by running Bash from `unpack.nar.xz` to extract
    numbers in both stubs. Nix checks each subset against the recursive
    hash of the original files. The stubs describe symbols for the
    linker. The library implementation comes from the LLVM sources.
+
+## What the SDK contains
+
+Nixpkgs already excludes the old startup objects and a number of
+libraries. Eight files containing compiled code remain in SDK 14.4.
+
+* `usr/lib` contains `libkmod.a`, `libkmodc++.a`, `libl.a` and
+  `libUpdateMetrics.a`.
+* The macOS and iOS support trees each contain a copy of
+  `libswiftAuthenticationServicesSwiftSDKOverlay.a`.
+* The EmailCore and SafariServices frameworks each contain a WebKit
+  plug-in executable.
+
+We compared the prepared platform tree to the original Nixpkgs layout
+with NAR hash `sha256-4lYqC8qrGlA/h7IoKqjQwidNnOsyzqXA4ersRlqnhao=`.
+Removing the eight files leaves 12,762 regular files and 4,828 symbolic
+links. All remaining bytes, executable bits and link targets match.
+The [audit](../../scripts/audit-darwin-seed.py) checks this smaller tree,
+the normalized hook and the complete raw SDK against separate hashes.
 
 ## Check the graph
 

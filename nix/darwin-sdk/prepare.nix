@@ -69,6 +69,8 @@ stdenv.mkDerivation (final: {
     cp "$core/"*.h "$framework/Versions/A/Headers/"
     rm -rf -- ${builtins.concatStringsSep " " remove}
 
+    source ${./remove-binaries.sh}
+
     for stub in usr/lib/libSystem.B{,_asan}.tbd; do
         gawk -f ${./filter-stubs.awk} "$stub" > "$stub.new"
         mv "$stub.new" "$stub"

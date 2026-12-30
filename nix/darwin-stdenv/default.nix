@@ -77,7 +77,12 @@ let
                       sdk
                     else
                       assert laterSdk.version == "14.4";
-                      laterSdk.overrideAttrs { src = source; };
+                      laterSdk.overrideAttrs (old: {
+                        src = source;
+                        preInstall = (old.preInstall or "") + ''
+                          source ${../darwin-sdk/remove-binaries.sh}
+                        '';
+                      });
                 }
                 // upstream.lib.optionalAttrs stage1 {
                   # Perl generates helpers before parsing -Dsh. Give Configure
