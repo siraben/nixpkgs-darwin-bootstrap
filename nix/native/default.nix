@@ -74,6 +74,10 @@ let
 
   # From here on, compile assembly with Clang and link Mach-O with LLD.
   # The SDK describes libSystem. It supplies no programs on PATH.
+  clangTools = [
+    llvm
+    cmake
+  ];
   buildRuntime =
     {
       pname,
@@ -92,15 +96,7 @@ let
           export SHELL="$BASH" CONFIG_SHELL="$BASH" SOURCE_DATE_EPOCH=1
           export SDKROOT=${sdk.sdkroot}
           export MACOSX_DEPLOYMENT_TARGET=${stage1.stdenv.hostPlatform.darwinMinVersion}
-          export PATH="${
-            binPath (
-              [
-                llvm
-                cmake
-              ]
-              ++ extra
-            )
-          }:$PATH"
+          export PATH="${binPath (clangTools ++ extra)}:$PATH"
           export CC=${llvm}/bin/clang CXX=${llvm}/bin/clang++
           export AR=${llvm}/bin/llvm-ar RANLIB=${llvm}/bin/llvm-ranlib
           export LD=${llvm}/bin/ld64.lld NM=${llvm}/bin/llvm-nm
@@ -112,6 +108,15 @@ let
     pname = "compiler-rt";
     script = ./compiler-rt.sh;
   };
+  runtimes = buildRuntime {
+    pname = "runtimes";
+    script = ./runtimes.sh;
+    extra = [
+      python
+      uname
+    ];
+    env.compilerRT = compiler-rt;
+  };
 in
 {
   inherit
@@ -119,5 +124,6 @@ in
     python
     llvm
     compiler-rt
+    runtimes
     ;
 }

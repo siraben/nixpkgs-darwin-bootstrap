@@ -1,0 +1,81 @@
+# shellcheck shell=bash
+# Darwin clients link just -lc++. LLD does not implement the system
+# linker's symbol re-export lists, so link libc++abi's objects into
+# libc++. Keep the unwinder separate and fix its install name at link time.
+set -eu -o pipefail
+: "${out:?}" "${src:?}" "${compilerRT:?}" "${NIX_BUILD_CORES:?}"
+export PYTHONDONTWRITEBYTECODE=1
+
+# Clang looks for its builtins and headers under one resource directory.
+resource=$PWD/resource
+mkdir "$resource"
+ln -s "$("$CC" -print-resource-dir)/include" "$resource/"
+ln -s "$compilerRT/lib" "$resource/"
+export CFLAGS="-resource-dir=$resource"
+export CXXFLAGS="$CFLAGS -nostdinc++ -nostdlib++"
+export ASMFLAGS="$CFLAGS"
+cmake -S "$src/runtimes" -B build -G 'Unix Makefiles' \
+    -DCMAKE_INSTALL_PREFIX="$out" -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_C_FLAGS_RELEASE="-O1 -g0 -DNDEBUG" -DCMAKE_CXX_FLAGS_RELEASE="-O1 -g0 -DNDEBUG" \
+    -DCMAKE_FIND_USE_CMAKE_SYSTEM_PATH=OFF -DCMAKE_OSX_SYSROOT="$SDKROOT" \
+    -DCMAKE_OSX_ARCHITECTURES=x86_64 -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET" \
+    -DCMAKE_AR="$AR" -DCMAKE_RANLIB="$RANLIB" -DCMAKE_NM="$NM" -DCMAKE_LINKER="$LD" \
+    -DCMAKE_ASM_COMPILER="$CC" -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" \
+    -DCMAKE_INSTALL_NAME_DIR="$out/lib" -DCMAKE_BUILD_WITH_INSTALL_NAME_DIR=ON \
+    -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH="$out/lib" \
+    -DPython3_EXECUTABLE="$(type -P python3)" \
+    -DLLVM_DEFAULT_TARGET_TRIPLE=x86_64-apple-macos"$MACOSX_DEPLOYMENT_TARGET" \
+    -DLLVM_ENABLE_RUNTIMES='libunwind;libcxxabi;libcxx' \
+    -DLLVM_INCLUDE_TESTS=OFF -DLLVM_INCLUDE_DOCS=OFF -DLLVM_ENABLE_PER_TARGET_RUNTIME_DIR=OFF \
+    -DLIBUNWIND_ENABLE_STATIC=OFF -DLIBCXXABI_ENABLE_STATIC=OFF -DLIBCXX_ENABLE_STATIC=OFF \
+    -DLIBUNWIND_USE_COMPILER_RT=ON -DLIBCXXABI_USE_COMPILER_RT=ON -DLIBCXX_USE_COMPILER_RT=ON \
+    -DLIBCXXABI_USE_LLVM_UNWINDER=ON -DLIBCXX_ENABLE_ABI_LINKER_SCRIPT=OFF \
+    -DLIBCXX_STATICALLY_LINK_ABI_IN_SHARED_LIBRARY=ON -DLIBCXX_INSTALL_MODULES=OFF \
+    -DLIBCXX_INCLUDE_TESTS=OFF -DLIBCXXABI_INCLUDE_TESTS=OFF -DLIBUNWIND_INCLUDE_TESTS=OFF \
+    -DLIBCXX_INCLUDE_BENCHMARKS=OFF -DLIBCXX_INCLUDE_DOCS=OFF
+make -C build -j"$NIX_BUILD_CORES" install-unwind install-unwind-headers \
+    install-cxxabi-headers install-cxx-headers install-cxx
+
+# Throw across a dylib boundary on a second thread. Check both the
+# recorded library paths and the signatures before running the client.
+cat >exception.cc <<'EOF_CXX'
+#include <stdexcept>
+void raise_exception() { throw std::runtime_error("darwin"); }
+EOF_CXX
+cat >client.cc <<'EOF_CXX'
+#include <filesystem>
+#include <stdexcept>
+#include <string>
+#include <thread>
+
+void raise_exception();
+
+int main()
+{
+    std::string message;
+    std::thread worker([&] {
+        try {
+            raise_exception();
+        } catch (const std::runtime_error& error) {
+            message = error.what();
+        }
+    });
+    worker.join();
+    return message != "darwin" || !std::filesystem::is_regular_file("client.cc");
+}
+EOF_CXX
+link() {
+    "$CXX" -isysroot "$SDKROOT" -resource-dir "$resource" -std=c++17 \
+        -nostdinc++ -isystem "$out/include/c++/v1" -L"$out/lib" "$@"
+}
+link -dynamiclib exception.cc -install_name "$PWD/libexception.dylib" -o libexception.dylib
+link client.cc ./libexception.dylib -o client
+for file in "$out"/lib/*.1.dylib libexception.dylib client; do
+    llvm-otool -l "$file" >commands
+    grep -q LC_CODE_SIGNATURE commands
+done
+llvm-otool -L client >libraries
+grep -Fq "$out/lib/libc++.1.dylib" libraries
+llvm-otool -L "$out/lib/libc++.dylib" >libraries
+grep -Fq "$out/lib/libunwind.1.dylib" libraries
+./client
