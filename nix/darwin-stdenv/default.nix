@@ -77,6 +77,13 @@ let
                     '';
                   });
                 }
+                // upstream.lib.optionalAttrs (stage1 && system == "x86_64-darwin") {
+                  # GMP shares a tail between its two carry entry points.
+                  # Mark the second entry so Clang can resolve jrcxz locally.
+                  gmp = (original.gmp or super.gmp).overrideAttrs (old: {
+                    patches = (old.patches or [ ]) ++ [ ./gmp-alt-entry.patch ];
+                  });
+                }
                 // upstream.lib.optionalAttrs xclang {
                   darwin = original.darwin.overrideScope (
                     _: previous: {

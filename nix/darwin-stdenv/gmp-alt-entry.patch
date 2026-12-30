@@ -1,0 +1,8 @@
+--- a/mpn/x86_64/aors_n.asm
++++ b/mpn/x86_64/aors_n.asm
+@@ -96,4 +96,5 @@
+ EPILOGUE()
+ 	ALIGN(16)
++	.alt_entry GSYM_PREFIX`'func
+ PROLOGUE(func)
+ 	FUNC_ENTRY(4)
