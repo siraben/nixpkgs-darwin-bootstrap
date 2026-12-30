@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Inspect the full Intel build plan without starting a builder."""
+"""Inspect the Darwin build plan without starting a builder."""
 
+import argparse
 import json
 import re
 import subprocess
@@ -49,7 +50,8 @@ def fixed_outputs(graph):
     }
 
 
-def check_builders(graph, chosen):
+def check_builders(graph, chosen, system):
+    bash = "bash-5.3p20" if system == "aarch64-darwin" else "bash-5.3p9"
     # The early C graph has a separate host allowlist in audit-darwin-seed.
     # No later builder should need those extra programs.
     early = set().union(*(closure(graph, chosen[k]) for k in ("bundle", "unpack", "libcxx")))
@@ -71,9 +73,9 @@ def check_builders(graph, chosen):
         shells = {
             graph[i]["env"]["out"] + "/bin/bash"
             for i in inputs(d)
-            if graph[i]["name"] in ("bootstrap-tools", "darwin-seed-bootstrap-unpack", "bash-5.3p9")
+            if graph[i]["name"] in ("bootstrap-tools", "darwin-seed-bootstrap-unpack", bash)
         }
-        check(d["system"] == "x86_64-darwin" and d["builder"] in shells, f"builder for {name}")
+        check(d["system"] == system and d["builder"] in shells, f"builder for {name}")
         builders.add(d["builder"])
 
     allowed = {
@@ -88,7 +90,10 @@ def check_builders(graph, chosen):
     return {"shells": sorted(builders), "declaredHostPaths": sorted(host_paths)}
 
 
-def compare(plan, stock, experiment):
+def compare(plan, stock, experiment, system="x86_64-darwin"):
+    arm = system == "aarch64-darwin"
+    arch = "arm64" if arm else "x86_64"
+    libcxx = "libcxx-22.1.6+apple-sdk-27.0" if arm else "libcxx-21.1.6+apple-sdk-26.4"
     baseline = fixed_outputs(stock)
     current = fixed_outputs(experiment)
     removed = {path for path, _, _ in baseline - current}
@@ -100,7 +105,7 @@ def compare(plan, stock, experiment):
     expected = {
         "bootstrap-tools",
         "apple-sdk-14.4",
-        "libcxx-21.1.6+apple-sdk-26.4",
+        libcxx,
         "cpio-2.15",
         "pbzx-1.0.2",
         "patchutils-0.3.3",
@@ -132,17 +137,26 @@ def compare(plan, stock, experiment):
     tools = next(k for k, deps in payloads.items() if deps == native)
     check(tools in closure(experiment, after[-2]["compiler"]), "wrapper bypasses seed Clang")
     check(tools in inputs(experiment[chosen["response"]]), "response helper bypasses seed Clang")
-    runtime_inputs = {
-        only("darwin-seed-llvm-21.1.8"),
-        only("darwin-seed-runtimes-21.1.8"),
-        only("darwin-seed-compiler-rt-21.1.8"),
-        only("darwin-seed-sigtool"),
+    # Both compilers are in the Arm build graph. Check which executables
+    # and runtime libraries the payload actually installs.
+    bundle = experiment[chosen["bundle"]]
+    suffix = "-arm64" if arm else ""
+    programs = {
+        "llvm": only(f"darwin-seed-llvm{suffix}-21.1.8"),
+        "signer": only(f"darwin-seed-sigtool{suffix}"),
+        "tools": only("darwin-seed-tools-arm64" if arm else "darwin-seed-native-tools"),
+        "runtimes": only("darwin-seed-runtimes-21.1.8"),
+        "compilerRT": only("darwin-seed-compiler-rt-21.1.8"),
     }
-    check(runtime_inputs <= inputs(experiment[chosen["bundle"]]), "missing native tools")
+    for field, key in programs.items():
+        check(key in inputs(bundle), f"missing input for {field}")
+        check(bundle["env"][field] == experiment[key]["env"]["out"], f"wrong payload for {field}")
+    for key in (*native, programs["runtimes"], programs["compilerRT"]):
+        check(experiment[key]["env"]["arch"] == arch, f"unexpected target for {key}")
     out = experiment[tools]["env"]["out"]
     final = experiment[Path(after[0]["drvPath"]).name]
     check(out in final["env"]["disallowedRequisites"].split(), "final output check disappeared")
-    check(chosen["libcxx"] in inputs(experiment[only("libcxx-21.1.6+apple-sdk-26.4")]), "C++ SDK")
+    check(chosen["libcxx"] in inputs(experiment[only(libcxx)]), "C++ SDK")
     references = {}
     boot_urls = {
         stock[key]["env"]["url"]
@@ -174,10 +188,11 @@ def compare(plan, stock, experiment):
             references[name] = sorted(set(references.get(name, [])) | found)
 
     check(headers_seen == 5, "review the later SDK consumers")
-    manifest = ROOT / "nix/darwin-stdenv/sources.txt"
-    for line in manifest.read_text().splitlines():
-        digest, _, url = line.split()
-        check((url, digest) in fetched, f"unused or changed raw input: {url}")
+    manifests = ("sources.txt", "arm64-sources.txt" if arm else "intel-sources.txt")
+    for manifest in manifests:
+        for line in (ROOT / "nix/darwin-stdenv" / manifest).read_text().splitlines():
+            digest, _, url = line.split()
+            check((url, digest) in fetched, f"unused or changed raw input: {url}")
     check(not removed & {path for path, _, _ in current}, "changed pin under an old store path")
     return {
         "stages": {
@@ -187,7 +202,8 @@ def compare(plan, stock, experiment):
             }
             for name, old, new in reversed(list(zip(names, before, after, strict=True)))
         },
-        "downstream": check_builders(experiment, chosen),
+        "system": system,
+        "downstream": check_builders(experiment, chosen, system),
         "unchangedFixedOutputs": len(baseline & current),
         "removedFixedOutputs": sorted(removed),
         "nativePaths": references,
@@ -196,9 +212,15 @@ def compare(plan, stock, experiment):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--system", choices=("x86_64-darwin", "aarch64-darwin"), default="x86_64-darwin"
+    )
+    system = parser.parse_args().system
+    plan_name = "darwinArmSeedStages" if system == "aarch64-darwin" else "darwinSeedStages"
     try:
-        plan = nix("eval", "--json", "--no-write-lock-file", ".#lib.darwinSeedStages")
-        result = compare(plan, graph(plan["stock"]), graph(plan["experiment"]))
+        plan = nix("eval", "--json", "--no-write-lock-file", f".#lib.{plan_name}")
+        result = compare(plan, graph(plan["stock"]), graph(plan["experiment"]), system)
         print(json.dumps(result, indent=2))
     except (KeyError, OSError, ValueError, subprocess.CalledProcessError) as exc:
         sys.exit(f"Darwin stdenv comparison failed: {exc}")

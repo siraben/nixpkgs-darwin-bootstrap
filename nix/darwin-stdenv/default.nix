@@ -4,10 +4,8 @@
   nixpkgs,
   seed,
   system ? "x86_64-darwin",
-  seedNixpkgs ? nixpkgs,
 }:
 let
-  early = import ../darwin-seed.nix { nixpkgs = seedNixpkgs; };
   source = seed.seed-sdk-source;
   sdk = seed.seed-apple-sdk;
   headers = seed.seed-libcxx-headers;
@@ -17,25 +15,26 @@ let
     bootstrapTools = seed.seed-bootstrap-tools;
     unpack = seed.seed-bootstrap-unpack;
   };
-  fetch = import ./fetch.nix {
-    inherit (early) stdenv;
-    xz = seed.seed-xz;
-  };
-
   # Adapt the internal package sets. Changes to the final package set
   # arrive too late to affect the first compiler wrapper.
   stdenvStages =
     upstream:
     let
-      stages = import (nixpkgs + "/pkgs/stdenv") upstream;
+      upstreamStages = import (nixpkgs + "/pkgs/stdenv") upstream;
       adapt =
         makeStage: prev:
         let
           stage = makeStage prev;
           inherit (stage) stdenv;
-          first = stdenv.name == "bootstrap-stage0-stdenv-darwin";
+          stage0 = stdenv.name == "bootstrap-stage0-stdenv-darwin";
           stage1 = stdenv.name == "bootstrap-stage1-stdenv-darwin";
           xclang = stdenv.name == "bootstrap-stage-xclang-stdenv-darwin";
+          # Normalize source archives with the first native shell. Walk
+          # back from this stage so a fetch cannot depend on a later one.
+          fetch = import ./fetch.nix {
+            stdenv = if stage0 then stdenv else (upstream.lib.last (stages prev)).stdenv;
+            xz = seed.seed-xz;
+          };
         in
         if stdenv.name == "stdenv-darwin" then
           stage
@@ -57,7 +56,7 @@ let
                   # Later SDK recipes propagate additional packages. Share
                   # just the raw source so each stage can keep its own hooks.
                   apple-sdk =
-                    if first then
+                    if stage0 then
                       sdk
                     else
                       assert laterSdk.version == "14.4";
@@ -90,7 +89,7 @@ let
             };
           };
     in
-    [ (builtins.head stages) ] ++ map adapt (builtins.tail stages);
+    [ (builtins.head upstreamStages) ] ++ map adapt (builtins.tail upstreamStages);
 
   packageSet =
     options:

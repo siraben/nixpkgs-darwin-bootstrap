@@ -4,6 +4,7 @@ let
   lines = builtins.filter (s: builtins.isString s && s != "") (
     builtins.concatMap (path: builtins.split "\n" (builtins.readFile path)) [
       ./sources.txt
+      ./intel-sources.txt
       ./arm64-sources.txt
     ]
   );
