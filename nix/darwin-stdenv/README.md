@@ -81,6 +81,7 @@ build_seed stage1-check
 scripts/inspect-darwin-stdenv.py --system "$system" --installed
 build_seed stage1-hello
 build_seed darwin-stdenv
+scripts/inspect-darwin-stdenv.py --system "$system" --final
 ```
 
 Each command includes its prerequisites. The last one asks for the full
@@ -97,6 +98,20 @@ compiler-rt archives. It runs the stage 1 program again and uses the
 installed `llvm-profdata` to verify that `main` ran once. The program
 should reference only the new runtime package in the store. All these
 checks run outside the build.
+
+## Leaving the bootstrap tools behind
+
+The first and second builds of Clang have the same package name.
+Only the second belongs in the finished environment. The graph check
+matches each permitted output to the first stage that needs it. For
+example, stage 2 needs the first rebuilt Clang, while stage 4 needs
+the second. The package, output and stage must match the upstream
+plan. Setup scripts must keep their exact store paths.
+
+After building the final stdenv, use `--final` to follow its store
+references. The closure must contain the final compiler wrapper and
+stay within the checked list. This also catches references to the
+individual tools behind the bootstrap symlinks.
 
 ## Keeping the linkers consistent
 

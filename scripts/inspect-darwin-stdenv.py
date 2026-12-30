@@ -7,6 +7,7 @@ import os
 import re
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -50,6 +51,42 @@ def fixed_outputs(graph):
         for d in graph.values()
         if "hash" in (out := d["outputs"].get("out", {}))
     }
+
+
+def final_requisites(graph, stages):
+    """Identify allowed outputs by the first stage that needs them."""
+    final = graph[Path(stages[0]["drvPath"]).name]["env"]
+    pending = set(final["allowedRequisites"].split())
+    found = {}
+    # Two builds of Clang have the same name. Keep the stage and the
+    # output (out, lib, dev, ...) when comparing their different paths.
+    for stage in reversed(stages):
+        for key in closure(graph, stage["drvPath"]):
+            drv = graph[key]
+            for output in drv["outputs"]:
+                path = drv["env"].get(output)
+                if path in pending:
+                    found[path] = (stage["name"], drv["name"], output)
+                    pending.remove(path)
+    # The setup hooks are source files. They can match byte for byte.
+    for path in pending:
+        found[path] = ("source", path, "")
+    return found
+
+
+def inspect_final(graph, stages):
+    """Check the installed closure, including symlinks to individual seed tools."""
+    root = graph[Path(stages[0]["drvPath"]).name]["env"]["out"]
+    compiler = graph[Path(stages[0]["compiler"]).name]["env"]["out"]
+    paths = set(
+        subprocess.check_output(
+            ["nix-store", "--query", "--requisites", root], text=True
+        ).splitlines()
+    )
+    check({root, compiler} <= paths, "final stdenv or compiler is missing")
+    unexpected = paths - {root} - final_requisites(graph, stages).keys()
+    check(not unexpected, f"unexpected paths in final stdenv: {sorted(unexpected)}")
+    return {"stdenv": root, "compiler": compiler, "paths": len(paths)}
 
 
 def check_builders(graph, chosen, system):
@@ -121,6 +158,14 @@ def compare(plan, stock, experiment, system="x86_64-darwin"):
     names = [s["name"] for s in before]
     check(names == [s["name"] for s in after], "the sequence of Darwin stages changed")
     check(names[-2] == "bootstrap-stage1-stdenv-darwin", "cannot identify the first wrapper")
+    upstream = Counter(final_requisites(stock, before).values())
+    allowed = Counter(final_requisites(experiment, after).values())
+    check(
+        upstream == allowed, f"changed final requisites: {upstream - allowed}, {allowed - upstream}"
+    )
+    first_use = Counter(stage for stage, _, _ in allowed.elements())
+    # The first rebuilt compiler enters at stage 2, after stage-xclang.
+    check(not first_use.keys() & set(names[-3:]), "final stdenv permits an early bootstrap output")
     chosen = {key: Path(path).name for key, path in plan["selected"].items()}
     wrapper = experiment[Path(after[-2]["compiler"]).name]
     check({chosen["sdk"], chosen["response"]} <= inputs(wrapper), "unexpected wrapper inputs")
@@ -209,6 +254,7 @@ def compare(plan, stock, experiment, system="x86_64-darwin"):
             for name, old, new in reversed(list(zip(names, before, after, strict=True)))
         },
         "system": system,
+        "allowedRequisitesByFirstUse": dict(sorted(first_use.items())),
         "downstream": check_builders(experiment, chosen, system),
         "unchangedFixedOutputs": len(baseline & current),
         "removedFixedOutputs": sorted(removed),
@@ -324,6 +370,9 @@ if __name__ == "__main__":
     parser.add_argument(
         "--installed", action="store_true", help="also verify the built payload and stage 1 program"
     )
+    parser.add_argument(
+        "--final", action="store_true", help="also verify the installed final stdenv closure"
+    )
     args = parser.parse_args()
     system = args.system
     plan_name = "darwinArmSeedStages" if system == "aarch64-darwin" else "darwinSeedStages"
@@ -341,6 +390,9 @@ if __name__ == "__main__":
             )
             result["installed"] = inspect_installed(bundle, Path(output) / "bin/answer")
             result["validation"] = "Evaluated the seven stages and inspected the installed handoff."
+        if args.final:
+            result["final"] = inspect_final(experiment, plan["experiment"])
+            result["validation"] = "Evaluated the seven stages and verified the final closure."
         print(json.dumps(result, indent=2))
     except (KeyError, OSError, ValueError, subprocess.CalledProcessError) as exc:
         sys.exit(f"Darwin stdenv comparison failed: {exc}")
