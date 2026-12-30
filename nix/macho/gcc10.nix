@@ -37,9 +37,8 @@ stage1.stdenv.mkDerivation {
 
     # Keep the driver configuration. Leave the smoke test, Make logs
     # and libstdc++ build rules in the temporary directory.
-    mv "$out/share/darwin-bootstrap" build-records
-    mkdir "$out/share/darwin-bootstrap"
-    mv build-records/{darwin.specs,sys} "$out/share/darwin-bootstrap/"
+    mkdir build-records
+    mv "$out/share/darwin-bootstrap/"{*.log,*.stdout,libgcc.members,smoke} build-records/
     mv "$out/include/c++/${version}/"{Makefile,stamp-*} build-records/
   '';
 }
