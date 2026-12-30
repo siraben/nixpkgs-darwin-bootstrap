@@ -103,10 +103,14 @@ change its compression without changing that tree.
    If an archive is recompressed, update its transport hash only after
    verifying that the final tree still matches.
 
-Simple downloads already carry their byte hash. These use the first
-resolved HTTPS URL, except for the two GNU config scripts. Those come
-from the same Git revision on a mirror. Nix reuses fixed outputs
-already in the store. Use a clean store to test each builder.
+Simple downloads already carry their byte hash. Use the first resolved
+HTTPS URL where possible. For GNU config, BMake and DarwinTools, the
+[fetcher](fetch.nix) selects a mirror with the same bytes. The Intel
+UnZip recipe takes one Debian patch with its mail header intact. The
+Arm recipe removes mail headers. Both use the same source archive.
+
+Nix reuses fixed outputs already in the store. Use a clean store to
+test each builder.
 
 ## What the comparison establishes
 
@@ -115,7 +119,7 @@ stages of the corresponding Nixpkgs revision.
 
 | Target | Stock derivations | With seed tools | Stock fixed outputs with the same path, hash and mode |
 | --- | ---: | ---: | ---: |
-| Intel | 505 | 638 | 142 of 153 |
+| Intel | 505 | 640 | 142 of 153 |
 | Apple silicon | 516 | 683 | 158 of 169 |
 
 On each target, 11 fixed outputs change. They supply the stock bootstrap

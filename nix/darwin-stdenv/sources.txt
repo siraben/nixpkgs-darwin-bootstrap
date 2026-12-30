@@ -21,3 +21,4 @@ f4467a8a6122af27d5e5dd5e4f743159e7a07255992fda81328ce510f8adf287  tar  https://g
 bb271c6013e84614a544571321c423829c58c6d9b128359b42b09f5ef3d7854b  tar  https://github.com/matthewbauer/CoreSymbolication/archive/24c87c23664b3ee05dc7a5a87d647ae476a680e4.tar.gz
 974d6b2f4eeefa25625d34da3cb36bdcebe7fbce40f4c16ac0835fd1c0cbae17  tar  https://github.com/ninja-build/ninja/archive/refs/tags/v1.13.2.tar.gz
 a569ee9c59eabb197a0d5047046d757ee14c86fb2d4a734555b633cb5584ad25  tar  https://gitlab.gnome.org/api/v4/projects/GNOME%2Flibxml2/repository/archive.tar.gz?sha=refs%2Ftags%2Fv2.15.4
+d7dc23f5254c6711dc05f467e70236cfd50a7931001c6152904474b19f295c38  unzip  https://snapshot.debian.org/file/e807f4edb0cc452c3937bd4e4cc79cd049049821

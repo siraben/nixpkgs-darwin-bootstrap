@@ -12,13 +12,27 @@ let
     let
       config = builtins.match "https://git[.]savannah[.]gnu[.]org/cgit/config[.]git/plain/(config[.][a-z]+)[?]id=([0-9a-f]{40})" url;
     in
-    if config == null then
+    if config != null then
+      "https://raw.githubusercontent.com/chipp/gnu-config/${builtins.elemAt config 1}/${builtins.head config}"
+    else if url == "https://www.crufty.net/ftp/pub/sjg/bmake-20260313.tar.gz" then
+      # The author rotates older releases off the main server.
+      "https://cdn.netbsd.org/pub/NetBSD/misc/sjg/bmake-20260313.tar.gz"
+    else if
       url
+      == "https://web.archive.org/web/20180408044816/https://opensource.apple.com/tarballs/DarwinTools/DarwinTools-1.tar.gz"
+    then
+      # Nixpkgs archived the original Apple sources under their byte hash.
+      "https://tarballs.nixos.org/sha256/0hh4jl590jv3v830p77r3jcrnpndy7p2b8ajai3ldpnx2913jfhp"
     else
-      "https://raw.githubusercontent.com/chipp/gnu-config/${builtins.elemAt config 1}/${builtins.head config}";
+      url;
 
-  # Debian distributes the ten UnZip patches in one source archive.
-  # Keep each normalized patch as a separate checked Nixpkgs output.
+  # Both Nixpkgs revisions take patches from the same Debian release.
+  # The Intel version keeps the mail header. The Arm version drops it.
+  unzipPatch =
+    url:
+    builtins.match "https://sources[.]debian[.]org/data/main/u/unzip/6[.]0-31/debian/patches/([-a-z0-9.]+[.]patch)" url;
+
+  # Keep each patch as a separate checked Nixpkgs output.
   unzipPatches = stdenv.mkDerivation {
     name = "darwin-seed-unzip-patches";
     src = (builtins.head (builtins.filter (p: p.format == "unzip") (builtins.attrValues pins))).file;
@@ -33,7 +47,7 @@ let
   transform =
     drv: url:
     let
-      debian = builtins.match "https://sources[.]debian[.]org/data/main/u/unzip/6[.]0-31/debian/patches/([-a-z0-9.]+[.]patch)" url;
+      debian = unzipPatch url;
       pin =
         if debian != null then
           {
@@ -64,6 +78,9 @@ let
             test -d "$1"
             mv "''${1%/}" "$out"
           ''
+        else if drv.postFetch == "" then
+          assert debian != null;
+          ''cp ${raw} "$out"''
         else
           ''
             LC_ALL=C gawk -v package=${pin.format} -f ${./patch.awk} ${raw} > "$out"
@@ -86,7 +103,7 @@ fetch
     in
     assert !drv.executable && !drv.showURLs && drv.curlOpts == "" && drv.curlOptsList == [ ];
     assert (drv.netrcPhase or null) == null && urls != [ ];
-    if drv.postFetch == "" then
+    if drv.postFetch == "" && unzipPatch (builtins.head urls) == null then
       assert drv.outputHashMode == "flat" && !drv.downloadToTemp;
       assert builtins.length drv.nativeBuildInputs == 1;
       download drv.name (directUrl (builtins.head urls)) drv.outputHash // { inherit (drv) urls; }
