@@ -362,7 +362,9 @@ def verify_store(graph, selected, checkpoint):
     fixed = 0
     for path, key in paths.items():
         output = graph[key]["outputs"]["out"]
-        record = info[path]
+        # A builder can create its output directory before Nix registers it.
+        record = info.get(path)
+        check(record is not None, f"unregistered build output: {path}")
         if "hash" not in output:
             check(record["deriver"] == str(STORE / key), f"wrong builder for {path}")
             check(record["ultimate"], f"no local build recorded for {path}")
