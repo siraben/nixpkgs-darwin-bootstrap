@@ -23,6 +23,7 @@ derivation {
   releases = map (file: archives.${file}) releases;
   converter = ./context.awk;
   grammar = ./byacc.patch;
+  jobControl = ./job-control.c;
   compat = ./bootstrap.patch;
   ranlib = ../../scripts/boot-ranlib;
 }

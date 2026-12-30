@@ -2,7 +2,7 @@
 # Build a noninteractive shell for the first Nixpkgs setup script.
 set -eu
 : "${src:?}" "${tools:?}" "${byacc:?}" "${coreutils:?}" "${releases:?}" "${out:?}"
-: "${ranlib:?}" "${converter:?}" "${compat:?}" "${grammar:?}"
+: "${ranlib:?}" "${converter:?}" "${compat:?}" "${grammar:?}" "${jobControl:?}"
 export PATH="$byacc/bin:$tools/bin:$coreutils/bin:/usr/bin:/bin" LC_ALL=C
 mkdir -p source build "$out/bin"
 cd source
@@ -39,20 +39,32 @@ export ac_cv_func_regcomp=yes ac_cv_func_regexec=yes
 # Select Bash's integer wait status interface. The alternative requires
 # the pre-POSIX union wait, which Darwin no longer uses.
 export CPPFLAGS="-I$support -include sys/types.h -include errno.h -include limits.h -D_POSIX_VERSION=198808L"
+
+# Only jobs.c tracks every member of a pipeline for PIPESTATUS and
+# pipefail, even in noninteractive shells. Let configure link its
+# tcgetpgrp probe and see XNU's WUNTRACED waitpid option.
+"$CC" -c "$jobControl" -o job-control.o
+export LIBS="$PWD/job-control.o" CPPFLAGS="$CPPFLAGS -DWUNTRACED=2"
 ../source/configure --prefix="$out" \
     --build=x86_64-apple-darwin --host=x86_64-apple-darwin \
     --without-bash-malloc --disable-command-timing --disable-multibyte \
-    --disable-nls --disable-readline --disable-history --disable-job-control \
+    --disable-nls --disable-readline --disable-history --enable-job-control \
     --disable-progcomp --disable-bang-history --disable-restricted \
     --disable-net-redirections --disable-rpath --disable-threads \
     --disable-debugger --disable-help-builtin --disable-coprocesses \
     --disable-function-import
 
+grep -q '^#define JOB_CONTROL 1$' config.h
 make -j"${NIX_BUILD_CORES:-1}" CPPFLAGS_FOR_BUILD="$CPPFLAGS -include getopt.h" \
     LIBS_FOR_BUILD="$support/getopt.o" LOCAL_LIBS="$support/regex.o" bash
 
 ./bash --noprofile --norc -ec '
     set -o pipefail
+    if (exit 3) | (exit 7) | true; then
+        exit 1
+    else
+        [[ "$? ${PIPESTATUS[*]}" == "7 3 7 0" ]]
+    fi
     words=("a b" "$(printf "%s\n" foo42 | grep 42)")
     [[ ${words[0]} == "a b" && ${words[1]} =~ ^foo([0-9]+)$ ]]
     [[ ${BASH_REMATCH[1]} == 42 ]]

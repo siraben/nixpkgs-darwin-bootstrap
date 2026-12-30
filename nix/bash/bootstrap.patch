@@ -56,19 +56,19 @@
  int
  netopen (char *path)
  {
---- subst.c
-+++ subst.c
-@@ -6871,11 +6871,13 @@
-     makunbound (name, shell_variables);
- }
+--- jobs.h
++++ jobs.h
+@@ -28,6 +28,13 @@
  
-+#if defined (JOB_CONTROL)
- static void
- uw_restore_pipeline (void *discard)
- {
-   restore_pipeline ((intptr_t) discard);
- }
-+#endif
+ #include "posixwait.h"
  
- static void
- uw_restore_errexit (void *eflag)
++/* The bootstrap job-control object supplies the process group calls.
++   Bash supplies killpg in lib/sh/oslib.c. */
++extern pid_t tcgetpgrp (int);
++extern int tcsetpgrp (int, pid_t);
++extern int setpgid (pid_t, pid_t);
++extern int killpg (pid_t, int);
++
+ /* Defines controlling the fashion in which jobs are listed. */
+ #define JLIST_STANDARD       0
+ #define JLIST_LONG	     1
