@@ -14,12 +14,23 @@ can pass before its last compiler has been built.
   The compiler built GNU Which through Nixpkgs' wrappers. GCC 4.6 then
   built GCC 10.5.0 and libstdc++. The [C++17 test](../nix/macho/check-threads.sh)
   started a thread, waited for its result and checked the filesystem.
+  With the filtered SDK, this GCC also built Python 3.11.18. A separate
+  test ran two threads, initialized a value once and observed both
+  thread-local destructors.
+* **Checking the Intel store.** Nix verified the contents of all 90
+  outputs through GCC 10. All 34 ordinary builds recorded the expected
+  derivation. Six source archives and the fixed hex0 output had a
+  different producing derivation. Rebuilding those seven with the
+  selected recipes reproduced the stored bytes.
 * **From a separately built Clang.** We used the seed GCC chain to
   build Clang and LLD 21.1.8 outside Nix. We supplied these tools,
   Python and CMake to Nix as local inputs to test the later steps.
   Clang built compiler-rt, libunwind, libc++abi and libc++ for Intel
   and Arm. On each, a worker thread threw an exception from a shared
-  library and caught it in the caller.
+  library and caught it in the caller. Re-exporting libunwind made a
+  plain C++ link resolve `_Unwind_Resume` through the new libc++ on both
+  targets. A separate test observed all four destructors in order,
+  including the thread-local destructor at exit.
 * **Compiler helpers.** On Intel, converting 3.5 to half precision and
   back gave 2.19 when the compiler and its library disagreed on the
   return register. The [same test](../nix/native/check-builtins.c)
@@ -31,20 +42,30 @@ can pass before its last compiler has been built.
   one call to `main`. With the GNU file tools and rebuilt LLD, we
   verified 39 signed images, seven scripts and 1,922 objects in 83
   archives. The executable's only direct store reference was the
-  new runtime package.
+  new runtime package. A separate Objective-C++ test loaded a category
+  from an archive, ran a block and caught an exception from a shared
+  library. The loader trace showed the new libc++ and libunwind
+  alongside the system libraries loaded by Foundation.
 * **Darwin tools.** The new `codesign_allocate` matched the output of
   cctools 1010.6 at two signature sizes on each target. For Intel,
   we built all eight Csu objects twice with the same Clang. The
   [assembly rules](../nix/darwin-stdenv/csu.patch) and the original
   `ld -r` rules gave identical linked instructions and matching
   external symbols with both LLD and ld64, with and without dead
-  stripping.
-* **GMP.** An Intel build with the new LLD and GNU Coreutils passed
-  199 tests and skipped `t-addaddmul`. The build supplied those tools
-  to an earlier version of the stage 1 environment.
+  stripping. Both versions of [llvm-lipo](../nix/native/lipo-archives.patch)
+  combined and separated Intel and Arm compiler-rt archives without
+  changing either archive. We repeated the comparison with cctools.
+* **Intel packages.** An earlier stage 1 environment supplied with the
+  new LLD and GNU tools built GMP, Coreutils, GNU libiconv and GNU
+  Hello. GMP passed 199 tests and skipped `t-addaddmul`. Hello 2.12.3
+  passed five tests and both install checks. Two tests skipped because
+  macOS lacks `/dev/full` and the long-greeting test runs near a full
+  moon. Separate checks exercised a broken pipe and a 20,480-byte
+  greeting. The signed program linked only libiconv and libSystem.
 * **Source checks.** Both package graphs exclude the stock downloads.
   We verified the hashes of 200 distinct downloads for the later
-  stages. Nix also verified the prepared Intel sources, including
+  stages. The audit also checked 261 direct file inputs on Intel and
+  248 on Arm. Nix verified the prepared Intel sources, including
   LLVM 21, against the hashes in Nixpkgs.
 * **Still to verify.** Build the Arm payload with the first Clang.
   Repeat both handoffs with every compiler built inside Nix. Build

@@ -44,6 +44,12 @@ included eight missing derivations, among them the SDK, the GCC 4.6
 front ends and the GCC 10 source. The system-wide guard observed a
 peak of four detached-signature lookups in a minute.
 
+With the filtered SDK, we timed the individual compiler builds using
+six cores per job. GCC 4.6.4 took 410.40 s and GCC 10.5.0 with
+libstdc++ took 5,895.17 s. Those times exclude the SDK and source
+preparation. The GCC 10 build then supplied both Python 3.11.18
+(526.88 s) and CMake. These two builds overlapped.
+
 For an early test of the handoff we supplied Clang, LLD, Python and
 CMake from a separate build. Nix ran two jobs with three cores each.
 The runtime builds overlapped. The wall time from the start of the
@@ -73,8 +79,12 @@ helper. The Intel wrapper used the GNU tools and the updated LLD.
 | Compile, link and run the wrapper test | 2 | 9.17 s | — |
 | Assemble the Csu startup objects | 2 | 12.62 s | — |
 | GMP with C++ and its test suite | 3 | 1,466.02 s | — |
+| Coreutils 9.11 | 3 | 1,374.07 s | — |
+| GNU libiconv 1.19 | 3 | 278.91 s | — |
+| GNU Hello 2.12.3 and its checks | 3 | 358.91 s | — |
 
-Builds shared the machine. Differences between these tables include
+The last four rows used an earlier stage 1 with the updated tools
+supplied to the packages. Builds shared the machine. Differences include
 changes in contention, so they cannot establish a speedup.
 
 ### LLVM target selection on 30 December 2026
