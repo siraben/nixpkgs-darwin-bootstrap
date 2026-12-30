@@ -213,7 +213,7 @@ int main(int argc, char **argv)
          * The linker always signs, uses PIE and keeps DWARF unwind tables. */
         else if (strcmp(a, "-dynamic") && strcmp(a, "-adhoc_codesign") &&
                  strcmp(a, "-no_compact_unwind") && strcmp(a, "-pie") &&
-                 strcmp(a, "-search_paths_first"))
+                 strcmp(a, "-search_paths_first") && strcmp(a, "-w"))
             fail("unsupported option", a);
     }
     if (stack_size && (dylib || stack_size % 4096))
