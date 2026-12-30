@@ -21,6 +21,7 @@ stage1.stdenv.mkDerivation {
     mv "$top" "$out"
     cd "$out"
     ${seed.tools}/bin/boot-patch -s ${./sign-intel.patch}
+    ${seed.tools}/bin/boot-patch -s ${./atomic-output.patch}
     for project in llvm clang lld compiler-rt libcxx libcxxabi libunwind runtimes; do
         test -s "$project/CMakeLists.txt"
     done

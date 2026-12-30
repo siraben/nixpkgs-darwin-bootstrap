@@ -1,0 +1,61 @@
+--- llvm/lib/Support/FileOutputBuffer.cpp
++++ llvm/lib/Support/FileOutputBuffer.cpp
+@@ -77,7 +77,7 @@
+ public:
+   InMemoryBuffer(StringRef Path, MemoryBlock Buf, std::size_t BufSize,
+-                 unsigned Mode)
++                 unsigned Mode, bool Atomic)
+       : FileOutputBuffer(Path), Buffer(Buf), BufferSize(BufSize),
+-        Mode(Mode) {}
++        Mode(Mode), Atomic(Atomic) {}
+ 
+   uint8_t *getBufferStart() const override { return (uint8_t *)Buffer.base(); }
+@@ -97,4 +97,16 @@
+ 
+     using namespace sys::fs;
++    if (Atomic) {
++      auto Temp = TempFile::create(FinalPath + ".tmp%%%%%%%", Mode);
++      if (!Temp)
++        return Temp.takeError();
++      raw_fd_ostream OS(Temp->FD, /*shouldClose=*/false, /*unbuffered=*/true);
++      OS.write(reinterpret_cast<const char *>(Buffer.base()), BufferSize);
++      if (auto EC = OS.error()) {
++        OS.clear_error();
++        return joinErrors(errorCodeToError(EC), Temp->discard());
++      }
++      return Temp->keep(FinalPath);
++    }
+     int FD;
+     std::error_code EC;
+@@ -112,9 +124,11 @@
+   size_t BufferSize;
+   unsigned Mode;
++  bool Atomic;
+ };
+ } // namespace
+ 
+ static Expected<std::unique_ptr<InMemoryBuffer>>
+-createInMemoryBuffer(StringRef Path, size_t Size, unsigned Mode) {
++createInMemoryBuffer(StringRef Path, size_t Size, unsigned Mode,
++                     bool Atomic = false) {
+   std::error_code EC;
+   MemoryBlock MB = Memory::allocateMappedMemory(
+@@ -122,5 +136,5 @@
+   if (EC)
+     return errorCodeToError(EC);
+-  return std::make_unique<InMemoryBuffer>(Path, MB, Size, Mode);
++  return std::make_unique<InMemoryBuffer>(Path, MB, Size, Mode, Atomic);
+ }
+ 
+@@ -187,4 +201,11 @@
+   case fs::file_type::file_not_found:
+   case fs::file_type::status_error:
++#ifdef __APPLE__
++    // An executable mapped while the linker is writing it can retain a
++    // stale signature cache entry, even after MS_INVALIDATE under Rosetta.
++    // Sign in anonymous memory and publish a fresh file by rename.
++    if (Flags & F_executable)
++      return createInMemoryBuffer(Path, Size, Mode, /*Atomic=*/true);
++#endif
+     if (Flags & F_mmap)
+       return createInMemoryBuffer(Path, Size, Mode);
