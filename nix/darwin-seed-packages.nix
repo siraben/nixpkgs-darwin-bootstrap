@@ -9,6 +9,8 @@ let
   assembler = import ./macho/assembler.nix { inherit stage1; };
   linker = import ./macho/linker.nix { inherit stage1; };
   nm = import ./macho/nm.nix { inherit assembler stage1; };
+  bzip2 = (import ./darwin-seed.nix pin).bzip2;
+  xz = import ./xz { inherit stage1; };
   findutils = import ./findutils { inherit stage1; };
   tools = {
     inherit
@@ -28,13 +30,14 @@ let
   };
 in
 {
-  seed-bzip2 = (import ./darwin-seed.nix pin).bzip2;
+  seed-bzip2 = bzip2;
   seed-response-params = stage1.expand-response-params;
   seed-findutils = findutils;
   seed-jq = import ./jq { inherit stage1; };
   seed-patch = import ./gnupatch/seed.nix { inherit stage1; };
   seed-uname = import ./uname { inherit stage1; };
-  seed-xz = import ./xz { inherit stage1; };
+  seed-xz = xz;
+  seed-tar = import ./tar { inherit stage1 bzip2 xz; };
   seed-as = assembler;
   seed-nm = nm;
   seed-ld = linker;

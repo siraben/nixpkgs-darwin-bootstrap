@@ -1,0 +1,132 @@
+--- src/tar.c
++++ src/tar.c
+@@ -164,4 +164,5 @@
+ #define USE_COMPRESS_PROGRAM_OPTION	16
+ #define VOLNO_FILE_OPTION		17
++#define WARNING_OPTION			18
+ 
+ /* Some cleanup is being made in GNU tar long options.  Using old names is
+@@ -193,4 +194,5 @@
+   {"atime-preserve", no_argument, &atime_preserve_option, 1},
+   {"backup", optional_argument, NULL, BACKUP_OPTION},
++  {"bzip2", no_argument, NULL, 'j'},
+   {"block-compress", no_argument, NULL, OBSOLETE_BLOCK_COMPRESS},
+   {"block-number", no_argument, NULL, 'R'},
+@@ -275,4 +277,6 @@
+   {"version", no_argument, &show_version, 1},
+   {"version-control", required_argument, NULL, OBSOLETE_VERSION_CONTROL},
++  {"warning", required_argument, NULL, WARNING_OPTION},
++  {"xz", no_argument, NULL, 'J'},
+   {"volno-file", required_argument, NULL, VOLNO_FILE_OPTION},
+ 
+@@ -373,4 +377,6 @@
+   -o, --old-archive, --portability   write a V7 format archive\n\
+       --posix                        write a POSIX conformant archive\n\
++  -j, --bzip2                       filter the archive through bzip2\n\
++  -J, --xz                          filter the archive through xz\n\
+   -z, --gzip, --ungzip               filter the archive through gzip\n\
+   -Z, --compress, --uncompress       filter the archive through compress\n\
+@@ -449,5 +455,5 @@
+ 
+ #define OPTION_STRING \
+-  "-01234567ABC:F:GK:L:MN:OPRST:UV:WX:Zb:cdf:g:hiklmoprstuvwxz"
++  "-01234567ABC:F:GK:L:MN:OPRST:UV:WX:Zb:cdf:g:hijJklmoprstuvwxz"
+ 
+ static void
+@@ -808,4 +814,18 @@
+ 	break;
+ 
++      case WARNING_OPTION:
++        /* This version never warns about future timestamps.  */
++        if (strcmp (optarg, "no-timestamp"))
++          USAGE_ERROR ((0, 0, _("Unsupported warning option %s"), optarg));
++        break;
++
++      case 'j':
++        set_use_compress_program_option ("bzip2");
++        break;
++
++      case 'J':
++        set_use_compress_program_option ("xz");
++        break;
++
+       case 'z':
+ 	set_use_compress_program_option ("gzip");
+--- src/extract.c
++++ src/extract.c
+@@ -388,4 +388,11 @@
+   set_next_block_after (current_header);
+   decode_header (current_header, &current_stat, &current_format, 1);
++  /* Apply --mode at extraction as well as creation.  Do not restore
++     privileged bits from source archives unless explicitly requested.  */
++  if (!same_permissions_option && !we_are_root)
++    current_stat.st_mode &= ~(S_ISUID | S_ISGID | S_ISVTX);
++  if (mode_option)
++    current_stat.st_mode = ((current_stat.st_mode & S_IFMT)
++                            | mode_adjust (current_stat.st_mode, mode_option));
+ 
+   if (interactive_option && !confirm ("extract", current_file_name))
+--- src/buffer.c
++++ src/buffer.c
+@@ -491,4 +491,6 @@
+ child_open_for_uncompress (void)
+ {
++  /* The seed's execlp forwards only argv[0].  */
++  char *args[] = { (char *) use_compress_program_option, "-d", NULL };
+   int parent_pipe[2];
+   int child_pipe[2];
+@@ -536,6 +538,5 @@
+ 		      archive_name_array[0]));
+       xdup2 (archive, STDIN, _("Archive to stdin"));
+-      execlp (use_compress_program_option, use_compress_program_option,
+-	      "-d", (char *) 0);
++      execvp (args[0], args);
+       FATAL_ERROR ((0, errno, _("Cannot exec %s"),
+ 		    use_compress_program_option));
+@@ -557,6 +558,5 @@
+       xdup2 (child_pipe[PREAD], STDIN, _("((child)) Pipe to stdin"));
+       xclose (child_pipe[PWRITE]);
+-      execlp (use_compress_program_option, use_compress_program_option,
+-	      "-d", (char *) 0);
++      execvp (args[0], args);
+       FATAL_ERROR ((0, errno, _("Cannot exec %s"),
+ 		    use_compress_program_option));
+@@ -660,4 +660,31 @@
+ }
+ 
++/* The stdenv passes regular files directly to tar.  Inspect only those:
++   pipes must retain their first bytes, and they have no filename.  */
++static const char *
++archive_filter (const char *name)
++{
++  unsigned char header[10];
++  int fd, n;
++
++  if (!strcmp (name, "-") || _remdev (name) || !is_regular_file (name))
++    return NULL;
++  fd = open (name, O_RDONLY);
++  if (fd < 0)
++    return NULL;
++  n = read (fd, header, sizeof header);
++  close (fd);
++
++  if (n >= 2 && header[0] == 0x1f && (header[1] == 0x8b || header[1] == 0x9d))
++    return "gzip";
++  if (n == 10 && !memcmp (header, "BZh", 3)
++      && header[3] >= '1' && header[3] <= '9'
++      && !memcmp (header + 4, "1AY&SY", 6))
++    return "bzip2";
++  if (n >= 6 && !memcmp (header, "\3757zXZ\0", 6))
++    return "xz";
++  return NULL;
++}
++
+ /*------------------------------------------------------------------------.
+ | Open an archive file.  The argument specifies whether we are reading or |
+@@ -714,4 +741,6 @@
+     FATAL_ERROR ((0, 0, _("Cannot verify multi-volume archives")));
+ 
++  if (access == ACCESS_READ && !use_compress_program_option)
++    use_compress_program_option = archive_filter (archive_name_array[0]);
+   if (use_compress_program_option)
+     {

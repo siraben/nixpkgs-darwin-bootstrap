@@ -21,6 +21,7 @@ PACKAGES = (
     "seed-jq",
     "seed-uname",
     "seed-xz",
+    "seed-tar",
     "seed-patch",
     "seed-as",
     "seed-ld",
@@ -53,6 +54,7 @@ FIND = "darwin-seed-findutils-4.2.33"
 JQ = "darwin-seed-jq-1.8.2"
 UNAME = "darwin-seed-uname-5.0"
 XZ_UTILS = "darwin-seed-xz-5.8.4"
+TAR = "darwin-seed-tar-1.12"
 PATCH = "darwin-seed-patch-2.5.9"
 GCC10 = "darwin-seed-gcc-10.5.0"
 GCC10_SOURCE = GCC10 + "-source"
@@ -99,6 +101,16 @@ EDGES = {
     XZ: {TOOLS, STAGE1, "hex0-raw", XZ_SOURCE},
     XZ_MINI: {TOOLS, STAGE1, XZ_SOURCE},
     UNAME: {TOOLS, STAGE1, "coreutils-5.0.tar.gz"},
+    TAR: {
+        TOOLS,
+        STAGE1,
+        seed["BYACC"],
+        seed["FILE_TOOLS"],
+        "darwin-stage0-tools",
+        BZIP,
+        XZ_UTILS,
+        "tar-1.12.tar.gz",
+    },
     XZ_UTILS: {TOOLS, STAGE1, XZ_MINI, "xz-5.8.4.tar.xz"},
     JQ: {TOOLS, STAGE1, "jq-1.8.2.tar.gz"},
     FIND: {TOOLS, STAGE1, "darwin-stage0-tools", "findutils-4.2.33.tar.gz"},
@@ -293,6 +305,10 @@ def audit(drvs):
         ):
             check(attrs.get("allowedReferences") == "", f"references allowed for {name}")
 
+    check(
+        set(env(TAR)["allowedReferences"].split()) == {out(seed["FILE_TOOLS"]), out(BZIP)},
+        "unexpected tar helper references",
+    )
     headers = env(CXX_HEADERS)
     check(
         headers["outputHashMode"] == "recursive"
