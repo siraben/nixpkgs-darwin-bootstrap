@@ -11,7 +11,8 @@ resource=$PWD/resource
 mkdir "$resource"
 ln -s "$("$CC" -print-resource-dir)/include" "$resource/"
 ln -s "$compilerRT/lib" "$resource/"
-export CFLAGS="-resource-dir=$resource"
+# The ABI's diagnostics use __FILE__. Keep the LLVM checkout out of libc++.
+export CFLAGS="-resource-dir=$resource -ffile-prefix-map=$src=."
 export CXXFLAGS="$CFLAGS -nostdinc++ -nostdlib++"
 export ASMFLAGS="$CFLAGS"
 cmake -S "$src/runtimes" -B build -G 'Unix Makefiles' \
@@ -33,6 +34,10 @@ cmake -S "$src/runtimes" -B build -G 'Unix Makefiles' \
     -DLIBCXX_STATICALLY_LINK_ABI_IN_SHARED_LIBRARY=ON -DLIBCXX_INSTALL_MODULES=OFF \
     -DLIBCXX_INCLUDE_TESTS=OFF -DLIBCXXABI_INCLUDE_TESTS=OFF -DLIBUNWIND_INCLUDE_TESTS=OFF \
     -DLIBCXX_INCLUDE_BENCHMARKS=OFF -DLIBCXX_INCLUDE_DOCS=OFF
+
+# Populate the build tree in one process. Make still checks each header
+# against its source and installs only the files on the upstream list.
+cmake -E copy_directory "$src/libcxx/include" build/include/c++/v1
 make -C build -j"$NIX_BUILD_CORES" install-unwind install-unwind-headers \
     install-cxxabi-headers install-cxx-headers install-cxx
 
