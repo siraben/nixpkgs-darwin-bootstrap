@@ -1,0 +1,175 @@
+--- lib/canonicalize.h
++++ lib/canonicalize.h
+@@ -1 +1,5 @@
++enum canonicalize_mode { CAN_EXISTING, CAN_ALL_BUT_LAST, CAN_MISSING };
++char *canonicalize_filename_mode (const char *, enum canonicalize_mode, int);
++int relative_symlink (const char *, const char *);
++
+ #if !HAVE_CANONICALIZE_FILE_NAME
+--- lib/canonicalize.c
++++ lib/canonicalize.c
+@@ -42,2 +42,3 @@
+ 
++#include "canonicalize.h"
+ #include "path-concat.h"
+@@ -96,2 +97,11 @@
+ {
++  return canonicalize_filename_mode (name, CAN_EXISTING, 0);
++}
++
++/* Nixpkgs splits outputs before all paths exist.  Its symlink audit
++   also needs a purely lexical path, so that it can detect cycles.  */
++char *
++canonicalize_filename_mode (const char *name, enum canonicalize_mode mode,
++                            int no_symlinks)
++{
+ #if HAVE_RESOLVEPATH
+@@ -173,3 +183,5 @@
+ 	{
++	  size_t offset = dest - rpath;
+ 	  rpath = xrealloc (rpath, PATH_MAX);
++	  dest = rpath + offset;
+ 	  rpath_limit = rpath + PATH_MAX;
+@@ -235,4 +247,17 @@
+ 
+-	  if (lstat (rpath, &st) < 0)
+-	    goto error;
++	  if (no_symlinks && mode == CAN_MISSING)
++	    continue;
++	  if ((no_symlinks ? stat (rpath, &st) : lstat (rpath, &st)) < 0)
++	    {
++	      if (mode == CAN_MISSING
++		  || (mode == CAN_ALL_BUT_LAST && !*end && errno == ENOENT))
++		continue;
++	      goto error;
++	    }
++	  if (*end && mode != CAN_MISSING && !S_ISLNK (st.st_mode)
++	      && !S_ISDIR (st.st_mode))
++	    {
++	      __set_errno (ENOTDIR);
++	      goto error;
++	    }
+ 
+@@ -267,4 +292,6 @@
+ 		{
++		  size_t offset = end - extra_buf;
+ 		  extra_len = n + len + 1;
+ 		  extra_buf = xrealloc (extra_buf, extra_len);
++		  end = extra_buf + offset;
+ 		}
+--- src/readlink.c
++++ src/readlink.c
+@@ -28,2 +28,3 @@
+ #include "canonicalize.h"
++#include "dirname.h"
+ #include "error.h"
+@@ -34,3 +35,3 @@
+ /* The official name of this program (e.g., no `g' prefix).  */
+-#define PROGRAM_NAME "readlink"
++#define PROGRAM_NAME (as_realpath ? "realpath" : "readlink")
+ 
+@@ -41,4 +42,6 @@
+ 
+-  /* If nonzero, canonicalize file name. */
++static int as_realpath;
++static int no_symlinks;
+ static int canonicalize;
++static enum canonicalize_mode mode = CAN_ALL_BUT_LAST;
+   /* If nonzero, do not output the trailing newline. */
+@@ -51,5 +54,8 @@
+   {"canonicalize", no_argument, 0, 'f'},
++  {"canonicalize-existing", no_argument, 0, 'e'},
++  {"canonicalize-missing", no_argument, 0, 'm'},
++  {"no-symlinks", no_argument, 0, 's'},
+   {"no-newline", no_argument, 0, 'n'},
+   {"quiet", no_argument, 0, 'q'},
+-  {"silent", no_argument, 0, 's'},
++  {"silent", no_argument, 0, 'q'},
+   {"verbose", no_argument, 0, 'v'},
+@@ -69,3 +75,3 @@
+       printf (_("Usage: %s [OPTION]... FILE\n"), program_name);
+-      fputs (_("Display value of a symbolic link on standard output.\n\n"),
++      fputs (_("Display a symbolic link or canonical path on standard output.\n\n"),
+ 	     stdout);
+@@ -74,5 +80,7 @@
+                           component of the given path recursively\n\
++  -e, --canonicalize-existing  require all path components to exist\n\
++  -m, --canonicalize-missing   allow missing path components\n\
++  -s, --no-symlinks      do not expand symlinks (realpath only)\n\
+   -n, --no-newline        do not output the trailing newline\n\
+-  -q, --quiet,\n\
+-  -s, --silent            suppress most error messages\n\
++  -q, --quiet, --silent            suppress most error messages\n\
+   -v, --verbose           report error messages\n\
+@@ -103,4 +111,6 @@
+   program_name = argv[0];
++  as_realpath = !strcmp (base_name (program_name), "realpath");
++  canonicalize = verbose = as_realpath;
+ 
+-  while ((optc = getopt_long (argc, argv, "fnqsv", longopts, NULL)) != -1)
++  while ((optc = getopt_long (argc, argv, "efmnqsv", longopts, NULL)) != -1)
+     {
+@@ -110,4 +120,8 @@
+ 	  break;
++	case 'e':
+ 	case 'f':
++	case 'm':
+ 	  canonicalize = 1;
++	  mode = optc == 'm' ? CAN_MISSING
++	    : optc == 'e' ? CAN_EXISTING : CAN_ALL_BUT_LAST;
+ 	  break;
+@@ -116,4 +130,10 @@
+ 	  break;
+-	case 'q':
+ 	case 's':
++	  if (as_realpath)
++	    {
++	      no_symlinks = 1;
++	      break;
++	    }
++	  /* Fall through. */
++	case 'q':
+ 	  verbose = 0;
+@@ -144,3 +164,4 @@
+ 
+-  value = (canonicalize ? canonicalize_file_name : xreadlink) (fname);
++  value = (canonicalize ? canonicalize_filename_mode (fname, mode, no_symlinks)
++                        : xreadlink (fname));
+   if (value)
+--- src/ln.c
++++ src/ln.c
+@@ -30,2 +30,3 @@
+ #include "same.h"
++#include "canonicalize.h"
+ #include "backupfile.h"
+@@ -102,2 +103,3 @@
+ static int symbolic_link;
++static int relative;
+ 
+@@ -130,2 +132,3 @@
+   {"target-directory", required_argument, NULL, TARGET_DIRECTORY_OPTION},
++  {"relative", no_argument, NULL, 'r'},
+   {"symbolic", no_argument, NULL, 's'},
+@@ -366,2 +369,3 @@
+   -i, --interactive           prompt whether to remove destinations\n\
++  -r, --relative              create symbolic links relative to link location\n\
+   -s, --symbolic              make symbolic links instead of hard links\n\
+@@ -423,3 +427,3 @@
+ 
+-  while ((c = getopt_long (argc, argv, "bdfinsvFS:V:", long_options, NULL))
++  while ((c = getopt_long (argc, argv, "bdfinrsvFS:V:", long_options, NULL))
+ 	 != -1)
+@@ -458,2 +462,5 @@
+ 	  break;
++	case 'r':
++	  relative = 1;
++	  break;
+ 	case 's':
+@@ -513,4 +520,6 @@
+ 
++  if (relative && !symbolic_link)
++    error (EXIT_FAILURE, 0, _("--relative requires --symbolic"));
+   if (symbolic_link)
+-    linkfunc = symlink;
++    linkfunc = relative ? relative_symlink : symlink;
+   else

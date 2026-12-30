@@ -10,6 +10,13 @@ build_coreutil() {
     "$CC" -I. -Ilib -DHAVE_CONFIG_H "-DVERSION=\"$version\"" \
         -include config.h "src/$program.c" "${common[@]}" "$@" -o "$out/bin/$program"
 }
+# Match XNU's sys/param.h limit on nested symlink resolution.
+paths=(-DMAXSYMLINKS=32 lib/{basename,canonicalize,xreadlink,xgetcwd}.c)
+build_coreutil readlink "${paths[@]}"
+ln -s readlink "$out/bin/realpath"
+build_coreutil ln "${paths[@]}" relative.c \
+    lib/{addext,argmatch,backupfile,dirname,isdir,quote,rpmatch,same,stpcpy,stripslash,yesno,xstrdup}.c
+
 build_coreutil cut lib/{getstr,quote,xstrdup}.c
 build_coreutil head "${count[@]}"
 build_coreutil tail "${count[@]}" \

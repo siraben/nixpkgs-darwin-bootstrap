@@ -16,8 +16,10 @@ stage1.stdenv.mkDerivation {
     cp ${../../uname/config.h} coreutils.h
     cp ${./config.h} config.h
     cp ${./mktemp.c} mktemp.c
+    cp ${./relative.c} relative.c
     for patch in ${../../patches/coreutils-hash-no-float.patch} \
-        ${./cp.patch} ${./cut.patch} ${./head.patch} ${./stat.patch} ${./tail.patch}; do
+        ${./cp.patch} ${./cut.patch} ${./head.patch} \
+        ${./paths.patch} ${./stat.patch} ${./tail.patch}; do
         ${seed.tools}/bin/boot-patch -s "$patch"
     done
     source ${./build.sh}
@@ -30,6 +32,14 @@ stage1.stdenv.mkDerivation {
     # The strip hook removes the device and inode from each NUL record.
     printf '1-2,lib/a,b\nc\0plain\0' | cut -d, -f2- -z > actual
     printf 'lib/a,b\nc\0plain\0' | cmp - actual
+
+    # Output splitting follows links. The broken-link audit must not.
+    mkdir -p prefix/bin prefix/lib
+    ln -s ../lib prefix/bin/link
+    test "$(readlink -m prefix/bin/link/missing/..)" = "$PWD/prefix/lib"
+    test "$(realpath -sm prefix/bin/link/missing)" = "$PWD/prefix/bin/link/missing"
+    ln -snrf "$PWD/prefix/lib" prefix/bin/link
+    test "$(readlink prefix/bin/link)" = ../lib
 
     # Directory inputs use GNU cp's fallback when cloning is unavailable.
     mkdir inputs
