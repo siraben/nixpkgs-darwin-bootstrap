@@ -185,15 +185,20 @@ def program(arch, tool):
     return f"darwin-seed-{tool}-{arch}-{version}"
 
 
+def file_programs(arch):
+    yield bash_package(arch)
+    yield allocator(arch)
+    for tool in GNU_SOURCES:
+        yield program(arch, tool)
+
+
 def file_tools(arch, builtins, files):
     compiler = {*NATIVE_C, builtins}
     bash = bash_package(arch)
-    allocate = allocator(arch)
-    programs = {program(arch, tool) for tool in GNU_SOURCES}
     edges = {
         bash: {*compiler, "bash-5.3.tar.gz", *seed["BASH_PATCHES"]},
-        allocate: {*compiler, CCTOOLS},
-        files: {TOOLS, STAGE1, LLVM, bash, allocate, *programs},
+        allocator(arch): {*compiler, CCTOOLS},
+        files: {TOOLS, STAGE1, LLVM, *file_programs(arch)},
     }
     for tool, source in GNU_SOURCES.items():
         parents = {*compiler, bash, source}
@@ -202,6 +207,11 @@ def file_tools(arch, builtins, files):
         edges[program(arch, tool)] = parents
     return edges
 
+
+# Naming each program in allowedRequisites makes it a direct input to
+# both the unpacker and the bundle, even though they use the links in FILES.
+UNPACK_INPUTS = {TOOLS, STAGE1, FILES, *file_programs("x86_64")}
+ARM_UNPACK_INPUTS = {TOOLS, STAGE1, ARM_FILES, *file_programs("arm64")}
 
 EDGES = {
     UNPACK: {
@@ -244,22 +254,20 @@ EDGES = {
     "which-2.23": {TOOLS, NATIVE_ENV, "which-2.23.tar.gz"},
     **file_tools("x86_64", COMPILER_RT, FILES),
     **file_tools("arm64", ARM_COMPILER_RT, ARM_FILES),
-    BUNDLE: {TOOLS, STAGE1, FILES, SIGN, LLVM, RUNTIMES, COMPILER_RT, PREPARED},
-    BUNDLE_UNPACK: {TOOLS, STAGE1, FILES},
+    BUNDLE: {*UNPACK_INPUTS, SIGN, LLVM, RUNTIMES, COMPILER_RT, PREPARED},
+    BUNDLE_UNPACK: UNPACK_INPUTS,
     COMPILER_RT: CLANG,
     ARM_COMPILER_RT: CLANG,
     ARM_SIGN: {*NATIVE_C, ARM_COMPILER_RT},
     ARM_BUNDLE: {
-        TOOLS,
-        STAGE1,
-        ARM_FILES,
+        *ARM_UNPACK_INPUTS,
         ARM_SIGN,
         ARM_LLVM,
         ARM_RUNTIMES,
         ARM_COMPILER_RT,
         PREPARED,
     },
-    ARM_UNPACK: {TOOLS, STAGE1, ARM_FILES},
+    ARM_UNPACK: ARM_UNPACK_INPUTS,
     ARM_LLVM: {*CLANG, PYTHON, UNAME, ARM_COMPILER_RT, ARM_RUNTIMES},
     ARM_RUNTIMES: {*CLANG, PYTHON, UNAME, ARM_COMPILER_RT},
     RUNTIMES: {*CLANG, PYTHON, UNAME, COMPILER_RT},
@@ -516,8 +524,7 @@ def audit(drvs):
                 allowed.add(out(program(arch, "coreutils")))
             check(set(env(name)["allowedReferences"].split()) == allowed, f"references for {name}")
         check(env(allocator(arch))["allowedReferences"] == "", f"references in {arch} allocator")
-        programs = [bash_package(arch), allocator(arch)]
-        programs.extend(program(arch, tool) for tool in GNU_SOURCES)
+        programs = list(file_programs(arch))
         if arch == "arm64":
             programs.append(ARM_SIGN)
         for name in programs:
