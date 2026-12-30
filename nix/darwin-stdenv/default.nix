@@ -6,6 +6,7 @@
   system ? "x86_64-darwin",
 }:
 let
+  intel = system == "x86_64-darwin";
   source = seed.seed-sdk-source;
   llvmName = if system == "aarch64-darwin" then "llvmPackages_23" else "llvmPackages_21";
   sdk = seed.seed-apple-sdk;
@@ -30,6 +31,7 @@ let
           stage0 = stdenv.name == "bootstrap-stage0-stdenv-darwin";
           stage1 = stdenv.name == "bootstrap-stage1-stdenv-darwin";
           xclang = stdenv.name == "bootstrap-stage-xclang-stdenv-darwin";
+          buildCompiler = xclang || stdenv.name == "bootstrap-stage3-stdenv-darwin";
           # Normalize source archives with the first native shell. Walk
           # back from this stage so a fetch cannot depend on a later one.
           fetch = import ./fetch.nix {
@@ -92,14 +94,29 @@ let
                     '';
                   });
                 }
-                // upstream.lib.optionalAttrs (stage1 && system == "x86_64-darwin") {
+                // upstream.lib.optionalAttrs (stage1 && intel) {
                   # GMP shares a tail between its two carry entry points.
                   # Mark the second entry so Clang can resolve jrcxz locally.
                   gmp = (original.gmp or super.gmp).overrideAttrs (old: {
                     patches = (old.patches or [ ]) ++ [ ./gmp-alt-entry.patch ];
                   });
                 }
-                // upstream.lib.optionalAttrs (xclang || stdenv.name == "bootstrap-stage3-stdenv-darwin") {
+                // upstream.lib.optionalAttrs (buildCompiler && intel) {
+                  # Both rebuilds of ld64 replace a linker that signs Intel
+                  # executables. Keep that default for configure probes.
+                  ld64 = (original.ld64 or super.ld64).overrideAttrs (old: {
+                    patches = old.patches ++ [ ./ld64-sign-intel.patch ];
+                    postFixup = (old.postFixup or "") + ''
+                      otool -l "$out/bin/ld" > commands
+                      grep -q LC_CODE_SIGNATURE commands
+                      echo 'int main(void) { return 0; }' > probe.c
+                      "$CC" --ld-path="$out/bin/ld" -L"$SDKROOT/usr/lib" probe.c -o probe
+                      otool -l probe > commands
+                      grep -q LC_CODE_SIGNATURE commands
+                    '';
+                  });
+                }
+                // upstream.lib.optionalAttrs buildCompiler {
                   ${llvmName} = import ./llvm.nix {
                     inherit (upstream) lib;
                     llvm = original.${llvmName} or super.${llvmName};

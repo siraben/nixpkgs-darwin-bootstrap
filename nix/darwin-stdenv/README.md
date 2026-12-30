@@ -94,6 +94,16 @@ Apple's `codesign` to verify each Mach-O signature. The new `llvm-otool`
 then reports the architecture and the libraries recorded by the linker.
 This extra check adds no tools to the build.
 
+## Keeping the linkers consistent
+
+Rosetta can ask the system to look up a detached signature for each
+unsigned configure probe. The [first LLD](../native/sign-intel.patch)
+and the two [ld64 builds](ld64-sign-intel.patch) in the opt-in Intel
+stdenv sign macOS executables and libraries when linking. Explicit
+signing options still take priority. Each ld64 build checks its own
+load commands and those of a freshly linked program before the next
+stage uses it. Keep the guard enabled for the whole build.
+
 ## Following a source
 
 Consider the first build of LLVM. The stock fetcher runs curl from the

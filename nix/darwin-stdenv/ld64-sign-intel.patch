@@ -1,0 +1,12 @@
+--- a/src/ld/Options.cpp
++++ b/src/ld/Options.cpp
+@@ -6199,4 +6199,9 @@
+ 		fAdHocSign = false;
+ 	}
++	else if ( dyldLoadsOutput() && (fArchitecture == CPU_TYPE_X86_64)
++			  && platforms().contains(ld::Platform::macOS) ) {
++		// Sign configure probes before their first launch under Rosetta.
++		fAdHocSign = true;
++	}
+ 	else {
+ 		// <rdar://problem/51911409> ad-hoc sign all userland arm64 macOS binaries
