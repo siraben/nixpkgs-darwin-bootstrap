@@ -34,6 +34,13 @@ printf '#define _PATH_TMP "./"\nchar *__progname;\n' > yacc/paths.h
 
 make -r -s -j"${BOOT_GCC46_JOBS:-1}"
 
+# Nixpkgs edits configure in place before running it.
+printf 'before\n' > configure
+chmod 755 configure
+bin/sed -i s/before/after/ configure
+test -x configure
+test "$(cat configure)" = after
+
 # Check the forms used by Autoconf and the GCC option generators.
 joined=$(printf 'a\nb\nc\nd\n' | bin/sed 'N;s/\n/:/')
 test "$joined" = "$(printf 'a:b\nc:d\n')"

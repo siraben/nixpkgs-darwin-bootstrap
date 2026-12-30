@@ -4,6 +4,7 @@
 #define SED_FEATURE_VERSION "4.0"
 #define ENABLE_NLS 0
 #define HAVE_ALLOCA_H 1
+#define HAVE_FCHMOD 1
 #define HAVE_FCNTL_H 1
 #define HAVE_MEMCPY 1
 #define HAVE_MEMMOVE 1
