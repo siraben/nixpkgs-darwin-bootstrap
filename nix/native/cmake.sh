@@ -11,6 +11,12 @@ source_dir="$PWD/cmake-$version"
 sed -i '/^#  if !TARGET_OS_IPHONE/,/^#  endif/d' \
     "$source_dir/Source/cmGlobalXCodeGenerator.cxx"
 
+# CMake samples memory before projects can request instrumentation.
+# KWSys does this via /bin/sh and vm_stat on Darwin. No bootstrap project
+# requests samples. Leave the explicit query path alone.
+sed -i '/^  } else if (reloadQueriesAfterCommand == LoadQueriesAfter::Yes) {$/,+1d' \
+    "$source_dir/Source/cmInstrumentation.cxx"
+
 mkdir build
 cd build
 "$BASH" "$source_dir/bootstrap" --prefix="$out" --parallel="$NIX_BUILD_CORES" \
