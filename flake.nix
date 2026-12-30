@@ -68,6 +68,20 @@
       lib.darwinSeedStages = darwin.x86_64-darwin.plan;
       lib.darwinArmSeedStages = darwin.aarch64-darwin.plan;
 
+      # Recreate the plan the timer used, including any renamed seed.
+      lib.darwinSeedPlan =
+        system: seedTag: names:
+        let
+          stages = darwinFor system seedTag;
+          packages =
+            if seedTag == "" then self.packages.${system} else self.lib.freshBootstrapFor system seedTag;
+        in
+        stages.plan
+        // {
+          checkpoints = nixpkgs.lib.genAttrs names (name: packages.${name}.drvPath);
+          stage1Check = stages.packages.seed-stage1-check.outPath;
+        };
+
       # Opt in to the final package set without changing the default bootstrap.
       lib.darwinPackages = forAllSystems (system: darwin.${system}.pkgs);
 

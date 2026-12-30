@@ -32,6 +32,31 @@ def check(ok, message):
         raise ValueError(message)
 
 
+def seed_plan(system, timing):
+    """Match the timer's frozen derivations before following any store paths."""
+    tag = ""
+    expected = {}
+    if timing:
+        settings = (timing / "hardware.txt").read_text().splitlines()
+        check(f"system={system}" in settings, f"timing run is for another system: {timing}")
+        if "mode=fresh" in settings:
+            (tag,) = [s.removeprefix("seed_tag=") for s in settings if s.startswith("seed_tag=")]
+            check(re.fullmatch(r"timing-[0-9]+-[0-9]+", tag), "invalid timing tag")
+        for row in (timing / "plan.tsv").read_text().splitlines():
+            name, path = row.split("\t")
+            check(re.fullmatch(r"[a-zA-Z0-9_+.-]+", name), "invalid checkpoint name")
+            check(name not in expected, f"duplicate checkpoint: {name}")
+            expected[name] = path
+        check("seed-stage1-check" in expected, "timing plan lacks the stage 1 check")
+
+    names = " ".join(map(json.dumps, expected))
+    select = f'plan: plan "{system}" "{tag}" [ {names} ]'
+    plan = nix("eval", "--json", "--no-write-lock-file", ".#lib.darwinSeedPlan", "--apply", select)
+    for name, path in expected.items():
+        check(plan["checkpoints"][name] == path, f"timing plan differs at {name}")
+    return plan
+
+
 def inputs(drv):
     return {Path(key).name for key in drv["inputs"]["drvs"]}
 
@@ -527,6 +552,9 @@ if __name__ == "__main__":
         "--system", choices=("x86_64-darwin", "aarch64-darwin"), default="x86_64-darwin"
     )
     parser.add_argument(
+        "--timing", type=Path, help="inspect a time-nix-e2e.sh run that includes seed-stage1-check"
+    )
+    parser.add_argument(
         "--verify-store",
         choices=("llvm", "bundle"),
         help="verify all stored inputs through LLVM or through the bundle and unpacker",
@@ -539,23 +567,20 @@ if __name__ == "__main__":
     )
     args = parser.parse_args()
     system = args.system
-    plan_name = "darwinArmSeedStages" if system == "aarch64-darwin" else "darwinSeedStages"
     try:
-        plan = nix("eval", "--json", "--no-write-lock-file", f".#lib.{plan_name}")
+        plan = seed_plan(system, args.timing)
         experiment = graph(plan["experiment"])
         result = compare(plan, graph(plan["stock"]), experiment, system)
+        if args.timing:
+            result["timedCheckpoints"] = len(plan["checkpoints"])
+            result["stage1Check"] = plan["stage1Check"]
         if args.verify_store:
             result["store"] = verify_store(experiment, plan["selected"], args.verify_store)
             result["validation"] = "Evaluated the seven stages and verified the stored seed inputs."
         if args.installed:
             bundle = experiment[Path(plan["selected"]["bundle"]).name]["env"]
-            output = nix(
-                "eval",
-                "--json",
-                "--no-write-lock-file",
-                f".#packages.{system}.seed-stage1-check.outPath",
-            )
-            result["installed"] = inspect_installed(bundle, Path(output) / "bin/answer")
+            answer = Path(plan["stage1Check"]) / "bin/answer"
+            result["installed"] = inspect_installed(bundle, answer)
             result["validation"] = "Evaluated the seven stages and inspected the installed handoff."
         if args.final:
             result["final"] = inspect_final(experiment, plan["experiment"])

@@ -46,6 +46,20 @@ chooses a new name, including on Arm. To time both targets with one Intel
 compiler, run in `build` mode with the Intel list first. Use
 `MODE=rebuild` to ask Nix to compare each stage with its existing output.
 
+To inspect a timed handoff, pass the log directory from a run that
+includes `seed-stage1-check`. The inspector reads the seed name from
+`hardware.txt` and reconstructs every derivation in `plan.tsv`. It stops
+at the first mismatch. Run this before Nix collects the build inputs.
+
+```sh
+scripts/inspect-darwin-stdenv.py --system "$system" --timing "$logdir" \
+    --verify-store bundle --installed
+```
+
+Matching the plan identifies the build. The store and installed checks
+verify its outputs. Read `stages.tsv` and `workload-quality.txt` separately
+to tell which stages finished and how much other work ran alongside them.
+
 ### Compiler and runtime checks on 30 December 2026
 
 We measured the steps separately on an M1 Pro while other builds ran.
