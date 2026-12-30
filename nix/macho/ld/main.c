@@ -5,7 +5,9 @@
 const char *program_name = "ld";
 const char *output_path = "a.out", *map_path, *sdk;
 unsigned deployment = 0x0a0800;
-int system_library, dylib;
+int dylib;
+const char **interfaces;
+unsigned ninterfaces;
 uint64_t image_base = EXECUTABLE_BASE;
 const char *install_name;
 unsigned current_version = 0x10000, compatibility_version = 0x10000;
@@ -58,21 +60,30 @@ static const char *argument(const char *opt, char **argv)
     return *argv;
 }
 
-static unsigned version(const char *s)
+unsigned version(const char *s)
 {
     unsigned v = 0;
     for (int i = 0; i < 3; ++i)
     {
         char *end;
         unsigned long part = strtoul(s, &end, 10);
-        if (end == s || part > (i ? 255 : 65535)) fail("bad deployment target", s);
+        if (end == s || part > (i ? 255 : 65535)) fail("bad version", s);
         v |= part << (16 - 8 * i);
         if (!*end) return v;
-        if (*end != '.') fail("bad deployment target", s);
+        if (*end != '.') fail("bad version", s);
         s = end + 1;
     }
-    fail("bad deployment target", s);
+    fail("bad version", s);
     return 0;
+}
+
+static void input(const char *path)
+{
+    size_t n = strlen(path);
+    if (n >= 4 && !strcmp(path + n - 4, ".tbd"))
+        interfaces[ninterfaces++] = path;
+    else
+        add_file(path);
 }
 
 static int try_library(const char *dir, const char *name)
@@ -80,7 +91,7 @@ static int try_library(const char *dir, const char *name)
     char *path = join(dir, "/", name);
     if (!access(path, R_OK))
     {
-        add_file(path);
+        input(path);
         return 1;
     }
     free(path);
@@ -91,19 +102,30 @@ int main(int argc, char **argv)
 {
     rpaths = allocate(argc, sizeof(char *));
     const char **dirs = allocate(argc, sizeof(char *));
-    int ndirs = 0;
+    const char **frameworks = allocate(argc, sizeof(char *));
+    interfaces = allocate(argc, sizeof(char *));
+    int ndirs = 0, nframeworks = 0;
     for (int i = 1; i < argc; i++)
     {
         const char *a = argv[i];
         if (!strncmp(a, "-L", 2))
             dirs[ndirs++] = a[2] ? a + 2 : argument(a, argv + ++i);
+        else if (!strncmp(a, "-F", 2))
+            frameworks[nframeworks++] = a[2] ? a + 2 : argument(a, argv + ++i);
+        else if (!strcmp(a, "-syslibroot"))
+            sdk = argument(a, argv + ++i);
+    }
+    if (sdk)
+    {
+        dirs[ndirs++] = join(sdk, "/usr/lib", "");
+        frameworks[nframeworks++] = join(sdk, "/System/Library/Frameworks", "");
     }
 
     for (int i = 1; i < argc; i++)
     {
         const char *a = argv[i];
         if (a[0] != '-')
-            add_file(a);
+            input(a);
         else if (!strcmp(a, "-o"))
             output_path = argument(a, argv + ++i);
         else if (!strcmp(a, "-dylib"))
@@ -123,7 +145,7 @@ int main(int argc, char **argv)
         else if (!strcmp(a, "-map"))
             map_path = argument(a, argv + ++i);
         else if (!strcmp(a, "-syslibroot"))
-            sdk = argument(a, argv + ++i);
+            ++i;
         else if (!strcmp(a, "-macosx_version_min"))
             deployment = version(argument(a, argv + ++i));
         else if (!strcmp(a, "-arch"))
@@ -138,21 +160,36 @@ int main(int argc, char **argv)
         }
         else if (!strcmp(a, "-v"))
             fprintf(stderr, "Darwin bootstrap ld (x86_64)\n");
-        else if (!strcmp(a, "-lSystem"))
-            system_library = 1;
-        else if (!strncmp(a, "-L", 2))
+        else if (!strcmp(a, "-framework"))
+        {
+            const char *name = argument(a, argv + ++i);
+            char *leaf = join(name, ".framework/", name);
+            char *stub = join(leaf, ".tbd", "");
+            int j;
+            for (j = 0; j < nframeworks; j++)
+                if (try_library(frameworks[j], stub) ||
+                    try_library(frameworks[j], leaf))
+                    break;
+            if (j == nframeworks) fail("framework not found", name);
+            free(leaf);
+            free(stub);
+        }
+        else if (!strncmp(a, "-L", 2) || !strncmp(a, "-F", 2))
         {
             if (!a[2]) ++i;
         }
         else if (!strncmp(a, "-l", 2))
         {
+            char *stub = join("lib", a + 2, ".tbd");
             char *archive = join("lib", a + 2, ".a");
             char *shared = join("lib", a + 2, ".dylib");
             int j;
             for (j = 0; j < ndirs; j++)
-                if (try_library(dirs[j], shared) || try_library(dirs[j], archive))
+                if (try_library(dirs[j], stub) || try_library(dirs[j], shared) ||
+                    try_library(dirs[j], archive))
                     break;
             if (j == ndirs) fail("library not found", a);
+            free(stub);
             free(archive);
             free(shared);
         }

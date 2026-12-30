@@ -48,10 +48,13 @@ grep -Fq 'libgcc.a(unwind-dw2-fde-darwin.o)' unwind.map
 
 # Resolve a function through a stub and its data through the GOT. Both
 # accesses must refer to the same variable after dyld slides the library.
+# Repeat across an SDK framework by reading CoreFoundation’s true value.
 cat > shared.c << 'EOF_C'
-int value = 41;
+extern const void *kCFBooleanTrue;
+extern unsigned char CFBooleanGetValue(const void *);
+int value = 40;
 int *address = &value;
-int read_value(void) { return *address; }
+int read_value(void) { return *address + CFBooleanGetValue(kCFBooleanTrue); }
 EOF_C
 cat > client.c << 'EOF_C'
 extern int value;
@@ -63,6 +66,7 @@ int main(void)
     return read_value() != 42;
 }
 EOF_C
-"$out/bin/gcc" -fPIC -dynamiclib -install_name @rpath/libvalue.dylib shared.c -o libvalue.dylib
+"$out/bin/gcc" -fPIC -dynamiclib -install_name @rpath/libvalue.dylib \
+    shared.c -framework CoreFoundation -o libvalue.dylib
 "$out/bin/gcc" client.c -L. -lvalue -Wl,-rpath,@loader_path -o client
 ./client

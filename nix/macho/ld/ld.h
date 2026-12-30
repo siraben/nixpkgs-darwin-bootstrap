@@ -15,6 +15,16 @@ typedef struct object Object;
 typedef struct input Input;
 typedef struct output Output;
 typedef struct symbol Symbol;
+typedef struct library Library;
+
+/* Each ordinal in a bind record indexes the same ordered set of dylibs
+ * as the LC_LOAD_DYLIB commands, whether named by an object or an SDK stub. */
+struct library
+{
+    Library *next;
+    const char *name;
+    unsigned current, compatibility, ordinal;
+};
 
 struct object
 {
@@ -29,7 +39,6 @@ struct object
     int selected;
     const struct dylib_command *library;
     const char *install_name;
-    unsigned ordinal;
 };
 
 struct input
@@ -86,7 +95,10 @@ extern Symbol *cells;
 extern Buffer rebase, bind;
 extern const char *output_path, *map_path, *sdk;
 extern unsigned deployment;
-extern int system_library, dylib;
+extern int dylib;
+extern Library *libraries;
+extern const char **interfaces;
+extern unsigned ninterfaces;
 extern uint64_t image_base;
 extern const char *install_name;
 extern unsigned current_version, compatibility_version;
@@ -107,7 +119,9 @@ void string(Buffer *b, const char *s);
 void add_file(const char *path);
 Symbol *lookup(const char *name, int create);
 void resolve(void);
-void import_system(const char *path);
+unsigned version(const char *s);
+Library *load_library(const char *name);
+void import_tbd(const char *path);
 uint64_t address(Symbol *sym);
 Symbol *target(Object *obj, unsigned info);
 void layout(void);

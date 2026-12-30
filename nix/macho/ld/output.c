@@ -65,8 +65,8 @@ unsigned command_space(void)
      * variable-sized strings before assigning the address of __text. */
     uint64_t size = 1024;
     if (dylib) size += 32 + strlen(install_name);
-    for (Object *o = objects; o; o = o->next)
-        if (o->library) size += 32 + strlen(o->install_name);
+    for (Library *lib = libraries; lib; lib = lib->next)
+        size += 32 + strlen(lib->name);
     for (unsigned i = 0; i < nrpaths; i++)
         size += 24 + strlen(rpaths[i]);
     if (size > LIMIT) fail("too many load commands", NULL);
@@ -79,11 +79,8 @@ static void loader(void)
         library(LC_ID_DYLIB, install_name, current_version, compatibility_version);
     else
         load_path(LC_LOAD_DYLINKER, "/usr/lib/dyld");
-    library(LC_LOAD_DYLIB, "/usr/lib/libSystem.B.dylib", 1 << 16, 1 << 16);
-    for (Object *o = objects; o; o = o->next)
-        if (o->library)
-            library(LC_LOAD_DYLIB, o->install_name, o->library->current,
-                    o->library->compatibility);
+    for (Library *lib = libraries; lib; lib = lib->next)
+        library(LC_LOAD_DYLIB, lib->name, lib->current, lib->compatibility);
     for (unsigned i = 0; i < nrpaths; i++)
         load_path(LC_RPATH, rpaths[i]);
     unsigned *version = command(LC_VERSION_MIN_MACOSX, 16);

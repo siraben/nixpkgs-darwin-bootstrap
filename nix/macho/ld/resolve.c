@@ -105,6 +105,26 @@ static int needed(Object *obj)
     return 0;
 }
 
+Library *libraries;
+
+Library *load_library(const char *name)
+{
+    Library **p = &libraries;
+    unsigned ordinal = 1;
+    for (; *p; p = &(*p)->next)
+    {
+        if (!strcmp((*p)->name, name)) return *p;
+        ordinal++;
+    }
+    if (ordinal > 253) fail("too many libraries", name);
+    Library *lib = allocate(1, sizeof(*lib));
+    lib->name = join(name, "", "");
+    lib->current = lib->compatibility = 1 << 16;
+    lib->ordinal = ordinal;
+    *p = lib;
+    return lib;
+}
+
 void resolve(void)
 {
     Symbol *entry = dylib ? NULL : lookup("_main", 1);
@@ -129,14 +149,13 @@ void resolve(void)
     } while (changed);
 
     if (entry && entry->kind != DEFINED) fail("missing entry point", entry->name);
-    /* The load-command order defines the two-level namespace. libSystem
-     * is first. Prefer explicit libraries over its reexports. */
-    unsigned ordinal = 1;
+    /* An explicit library takes precedence over an SDK reexport. */
     for (Object *obj = objects; obj; obj = obj->next)
     {
         if (!obj->library) continue;
-        if (++ordinal > 253) fail("too many libraries", obj->path);
-        obj->ordinal = ordinal;
+        Library *lib = load_library(obj->install_name);
+        lib->current = obj->library->current;
+        lib->compatibility = obj->library->compatibility;
         for (unsigned i = 0; i < obj->count; i++)
         {
             const struct nlist *n = &obj->names[i];
@@ -147,15 +166,14 @@ void resolve(void)
             if (s && s->kind == MISSING)
             {
                 s->kind = IMPORT;
-                s->ordinal = ordinal;
+                s->ordinal = lib->ordinal;
             }
         }
     }
-    if (system_library)
-    {
-        if (!sdk) fail("-lSystem requires -syslibroot", NULL);
-        import_system(join(sdk, "/usr/lib/", "libSystem.B.tbd"));
-    }
+    for (unsigned i = 0; i < ninterfaces; i++)
+        import_tbd(interfaces[i]);
+    /* dyld initializes libSystem even for a self-contained main. */
+    load_library("/usr/lib/libSystem.B.dylib");
     int missing = 0;
     for (Symbol *s = globals; s; s = s->next)
     {
