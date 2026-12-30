@@ -19,6 +19,8 @@ PACKAGES = (
     "seed-response-params",
     "seed-findutils",
     "seed-jq",
+    "seed-uname",
+    "seed-xz",
     "seed-patch",
     "seed-as",
     "seed-ld",
@@ -49,6 +51,8 @@ XZ = "xz-embedded-52f2742"
 XZ_MINI = "xzminidec-52f2742"
 FIND = "darwin-seed-findutils-4.2.33"
 JQ = "darwin-seed-jq-1.8.2"
+UNAME = "darwin-seed-uname-5.0"
+XZ_UTILS = "darwin-seed-xz-5.8.4"
 PATCH = "darwin-seed-patch-2.5.9"
 GCC10 = "darwin-seed-gcc-10.5.0"
 GCC10_SOURCE = GCC10 + "-source"
@@ -71,6 +75,7 @@ SOURCES = {
     XZ_SOURCE: None,
     "patch-2.5.9.tar.gz": None,
     "jq-1.8.2.tar.gz": None,
+    "xz-5.8.4.tar.xz": None,
     "findutils-4.2.33.tar.gz": None,
     **dict.fromkeys(GCC10_ARCHIVES),
     INSTALLER: None,
@@ -93,6 +98,8 @@ EDGES = {
     ZLIB: {TOOLS, STAGE1, "darwin-stage0-tools", ZLIB + ".tar.gz"},
     XZ: {TOOLS, STAGE1, "hex0-raw", XZ_SOURCE},
     XZ_MINI: {TOOLS, STAGE1, XZ_SOURCE},
+    UNAME: {TOOLS, STAGE1, "coreutils-5.0.tar.gz"},
+    XZ_UTILS: {TOOLS, STAGE1, XZ_MINI, "xz-5.8.4.tar.xz"},
     JQ: {TOOLS, STAGE1, "jq-1.8.2.tar.gz"},
     FIND: {TOOLS, STAGE1, "darwin-stage0-tools", "findutils-4.2.33.tar.gz"},
     PATCH: {TOOLS, STAGE1, "darwin-stage0-tools", "patch-2.5.9.tar.gz"},
@@ -273,6 +280,8 @@ def audit(drvs):
             XZ_MINI,
             FIND,
             JQ,
+            UNAME,
+            XZ_UTILS,
             PATCH,
             GCC10_SOURCE,
             READER,

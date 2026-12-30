@@ -38,7 +38,6 @@
 #define isinf(x) (fabs(x) == INFINITY)
 #define isnormal(x) (fabs(x) >= DBL_MIN && fabs(x) <= DBL_MAX)
 
-char *dirname(char *);
 char *realpath(const char *, char *);
 struct tm *localtime_r(const time_t *, struct tm *);
 extern char *tzname[];

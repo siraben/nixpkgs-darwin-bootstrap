@@ -27,23 +27,6 @@ struct tm *localtime_r(const time_t *t, struct tm *result)
     return result;
 }
 
-/* jq computes the search path for modules relative to the input file. */
-char *dirname(char *path)
-{
-    if (!path || !*path) return ".";
-    char *p = path + strlen(path);
-    while (p > path && p[-1] == '/')
-        --p;
-    while (p > path && p[-1] != '/')
-        --p;
-    if (p == path && *path != '/') return ".";
-    while (p > path + 1 && p[-1] == '/')
-        --p;
-    if (p == path) ++p;
-    *p = 0;
-    return path;
-}
-
 char *realpath(const char *path, char *buf)
 {
     int fd = open(path, O_RDONLY);

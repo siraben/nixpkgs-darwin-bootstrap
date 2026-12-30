@@ -33,6 +33,8 @@ in
   seed-findutils = findutils;
   seed-jq = import ./jq { inherit stage1; };
   seed-patch = import ./gnupatch/seed.nix { inherit stage1; };
+  seed-uname = import ./uname { inherit stage1; };
+  seed-xz = import ./xz { inherit stage1; };
   seed-as = assembler;
   seed-nm = nm;
   seed-ld = linker;

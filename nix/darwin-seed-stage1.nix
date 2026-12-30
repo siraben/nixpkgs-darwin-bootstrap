@@ -121,7 +121,7 @@ in
     allowedReferences = [ ];
   };
 
-  # GCC's release archives need a streaming decoder with CRC64. Keep
+  # GCC releases use CRC64, and XZ Utils uses SHA-256. Keep
   # the SDK reader's single-block library independent of this executable.
   xzminidec = pkgs.stdenv.mkDerivation {
     pname = "xzminidec";
@@ -136,7 +136,7 @@ in
       "BCJ_CPPFLAGS="
     ];
     preBuild = ''
-      makeFlagsArray+=("CPPFLAGS=-DXZ_USE_CRC64 -DXZ_DEC_CONCATENATED -DXZ_DEC_DYNALLOC")
+      makeFlagsArray+=("CPPFLAGS=-DXZ_USE_CRC64 -DXZ_USE_SHA256 -DXZ_DEC_CONCATENATED -DXZ_DEC_DYNALLOC")
     '';
     buildFlags = [ "xzminidec" ];
     installPhase = ''
