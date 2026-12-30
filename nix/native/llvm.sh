@@ -26,7 +26,18 @@ if [[ $arch == arm64 ]]; then
     export LDFLAGS="-L$cxxRuntime/lib -Wl,-dead_strip"
 fi
 
+# CMake's Makefiles start a separate dependency walk for each command
+# line target. Give Make one root so TableGen runs once per output.
+tools=(llvm-readtapi llvm-ar llvm-libtool-darwin llvm-lipo llvm-nm llvm-objcopy
+    llvm-objdump llvm-size llvm-strings llvm-cxxfilt llvm-profdata
+    llvm-dwarfdump llvm-symbolizer dsymutil)
+cat > seed.cmake << EOF
+add_custom_target(darwin-seed)
+add_dependencies(darwin-seed clang lld clang-resource-headers ${tools[*]})
+EOF
+
 cmake -S "$src/llvm" -B build -G 'Unix Makefiles' \
+    -DCMAKE_PROJECT_LLVM_INCLUDE="$PWD/seed.cmake" \
     -DCMAKE_INSTALL_PREFIX="$out" -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_C_FLAGS_RELEASE="-O1 -g0 -DNDEBUG" \
     -DCMAKE_CXX_FLAGS_RELEASE="-O1 -g0 -DNDEBUG" \
@@ -48,10 +59,7 @@ cmake -S "$src/llvm" -B build -G 'Unix Makefiles' \
     -DCLANG_DEFAULT_RTLIB=compiler-rt
 
 cd build
-tools=(llvm-readtapi llvm-ar llvm-libtool-darwin llvm-lipo llvm-nm llvm-objcopy
-    llvm-objdump llvm-size llvm-strings llvm-cxxfilt llvm-profdata
-    llvm-dwarfdump llvm-symbolizer dsymutil)
-make -j"$NIX_BUILD_CORES" clang lld clang-resource-headers "${tools[@]}"
+make -j"$NIX_BUILD_CORES" darwin-seed
 
 # Use the command name to select each tool's Darwin frontend.
 mkdir -p "$out/bin" "$out/lib/clang/$major"

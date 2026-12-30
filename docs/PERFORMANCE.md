@@ -26,6 +26,16 @@ Read `cache.tsv` alongside `stages.tsv`. A stage includes any missing
 prerequisites. A cached result measures reuse. The `fresh` mode belongs
 to the default compiler chain and takes a different set of packages.
 
+### LLVM target selection on 30 December 2026
+
+A Make command with separate targets for Clang, LLD and each tool
+walked the same dependencies repeatedly. [One CMake target](../nix/native/llvm.sh)
+lets Make share that work. On the same completed Arm build tree with
+two jobs, asking for all 16 programs and the resource headers took
+232.97 s with separate targets and 82.06 s with one target. The programs
+matched byte for byte. This measures a rebuild with no source changes.
+Other builds were running on the M1 Pro during both measurements.
+
 ### Perl installation on 30 December 2026
 
 The strip hook launched a program for each file in Perl's library
