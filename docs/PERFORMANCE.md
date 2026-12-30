@@ -79,19 +79,24 @@ to measure the entire chain.
 The next run measured individual derivations with one Nix job. It
 used the same separate compiler build. The runtime check included
 two library search orders, and the Arm check also called an atomic
-helper. The Intel wrapper used the GNU tools and the updated LLD.
+helper. Both wrappers used the GNU tools and the updated LLD.
 
 | Step | Build cores | Intel | Arm |
 | --- | ---: | ---: | ---: |
 | compiler-rt builtins and profiling | 3 | 69.97 s | 57.68 s |
 | cctools codesign_allocate | 1 | 18.22 s | 22.83 s |
-| Install bootstrap tools | 2 | 20.32 s | — |
-| Compile, link and run the wrapper test | 2 | 9.17 s | — |
+| Install bootstrap tools | 2 | 20.32 s | 6.68 s |
+| Compile, link and run the wrapper test | 2 | 9.17 s | 2.82 s |
 | Assemble the Csu startup objects | 2 | 12.62 s | — |
 | GMP with C++ and its test suite | 3 | 1,466.02 s | — |
 | Coreutils 9.11 | 3 | 1,374.07 s | — |
 | GNU libiconv 1.19 | 3 | 278.91 s | — |
 | GNU Hello 2.12.3 and its checks | 3 | 358.91 s | — |
+
+The Intel pilot Clang built LLVM 21.1.8 for Arm in 13,741.01 s with
+four cores. This includes TableGen, Clang, LLD and the binary tools.
+It predates the smaller linker. For the two Arm wrapper measurements
+we relinked LLD, llvm-objcopy and llvm-lipo with the later fixes.
 
 The last four rows used an earlier stage 1 with the updated tools
 supplied to the packages. Builds shared the machine. Differences include

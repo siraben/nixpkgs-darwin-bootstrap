@@ -41,16 +41,19 @@ can pass before its last compiler has been built.
   return register. The [same test](../nix/native/check-builtins.c)
   now passes on both targets with either library search order. An
   Arm call to an out-of-line atomic helper also linked and ran.
-* **Intel stage 1.** The [Nixpkgs compiler wrapper](../nix/darwin-stdenv/check.nix)
+* **Arm compiler.** The pilot Intel Clang built a native Arm compiler
+  and tools inside Nix. We relinked LLD, llvm-objcopy and llvm-lipo
+  against the resulting Arm libraries to test the later Darwin fixes.
+* **Stage 1 on both processors.** The [Nixpkgs compiler wrapper](../nix/darwin-stdenv/check.nix)
   read a response file, compiled C, archived it and linked a profiled
-  C++ program against CoreFoundation. It printed 42. LLVM reported
-  one call to `main`. With the GNU file tools and rebuilt LLD, we
-  verified 39 signed images, seven scripts and 1,922 objects in 83
-  archives. The executable's only direct store reference was the
-  new runtime package. A separate Objective-C++ test loaded a category
-  from an archive, ran a block and caught an exception from a shared
-  library. The loader trace showed the new libc++ and libunwind
-  alongside the system libraries loaded by Foundation.
+  C++ program against CoreFoundation. Both programs printed 42. LLVM
+  reported one call to `main`. Each program's only store dependency was
+  its new runtime package. Each pilot supplied 39 signed images, seven
+  scripts and 83 archives. We checked 1,922 objects on Intel and 2,033
+  on Arm. A separate Objective-C++ test loaded a category from an
+  archive, ran a block and caught an exception from a shared library.
+  Both loader traces showed the new libc++ and libunwind alongside
+  the system libraries loaded by Foundation.
 * **Darwin tools.** The new `codesign_allocate` matched the output of
   cctools 1010.6 at two signature sizes on each target. For Intel,
   we built all eight Csu objects twice with the same Clang. The
@@ -75,10 +78,9 @@ can pass before its last compiler has been built.
   stages. The audit also checked 261 direct file inputs on Intel and
   248 on Arm. Nix verified the prepared Intel sources, including
   LLVM 21, against the hashes in Nixpkgs.
-* **Still to verify.** Build the Arm payload with the first Clang.
-  Repeat both handoffs with every compiler built inside Nix. Build
-  through the final Darwin stdenv and check its closure. The default
-  flake still uses Nixpkgs' bootstrap files.
+* **Still to verify.** Repeat both handoffs with every compiler built
+  inside Nix. Build through the final Darwin stdenv and check its
+  closure. The default flake still uses Nixpkgs' bootstrap files.
 
 ## 29 December 2026
 
