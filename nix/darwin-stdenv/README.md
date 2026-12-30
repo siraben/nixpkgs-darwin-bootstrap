@@ -149,6 +149,25 @@ diagnostics. A deprecation warning sends its C++ library build through
 accepts that one flag silently because it already builds a single
 module. The caller can then link the shared library in one pass.
 
+## Which library supplies a conversion?
+
+Clang can turn a cast from `float` to `_Float16` into a call to
+`__truncsfhf2`. Both libSystem and compiler-rt export this helper.
+Darwin passes its result as 16 bits in an integer register. Declaring
+the result as `_Float16` puts it in a floating-point register. The two
+versions have the same symbol name and link successfully.
+
+The [first runtime build](../native/compiler-rt.sh) therefore links the
+[same caller](../native/check-builtins.c) twice. First let Clang choose
+its libraries. Then put the new archive before libSystem and check the
+link map. Apple silicon usually converts halves in hardware, so the
+caller also tests the helpers directly.
+
+The bfloat helpers use floating-point registers. The
+[later builds](compiler-rt-types.patch) check whether the compiler
+understands `__bf16` by compiling a function. Linking that function
+could already require the helper we are about to build.
+
 ## Following a source
 
 Consider the first build of LLVM. The stock fetcher runs curl from the

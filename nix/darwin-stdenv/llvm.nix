@@ -19,6 +19,7 @@ let
     "libclang"
   ]
   ++ lib.optionals withRuntimes runtimes;
+  runtimePatches = [ ./compiler-rt-types.patch ] ++ lib.optional arm64 ../native/arm64-atomics.patch;
 
   # The Nixpkgs scripts choose the projects and place Polly under llvm/tools.
   # Preserve store timestamps for the SOURCE_DATE_EPOCH hook.
@@ -27,9 +28,7 @@ let
     name: package:
     package.overrideAttrs (old: {
       src = source;
-      patches =
-        (old.patches or [ ])
-        ++ lib.optional (arm64 && builtins.elem name runtimes) ../native/arm64-atomics.patch;
+      patches = (old.patches or [ ]) ++ lib.optionals (builtins.elem name runtimes) runtimePatches;
       unpackPhase = ''
         runHook preUnpack
         (

@@ -5,6 +5,13 @@
   name,
   libcxx ? "/usr/lib/libc++.1.dylib",
 }:
+let
+  cpu =
+    if stdenv.hostPlatform.isAarch64 then
+      "-mcpu=generic -march=armv8-a+nolse -moutline-atomics"
+    else
+      "";
+in
 stdenv.mkDerivation {
   inherit name;
   buildCommand = ''
@@ -32,5 +39,12 @@ stdenv.mkDerivation {
     LLVM_PROFILE_FILE="$PWD/answer.profraw" "$exe" > result
     printf '42\n' | cmp - result
     test -s answer.profraw
+
+    # Repeat the compiler-rt check after the wrapper chooses its own
+    # resource directory. On Arm, force a call to the atomic helper.
+    "$CC" ${cpu} ${../native/check-builtins.c} -o builtins
+    otool -l builtins > commands
+    grep -q LC_CODE_SIGNATURE commands
+    ./builtins
   '';
 }

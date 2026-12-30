@@ -1,0 +1,30 @@
+--- a/cmake/Modules/CompilerRTDarwinUtils.cmake
++++ b/cmake/Modules/CompilerRTDarwinUtils.cmake
+@@ -447,5 +447,8 @@
+-      check_c_source_compiles("_Float16 foo(_Float16 x) { return x; }"
+-                              COMPILER_RT_HAS_${arch}_FLOAT16)
+-      append_list_if(COMPILER_RT_HAS_${arch}_FLOAT16 -DCOMPILER_RT_HAS_FLOAT16 BUILTIN_CFLAGS_${arch})
+-      check_c_source_compiles("__bf16 foo(__bf16 x) { return x; }"
+-                              COMPILER_RT_HAS_${arch}_BFLOAT16)
++      # Match libSystem: Darwin's half helpers pass the bits as integers.
++      # Only bfloat uses the native floating-point calling convention.
++      # A link test here can call __truncsfbf2 before we have built it.
++      set(BUILTIN_CFLAGS_${arch})
++      try_compile_only(COMPILER_RT_HAS_${arch}_BFLOAT16
++                       SOURCE "__bf16 foo(__bf16 x) { return x; }"
++                       FLAGS -arch ${arch})
++      append_list_if(COMPILER_RT_HAS_${arch}_BFLOAT16 -DCOMPILER_RT_HAS_BFLOAT16 BUILTIN_CFLAGS_${arch})
+@@ -464,5 +467,5 @@
+                               DEPS ${deps_${arch}}
+                               SOURCES ${filtered_sources}
+-                              CFLAGS ${CFLAGS} -arch ${arch}
++                              CFLAGS ${CFLAGS} ${BUILTIN_CFLAGS_${arch}} -arch ${arch}
+                               PARENT_TARGET builtins)
+     endforeach()
+@@ -489,5 +492,5 @@
+                                 DEPS ${deps_${arch}}
+                                 SOURCES ${filtered_sources} ${PROFILE_SOURCES}
+-                                CFLAGS ${CFLAGS} -arch ${arch} -mkernel
++                                CFLAGS ${CFLAGS} ${BUILTIN_CFLAGS_${arch}} -arch ${arch} -mkernel
+                                 DEFS KERNEL_USE
+                                 INCLUDE_DIRS ../../include

@@ -36,8 +36,9 @@ add_compile_options(-fPIC "-ffile-prefix-map=$ENV{src}=."
 
 add_library(clang_rt.osx STATIC ${builtins})
 target_compile_options(clang_rt.osx PRIVATE -fvisibility=hidden -fomit-frame-pointer)
-target_compile_definitions(clang_rt.osx PRIVATE VISIBILITY_HIDDEN
-    COMPILER_RT_HAS_FLOAT16 COMPILER_RT_HAS_BFLOAT16)
+# Match libSystem. The half helpers take and return 16-bit integers,
+# while the bfloat helpers use the floating-point calling convention.
+target_compile_definitions(clang_rt.osx PRIVATE VISIBILITY_HIDDEN COMPILER_RT_HAS_BFLOAT16)
 target_include_directories(clang_rt.osx PRIVATE . "$ENV{src}/third-party/siphash/include")
 if(arch STREQUAL arm64)
     target_compile_definitions(clang_rt.osx PRIVATE HAS_ASM_LSE)

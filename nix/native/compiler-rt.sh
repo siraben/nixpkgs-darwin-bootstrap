@@ -2,7 +2,7 @@
 # Build the two archives Clang looks up before libc++ exists. Use
 # compiler-rt's source selection without probing Xcode or other SDKs.
 set -eu -o pipefail
-: "${src:?}" "${arch:?}" "${out:?}" "${rtProject:?}"
+: "${src:?}" "${arch:?}" "${out:?}" "${rtProject:?}" "${rtProbe:?}"
 export src out
 rt="$src/compiler-rt"
 
@@ -35,20 +35,6 @@ make -C build -j"$NIX_BUILD_CORES"
     ln -s darwin/libclang_rt.{,profile_}osx.a .
 )
 
-# The SDK already exports many builtins. Exercise a pair absent from
-# libSystem and confirm that Clang found both archives on its own.
-cat > half.c << 'EOF_C'
-extern __bf16 __truncsfbf2(float);
-extern float __extendbfsf2(__bf16);
-int main(void)
-{
-#ifdef __aarch64__
-    unsigned long n = 40;
-    if (__atomic_fetch_add(&n, 2ul, __ATOMIC_ACQ_REL) != 40 || n != 42) return 1;
-#endif
-    return __extendbfsf2(__truncsfbf2(3.5f)) != 3.5f;
-}
-EOF_C
 # All Apple silicon has LSE. Target the base architecture here so
 # Clang calls the archive helper instead of inlining the instruction.
 cpu=()
@@ -56,7 +42,8 @@ if [[ $arch == arm64 ]]; then
     cpu=(-mcpu=generic -march=armv8-a+nolse -moutline-atomics)
 fi
 "$CC" "${cpu[@]}" -arch "$arch" -isysroot "$SDKROOT" -resource-dir "$out" \
-    -fprofile-instr-generate -Wl,-adhoc_codesign,-map,half.map half.c -o half
+    -fprofile-instr-generate -Wl,-adhoc_codesign,-map,half.map "$rtProbe" -o half
+# The SDK exports many builtins. Verify which archives satisfied these calls.
 grep -Fq 'libclang_rt.osx.a(truncsfbf2.c.o)' half.map
 grep -Fq 'libclang_rt.profile_osx.a(InstrProfilingRuntime.cpp.o)' half.map
 if [[ $arch == arm64 ]]; then
@@ -66,3 +53,12 @@ llvm-otool -l half > commands
 grep -q LC_CODE_SIGNATURE commands
 LLVM_PROFILE_FILE="$PWD/half.profraw" ./half
 test -s half.profraw
+
+# libSystem also exports the half helpers. Select our own definitions
+# first and verify that the same caller works with either library.
+"$CC" "${cpu[@]}" -arch "$arch" -isysroot "$SDKROOT" -nostdlib \
+    "$rtProbe" "$out/lib/darwin/libclang_rt.osx.a" -lSystem \
+    -Wl,-adhoc_codesign,-map,archive.map -o archive
+grep -Fq 'libclang_rt.osx.a(extendhfsf2.c.o)' archive.map
+grep -Fq 'libclang_rt.osx.a(truncsfhf2.c.o)' archive.map
+./archive

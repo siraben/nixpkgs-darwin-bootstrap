@@ -48,6 +48,7 @@ let
     script = ./compiler-rt.sh;
     env = {
       rtProject = ./compiler-rt.cmake;
+      rtProbe = ./check-builtins.c;
       allowedReferences = [ ];
     };
   };
