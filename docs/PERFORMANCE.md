@@ -11,6 +11,16 @@ SYSTEM=x86_64-darwin MODE=build NIX_MAX_JOBS=1 NIX_CORES=4 \
     STAGES_FILE=scripts/darwin-seed-stages.txt scripts/time-nix-e2e.sh
 ```
 
+On Apple silicon, run the [Arm stages](../scripts/darwin-arm64-stages.txt)
+after the Intel stages. The Arm compiler-rt build needs the first Intel
+Clang. Running the Arm list alone charges the cost of building that
+compiler to the first stage that needs it.
+
+```sh
+SYSTEM=aarch64-darwin MODE=build NIX_MAX_JOBS=1 NIX_CORES=4 \
+    STAGES_FILE=scripts/darwin-arm64-stages.txt scripts/time-nix-e2e.sh
+```
+
 The harness fixes the derivation paths before starting the clock.
 Read `cache.tsv` alongside `stages.tsv`. A stage includes any missing
 prerequisites. A cached result measures reuse. The `fresh` mode belongs
@@ -25,7 +35,6 @@ launch count from 1,895 to 98 and the time from 66.76 s to 3.62 s.
 All 1,897 files matched byte for byte. A separate build with a
 comparison compiler passed the install checks with all 53 extensions.
 These timings cover the strip hook alone.
-
 
 ## Signed builds on 29 December 2026
 

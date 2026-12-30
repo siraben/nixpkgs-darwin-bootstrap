@@ -26,18 +26,27 @@ already knows where every program lives.
    [libunwind, libc++abi and libc++](../native/runtimes.sh). The ABI objects
    go into libc++. A test catches an exception thrown from a separate
    library on another thread.
-6. [Install the tools](../native/bundle.sh) and pass them to the [same
+6. On Apple silicon, [build a second Clang](../native/arm64.nix).
+   The first Clang emits arm64 code. Its integrated assembler handles
+   the assembly files. LLD links each program against the Arm libraries
+   from step 5. The new TableGen programs run during the LLVM build.
+   Build [Bash and the signer](../native/tools.nix), then use that Bash
+   to build [the GNU tools](../native/gnu.sh). Check them with only
+   [their own programs](../native/gnu-tools.sh) on PATH.
+7. [Install the tools](../native/bundle.sh) and pass them to the [same
    Darwin stages](default.nix) as the pinned Nixpkgs. Nixpkgs builds
    its response-file helper with the new Clang and wraps the compiler.
 
 ## Run one step at a time
 
-On Apple silicon these targets use Rosetta. The arm64 seed has a separate
-build. Start with the two offline checks. Neither starts a builder.
+Both routes start from Intel hex0. Apple silicon uses Rosetta until
+the first Clang can build Arm programs. The [independent arm64 seed](../stage0/aarch64)
+has a different entry point. Start by inspecting the graphs offline.
 
 ```sh
 scripts/audit-darwin-seed.py
 scripts/inspect-darwin-stdenv.py
+scripts/inspect-darwin-stdenv.py --system aarch64-darwin
 ```
 
 Use the guard for builds. Keep signing enabled. The guard counts
@@ -48,14 +57,19 @@ of that measurement.
 ```sh
 export NIX_MAX_JOBS=1 NIX_CORES=4
 log=$(mktemp -d)
+system=x86_64-darwin
 build_seed() {
-    scripts/guard-build.py --report "$log/$1.tsv" -- \
+    scripts/guard-build.py --report "$log/$system-$1.tsv" -- \
         scripts/nix-bootstrap.sh --no-link --option substitute false \
         --option allow-import-from-derivation false -L \
-        ".#packages.x86_64-darwin.seed-$1"
+        ".#packages.$system.seed-$1"
 }
 build_seed gcc46
 build_seed gcc10
+build_seed llvm
+
+# On Apple silicon, set system=aarch64-darwin here to build the Arm payload.
+build_seed runtimes
 build_seed bootstrap-tools
 build_seed stage1-stdenv
 build_seed stage1-check
@@ -74,14 +88,17 @@ Consider the first build of LLVM. The stock fetcher runs curl from the
 binary bundle. Nixpkgs pins the unpacked source tree. A Git archive can
 change its compression without changing that tree.
 
-1. [The manifest](sources.txt) records the downloaded bytes, preparation
-   step and URL for each archive or patch. The [fetcher](fetch.nix) asks
-   Nix to check those bytes before the seed tools read them.
+1. The [shared manifest](sources.txt) records the byte hash, preparation
+   step and URL for each common input. The two Nixpkgs revisions also
+   need [Intel](intel-sources.txt) and [Arm](arm64-sources.txt) inputs.
+   The [fetcher](fetch.nix) asks Nix to check those bytes before the seed
+   tools read them.
 2. Seed gzip and tar remove the outer directory. The [USTAR patch](../file-tools/ustar.patch)
    joins directory prefixes to member names, including names that fill
-   all 100 bytes. For the six patches, [Gawk](patch.awk) selects the
-   files and strips Git metadata. One update removed the locale tools,
-   so that patch is reversed.
+   all 100 bytes. For source patches, [Gawk](patch.awk) keeps
+   the requested files and strips Git metadata. One update removed the
+   locale tools, so that patch is reversed. The ten Debian UnZip patches
+   share one archive. Each has its own Nixpkgs hash.
 3. Nix checks the result against the original Nixpkgs output hash.
    If an archive is recompressed, update its transport hash only after
    verifying that the final tree still matches.
@@ -93,20 +110,28 @@ already in the store. Use a clean store to test each builder.
 
 ## What the comparison establishes
 
-The locked stock stdenv has 505 build dependencies including itself.
-The adapted graph has 638. Both cover seven stages. Of the 153 distinct
-fixed outputs in the stock graph, 142 retain their path, hash and hash
-mode. The other 11 supply the stock bootstrap files, SDK extractions,
-cpio, pbzx and patchutils. Extra raw downloads are counted separately
-from the prepared outputs.
+The counts include each stdenv itself. Both routes keep the seven
+stages of the corresponding Nixpkgs revision.
+
+| Target | Stock derivations | With seed tools | Stock fixed outputs with the same path, hash and mode |
+| --- | ---: | ---: | ---: |
+| Intel | 505 | 638 | 142 of 153 |
+| Apple silicon | 516 | 683 | 158 of 169 |
+
+On each target, 11 fixed outputs change. They supply the stock bootstrap
+files, SDK extractions, cpio, pbzx and patchutils. The new graph counts
+raw downloads separately from prepared outputs.
 
 The [comparison](../../scripts/inspect-darwin-stdenv.py) distinguishes
 the first TinyCC environment from the later Clang environment by their
 inputs. It follows the first wrapper to Clang, the SDK and the response
-helper. It rejects both stock bootstrap URLs and checks that the final
-stdenv still forbids references to the bootstrap tools. These checks run
-on the plan. A successful build must also pass the runtime tests and
-Nixpkgs' checks on the final output closure.
+helper. It checks which tools and libraries the payload installs. Every
+later builder must use a shell from the selected target's stages or the
+Nix builtin downloader. The comparison rejects both stock bootstrap
+URLs and checks that the final stdenv still forbids references to the
+bootstrap tools. These checks run on the plan. A successful build must
+also pass the runtime tests and Nixpkgs' checks on the final output
+closure.
 
 The host kernel, dyld, libSystem, Nix and the [early host
 utilities](../stage0/host-tools.nix) remain trusted. The SDK comes from
