@@ -119,6 +119,16 @@ let
                   removeReferencesTo = signEdits (original.removeReferencesTo or super.removeReferencesTo);
                   nukeReferences = signEdits (original.nukeReferences or super.nukeReferences);
 
+                  # Assemble each startup object in one pass until we have
+                  # an ld64 that understands relocatable links.
+                  darwin = original.darwin.overrideScope (
+                    _: previous: {
+                      Csu = previous.Csu.overrideAttrs (old: {
+                        patches = (old.patches or [ ]) ++ [ ./csu.patch ];
+                      });
+                    }
+                  );
+
                   # GMP shares a tail between its two carry entry points.
                   # Mark the second entry so Clang can resolve jrcxz locally.
                   gmp = (original.gmp or super.gmp).overrideAttrs (old: {

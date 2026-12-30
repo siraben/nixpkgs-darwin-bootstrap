@@ -149,6 +149,13 @@ diagnostics. A deprecation warning sends its C++ library build through
 accepts that one flag silently because it already builds a single
 module. The caller can then link the shared library in one pass.
 
+The Intel SDK also includes eight startup objects from Apple's Csu.
+Here the build really does need a single relocatable object per rule.
+Each rule combines assembly with at most one C file. The
+[stage 1 Makefile](csu.patch) asks Clang for assembly in the original
+input order and assembles the result once. The assembler preserves
+the private symbols needed by the final linker.
+
 ## Which library supplies a conversion?
 
 Clang can turn a cast from `float` to `_Float16` into a call to

@@ -1,0 +1,41 @@
+--- a/Makefile
++++ b/Makefile
+@@ -66,0 +67,11 @@
++# Mach-O LLD cannot combine objects with -r. Each rule below has
++# at most one C file. Emit assembly in input order and assemble it
++# once, retaining the .private_extern declarations in the sources.
++define assemble
++	for source in $^; do \
++		$(CC) $(ARCH_CFLAGS) -Os $(1) -S $$source -o - || exit 1; \
++	done > $@.s
++	$(CC) $(ARCH_CFLAGS) $(filter -mmacosx-version-min=% -static,$(1)) \
++		-Qunused-arguments -x assembler -c $@.s -o $@
++endef
++
+@@ -72 +83 @@
+-	$(CC) -r $(ARCH_CFLAGS) -Os $(OS_MIN_V1) -mdynamic-no-pic -nostdlib -keep_private_externs $^ -o $@  -DCRT -DOLD_LIBSYSTEM_SUPPORT
++	$(call assemble,$(OS_MIN_V1) -mdynamic-no-pic -DCRT -DOLD_LIBSYSTEM_SUPPORT)
+@@ -75 +86 @@
+-	$(CC) -r $(ARCH_CFLAGS) -Os $(OS_MIN_V2) -nostdlib -keep_private_externs $^ -o $@  -DCRT
++	$(call assemble,$(OS_MIN_V2) -DCRT)
+@@ -78 +89 @@
+-	$(CC) -r $(ARCH_CFLAGS) -Os $(OS_MIN_V3) -nostdlib -keep_private_externs $^ -o $@  -DADD_PROGRAM_VARS 
++	$(call assemble,$(OS_MIN_V3) -DADD_PROGRAM_VARS)
+@@ -81 +92 @@
+-	$(CC) -r $(ARCH_CFLAGS) -Os $(OS_MIN_V4) -nostdlib -keep_private_externs $^ -o $@  -DADD_PROGRAM_VARS 
++	$(call assemble,$(OS_MIN_V4) -DADD_PROGRAM_VARS)
+@@ -85 +96 @@
+-	$(CC) -r $(ARCH_CFLAGS) -Os -static -Wl,-new_linker -nostdlib -keep_private_externs $^ -o $@ 
++	$(call assemble,-static)
+@@ -89 +100 @@
+-	$(CC) -r $(ARCH_CFLAGS) -Os $(OS_MIN_V1)  -nostdlib -keep_private_externs $^ -o $@  -DCFM_GLUE
++	$(call assemble,$(OS_MIN_V1) -DCFM_GLUE)
+@@ -92 +103 @@
+-	$(CC) -r $(ARCH_CFLAGS) -Os $(OS_MIN_V2)  -nostdlib -keep_private_externs $^ -o $@  -DCFM_GLUE
++	$(call assemble,$(OS_MIN_V2) -DCFM_GLUE)
+@@ -96 +107 @@
+-	$(CC) -r $(ARCH_CFLAGS) -Os $(OS_MIN_V1)  -nostdlib -keep_private_externs $^ -o $@ 
++	$(call assemble,$(OS_MIN_V1))
+@@ -101 +112 @@
+-	$(CC) -r $(ARCH_CFLAGS) -Os -nostdlib -keep_private_externs $^ -o $@ 
++	$(call assemble)
