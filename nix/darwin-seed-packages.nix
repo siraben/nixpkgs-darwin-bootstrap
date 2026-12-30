@@ -62,6 +62,7 @@ let
     seed-as = assembler;
     seed-nm = nm;
     seed-ld = linker;
+    seed-sigtool = import ./macho/sigtool.nix { inherit nixpkgs stage1; };
     seed-libgcc = gcc46.runtime;
     seed-gcc46 = gcc46.compiler;
     seed-gcc10-source = gcc10Source;

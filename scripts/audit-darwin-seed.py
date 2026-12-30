@@ -26,6 +26,7 @@ PACKAGES = (
     "seed-patch",
     "seed-as",
     "seed-ld",
+    "seed-sigtool",
     "seed-nm",
     "seed-libgcc",
     "seed-gcc46",
@@ -73,6 +74,7 @@ XZ_SOURCE = "52f2742ffcc8e19ad8fed94c03b8b16337b28bd0.tar.gz"
 ZLIB = "zlib-1.3.2"
 BZIP = "bzip2-1.0.8"
 AS = "darwin-seed-as-1010.6"
+SIGN = "darwin-seed-sigtool"
 LD = "darwin-seed-ld"
 NM = "darwin-seed-nm"
 LIBGCC = "darwin-seed-libgcc-4.6.4"
@@ -154,6 +156,7 @@ EDGES = {
     READER: {TOOLS, STAGE1, ZLIB, XZ},
     AS: {TOOLS, STAGE1, "darwin-stage0-tools", CCTOOLS},
     LD: {TOOLS, STAGE1},
+    SIGN: {TOOLS, STAGE1},
     NM: {TOOLS, STAGE1, AS},
     LIBGCC: {
         TOOLS,
@@ -347,6 +350,7 @@ def audit(drvs):
             CXX_HEADERS,
             AS,
             LD,
+            SIGN,
             NM,
         ):
             check(attrs.get("allowedReferences") == "", f"references allowed for {name}")
