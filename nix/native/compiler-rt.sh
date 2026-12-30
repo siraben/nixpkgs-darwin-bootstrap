@@ -9,17 +9,12 @@ rt="$src/compiler-rt"
 # The Darwin source filter compares assembly against C files in the
 # current source directory. Give it a writable copy of just builtins.
 cmake -E copy_directory "$rt/lib/builtins" builtins
-chmod u+w builtins builtins/aarch64
+chmod u+w builtins
 rm builtins/CMakeLists.txt
 cp "$rtProject" builtins/CMakeLists.txt
 sed -n '/^set(GENERIC_SOURCES$/,/^endif () # if (NOT MSVC)$/p' \
     "$rt/lib/builtins/CMakeLists.txt" > builtins/builtins.cmake
 if [[ $arch == arm64 ]]; then
-    # LLVM 21's outline helpers use unmangled names. Clang emits a
-    # Mach-O leading underscore at their call sites. Match it here.
-    rm builtins/aarch64/lse.S
-    sed 's/^#define NAME(BASE) \(GLUE4(.*)\)$/#define NAME(BASE) SYMBOL_NAME(\1)/' \
-        "$rt/lib/builtins/aarch64/lse.S" > builtins/aarch64/lse.S
     sed -n '/^set(aarch64_SOURCES$/,/^set(arm64_SOURCES /p' \
         "$rt/lib/builtins/CMakeLists.txt" >> builtins/builtins.cmake
 fi

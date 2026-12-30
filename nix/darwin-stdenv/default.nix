@@ -144,6 +144,7 @@ let
                   ${llvmName} = import ./llvm.nix {
                     inherit (upstream) lib;
                     llvm = original.${llvmName} or super.${llvmName};
+                    arm64 = !intel;
                     withRuntimes = xclang;
                   };
                 }

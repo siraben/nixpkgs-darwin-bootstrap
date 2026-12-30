@@ -1,0 +1,10 @@
+--- compiler-rt/lib/builtins/aarch64/lse.S
++++ compiler-rt/lib/builtins/aarch64/lse.S
+@@ -118,4 +118,6 @@
+-#define NAME(BASE) GLUE4(__aarch64_, BASE, SIZE, SUFF)
++// Clang emits a leading underscore for Mach-O calls. Use the same
++// platform prefix when defining the out-of-line atomic operations.
++#define NAME(BASE) SYMBOL_NAME(GLUE4(__aarch64_, BASE, SIZE, SUFF))
+ #if MODEL == 5
+ // Drop A for _sync functions.
+ #define LDXR GLUE3(ld, xr, S)

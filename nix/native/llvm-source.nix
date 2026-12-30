@@ -23,6 +23,7 @@ stage1.stdenv.mkDerivation {
     ${seed.tools}/bin/boot-patch -s ${./sign-intel.patch}
     ${seed.tools}/bin/boot-patch -s ${./atomic-output.patch}
     ${seed.tools}/bin/boot-patch -s ${./single-module.patch}
+    ${seed.tools}/bin/boot-patch -s ${./arm64-atomics.patch}
     for project in llvm clang lld compiler-rt libcxx libcxxabi libunwind runtimes; do
         test -s "$project/CMakeLists.txt"
     done

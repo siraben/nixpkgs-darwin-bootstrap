@@ -5,26 +5,31 @@
   lib,
   llvm,
   withRuntimes,
+  arm64,
 }:
 let
   source = llvm.callPackage ({ monorepoSrc }: monorepoSrc) { };
+  runtimes = [
+    "compiler-rt-no-libc"
+    "compiler-rt-libc"
+  ];
   projects = [
     "tblgen"
     "libllvm"
     "libclang"
   ]
-  ++ lib.optionals withRuntimes [
-    "compiler-rt-no-libc"
-    "compiler-rt-libc"
-  ];
+  ++ lib.optionals withRuntimes runtimes;
 
   # The Nixpkgs scripts choose the projects and place Polly under llvm/tools.
   # Preserve store timestamps for the SOURCE_DATE_EPOCH hook.
   copy = builtins.replaceStrings [ "cp -r " ] [ "cp -r --preserve=timestamps " ];
   unpack =
-    package:
+    name: package:
     package.overrideAttrs (old: {
       src = source;
+      patches =
+        (old.patches or [ ])
+        ++ lib.optional (arm64 && builtins.elem name runtimes) ../native/arm64-atomics.patch;
       unpackPhase = ''
         runHook preUnpack
         (
@@ -36,4 +41,4 @@ let
       '';
     });
 in
-llvm.overrideScope (_: previous: lib.genAttrs projects (name: unpack previous.${name}))
+llvm.overrideScope (_: previous: lib.genAttrs projects (name: unpack name previous.${name}))
