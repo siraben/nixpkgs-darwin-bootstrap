@@ -3,7 +3,7 @@
 # linker's symbol re-export lists, so link libc++abi's objects into
 # libc++. Keep the unwinder separate and fix its install name at link time.
 set -eu -o pipefail
-: "${out:?}" "${src:?}" "${compilerRT:?}" "${NIX_BUILD_CORES:?}"
+: "${arch:?}" "${out:?}" "${src:?}" "${compilerRT:?}" "${NIX_BUILD_CORES:?}"
 export PYTHONDONTWRITEBYTECODE=1
 
 # Clang looks for its builtins and headers under one resource directory.
@@ -19,17 +19,22 @@ export ASMFLAGS="$CFLAGS"
 # dyld can load Apple's libc++ through libSystem or a framework. Give
 # the seed its own namespace so weak locale facets, their IDs and
 # vtables all come from the same library.
+#
+# Drop unused sections when linking the shared libraries. Empty objects
+# in libunwind can otherwise give LLD duplicate compact unwind entries
+# for _Unwind_RaiseException on arm64.
 cmake -S "$src/runtimes" -B build -G 'Unix Makefiles' \
     -DCMAKE_INSTALL_PREFIX="$out" -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_C_FLAGS_RELEASE="-O1 -g0 -DNDEBUG" -DCMAKE_CXX_FLAGS_RELEASE="-O1 -g0 -DNDEBUG" \
     -DCMAKE_FIND_USE_CMAKE_SYSTEM_PATH=OFF -DCMAKE_OSX_SYSROOT="$SDKROOT" \
-    -DCMAKE_OSX_ARCHITECTURES=x86_64 -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET" \
+    -DCMAKE_OSX_ARCHITECTURES="$arch" -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET" \
     -DCMAKE_AR="$AR" -DCMAKE_RANLIB="$RANLIB" -DCMAKE_NM="$NM" -DCMAKE_LINKER="$LD" \
     -DCMAKE_ASM_COMPILER="$CC" -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" \
+    -DCMAKE_SHARED_LINKER_FLAGS=-Wl,-dead_strip \
     -DCMAKE_INSTALL_NAME_DIR="$out/lib" -DCMAKE_BUILD_WITH_INSTALL_NAME_DIR=ON \
     -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH="$out/lib" \
     -DPython3_EXECUTABLE="$(type -P python3)" \
-    -DLLVM_DEFAULT_TARGET_TRIPLE=x86_64-apple-macos"$MACOSX_DEPLOYMENT_TARGET" \
+    -DLLVM_DEFAULT_TARGET_TRIPLE="$arch"-apple-macos"$MACOSX_DEPLOYMENT_TARGET" \
     -DLLVM_ENABLE_RUNTIMES='libunwind;libcxxabi;libcxx' \
     -DLLVM_INCLUDE_TESTS=OFF -DLLVM_INCLUDE_DOCS=OFF -DLLVM_ENABLE_PER_TARGET_RUNTIME_DIR=OFF \
     -DLIBUNWIND_ENABLE_STATIC=OFF -DLIBCXXABI_ENABLE_STATIC=OFF -DLIBCXX_ENABLE_STATIC=OFF \
@@ -75,7 +80,7 @@ int main()
 }
 EOF_CXX
 link() {
-    "$CXX" -isysroot "$SDKROOT" -resource-dir "$resource" -std=c++17 \
+    "$CXX" -arch "$arch" -isysroot "$SDKROOT" -resource-dir "$resource" -std=c++17 \
         -nostdinc++ -isystem "$out/include/c++/v1" -L"$out/lib" "$@"
 }
 link -dynamiclib exception.cc -install_name "$PWD/libexception.dylib" -o libexception.dylib

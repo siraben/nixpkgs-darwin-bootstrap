@@ -26,6 +26,10 @@
       # outputs below use their own seed and never pass through pkgsFor.
       chainSystem = system: if system == "aarch64-darwin" then "x86_64-darwin" else system;
       intelSeed = import ./nix/darwin-seed-packages.nix { nixpkgs = nixpkgs-intel.outPath; };
+      armRuntimes = import ./nix/native/arm64.nix {
+        nixpkgs = nixpkgs-intel.outPath;
+        seed = intelSeed;
+      };
       intelStages = import ./nix/darwin-stdenv {
         nixpkgs = nixpkgs-intel.outPath;
         seed = intelSeed;
@@ -64,6 +68,7 @@
           default = packages.gcc-latest-strict;
         }
         // nixpkgs.lib.optionalAttrs (system == "x86_64-darwin") (intelSeed // intelStages.packages)
+        // nixpkgs.lib.optionalAttrs (system == "aarch64-darwin") armRuntimes
         // nixpkgs.lib.optionalAttrs (system == "aarch64-darwin") {
           native-hex0 = native.raw;
           native-hex1 = native.hex1;
