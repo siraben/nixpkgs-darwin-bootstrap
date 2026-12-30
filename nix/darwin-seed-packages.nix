@@ -49,31 +49,40 @@ let
         ;
     }
   );
-in
-{
-  seed-bzip2 = bzip2;
-  seed-response-params = stage1.expand-response-params;
-  seed-findutils = findutils;
-  seed-jq = import ./jq { inherit stage1; };
-  seed-patch = import ./gnupatch/seed.nix { inherit stage1; };
-  seed-coreutils-extra = import ./coreutils/extra { inherit stage1; };
-  seed-uname = uname;
-  seed-xz = xz;
-  seed-tar = import ./tar { inherit stage1 bzip2 xz; };
-  seed-as = assembler;
-  seed-nm = nm;
-  seed-ld = linker;
-  seed-libgcc = gcc46.runtime;
-  seed-gcc46 = gcc46.compiler;
-  seed-gcc10-source = gcc10Source;
-  seed-gcc10 = gcc10;
-  seed-python = native.python;
-  seed-cmake = native.cmake;
-  seed-llvm-source = llvmSource;
-  seed-sdk-source = source;
-  seed-libcxx-headers = import ./darwin-sdk/libcxx.nix {
-    inherit stage1;
-    inherit (source) reader;
+  packages = {
+    seed-bzip2 = bzip2;
+    seed-response-params = stage1.expand-response-params;
+    seed-findutils = findutils;
+    seed-jq = import ./jq { inherit stage1; };
+    seed-patch = import ./gnupatch/seed.nix { inherit stage1; };
+    seed-coreutils-extra = import ./coreutils/extra { inherit stage1; };
+    seed-uname = uname;
+    seed-xz = xz;
+    seed-tar = import ./tar { inherit stage1 bzip2 xz; };
+    seed-as = assembler;
+    seed-nm = nm;
+    seed-ld = linker;
+    seed-libgcc = gcc46.runtime;
+    seed-gcc46 = gcc46.compiler;
+    seed-gcc10-source = gcc10Source;
+    seed-gcc10 = gcc10;
+    seed-python = native.python;
+    seed-cmake = native.cmake;
+    seed-llvm-source = llvmSource;
+    seed-sdk-source = source;
+    seed-libcxx-headers = import ./darwin-sdk/libcxx.nix {
+      inherit stage1;
+      inherit (source) reader;
+    };
+    seed-apple-sdk = sdk;
   };
-  seed-apple-sdk = sdk;
+  wrapped = import ./macho/native-stdenv.nix { inherit nixpkgs stage1 packages; };
+in
+packages
+// {
+  seed-wrapper-check = wrapped.check;
+  seed-which = import ./macho/which.nix {
+    inherit nixpkgs;
+    inherit (wrapped) stdenv;
+  };
 }

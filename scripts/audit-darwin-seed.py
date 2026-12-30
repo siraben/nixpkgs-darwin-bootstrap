@@ -29,6 +29,8 @@ PACKAGES = (
     "seed-nm",
     "seed-libgcc",
     "seed-gcc46",
+    "seed-wrapper-check",
+    "seed-which",
     "seed-gcc10-source",
     "seed-gcc10",
     "seed-python",
@@ -75,6 +77,12 @@ LD = "darwin-seed-ld"
 NM = "darwin-seed-nm"
 LIBGCC = "darwin-seed-libgcc-4.6.4"
 GCC46 = "darwin-seed-gcc-4.6.4"
+NATIVE_TOOLS = "darwin-seed-native-tools"
+BINTOOLS = "darwin-seed-bintools-1010.6"
+WRAPPER_ENV = "darwin-seed-wrapper-stdenv"
+LD_WRAPPER = "darwin-seed-bintools-wrapper-1010.6"
+CC_WRAPPER = "darwin-seed-gcc-wrapper-4.6.4"
+NATIVE_ENV = "darwin-seed-native-stdenv"
 CCTOOLS = "cctools-1010.6.tar.gz"
 LLVM_ARCHIVE = "llvmorg-21.1.8.tar.gz"
 
@@ -92,12 +100,14 @@ SOURCES = {
     INSTALLER: None,
     CXX_INSTALLER: None,
     HEADERS: None,
+    "which-2.23.tar.gz": "https://mirrors.kernel.org/gnu/which/which-2.23.tar.gz",
     CCTOOLS: None,
     LLVM_ARCHIVE: None,
     "Python-3.11.18.tar.xz": None,
     "cmake-4.1.6.tar.gz": None,
 }
 NATIVE = {TOOLS, STAGE1, AS, LD, NM, GCC10, PREPARED, FIND, UNAME}
+WRAPPERS = {TOOLS, WRAPPER_ENV, NATIVE_TOOLS, PREPARED, "expand-response-params"}
 EDGES = {
     UNPACK: {
         "darwin-stage0-" + tool
@@ -129,6 +139,14 @@ EDGES = {
     JQ: {TOOLS, STAGE1, "jq-1.8.2.tar.gz"},
     FIND: {TOOLS, STAGE1, "darwin-stage0-tools", "findutils-4.2.33.tar.gz"},
     PATCH: {TOOLS, STAGE1, "darwin-stage0-tools", "patch-2.5.9.tar.gz"},
+    NATIVE_TOOLS: {TOOLS, STAGE1, EXTRA, FIND, UNAME, JQ, PATCH, TAR, BZIP, XZ_UTILS},
+    BINTOOLS: {TOOLS, STAGE1, AS, LD, NM},
+    WRAPPER_ENV: {TOOLS, NATIVE_TOOLS, LOCALE},
+    LD_WRAPPER: {*WRAPPERS, BINTOOLS},
+    CC_WRAPPER: {*WRAPPERS, LD_WRAPPER, GCC46},
+    NATIVE_ENV: {TOOLS, NATIVE_TOOLS, LOCALE, BINTOOLS, CC_WRAPPER},
+    "darwin-seed-wrapper-check": {TOOLS, NATIVE_ENV, PREPARED},
+    "which-2.23": {TOOLS, NATIVE_ENV, "which-2.23.tar.gz"},
     LLVM_SOURCE: {TOOLS, STAGE1, "darwin-stage0-tools", LLVM_ARCHIVE},
     CMAKE: {*NATIVE, "cmake-4.1.6.tar.gz"},
     PYTHON: {*NATIVE, XZ_UTILS, "Python-3.11.18.tar.xz"},
@@ -360,6 +378,9 @@ def audit(drvs):
         "missing CC setup hook",
     )
     check(not env(STAGE1)["defaultBuildInputs"], "implicit stage 1 libraries")
+    for stage in (WRAPPER_ENV, NATIVE_ENV):
+        check(env(stage)["initialPath"] == out(NATIVE_TOOLS), f"PATH changed for {stage}")
+    check(out(CC_WRAPPER) in env(NATIVE_ENV)["defaultNativeBuildInputs"], "missing wrapper")
     for source in (SDK, GCC10_SOURCE, LLVM_SOURCE):
         check(not env(source).get("outputHash"), f"{source} could reuse a fixed output")
     return {
