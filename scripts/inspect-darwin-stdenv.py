@@ -171,11 +171,15 @@ def compare(plan, stock, experiment, system="x86_64-darwin"):
     headers_seen = 0
     for d in experiment.values():
         name = d["name"]
+        attrs = d.get("structuredAttrs", d["env"])
         if name == "apple-sdk-14.4":
             check(chosen["raw"] in inputs(d), "a later SDK has another source")
+            check(
+                attrs.get("preInstall", "").count("-remove-binaries.sh") == 1,
+                "each SDK should remove compiled code once",
+            )
             headers_seen += 1
         check(name not in {"unpack", "bootstrap-tools.tar.xz"}, "stock bootstrap input")
-        attrs = d.get("structuredAttrs", d["env"])
         if d["builder"] == "builtin:fetchurl":
             check(attrs["url"] not in boot_urls, "stock download with a different name")
             fetched.add((attrs["url"], attrs["outputHash"]))

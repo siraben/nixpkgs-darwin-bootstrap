@@ -50,7 +50,6 @@ let
                 self: super:
                 let
                   original = stdenv.overrides self super;
-                  laterSdk = original.apple-sdk or super.apple-sdk;
                 in
                 original
                 // {
@@ -75,9 +74,12 @@ let
                   apple-sdk =
                     if stage0 then
                       sdk
+                    else if original ? apple-sdk then
+                      # This stage inherited the prepared recipe.
+                      original.apple-sdk
                     else
-                      assert laterSdk.version == "14.4";
-                      laterSdk.overrideAttrs (old: {
+                      assert super.apple-sdk.version == "14.4";
+                      super.apple-sdk.overrideAttrs (old: {
                         src = source;
                         preInstall = (old.preInstall or "") + ''
                           source ${../darwin-sdk/remove-binaries.sh}
