@@ -37,6 +37,7 @@ in
 
   unpack = stdenv.mkDerivation {
     name = "darwin-seed-bootstrap-unpack";
+    arch = target.darwinArch;
     buildCommand = ''
       mkdir -p "$out/bin"
       ln -s ${tools}/bin/{bash,ln} "$out/bin/"

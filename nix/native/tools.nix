@@ -20,7 +20,7 @@ let
         llvm = seed-llvm;
         SDKROOT = seed-apple-sdk.sdkroot;
         MACOSX_DEPLOYMENT_TARGET = target.darwinMinVersion;
-        allowedReferences = [ ];
+        allowedReferences = attrs.allowedReferences or [ ];
         buildCommand = ''
           export PATH="${seed-llvm}/bin:${tools}/bin"
           source ${./tools.sh}
@@ -30,6 +30,7 @@ let
     );
 in
 {
+  inherit build;
   bash = build {
     pname = "darwin-seed-bash-${target.darwinArch}";
     version = "5.3.${toString (builtins.length bash.releases)}";

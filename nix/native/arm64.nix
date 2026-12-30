@@ -10,6 +10,10 @@ let
     inherit seed target;
     compilerRT = runtime.compiler-rt;
   };
+  gnu = import ./gnu.nix {
+    inherit nixpkgs seed target;
+    inherit (tools) build bash;
+  };
   runtime = import ./runtimes.nix {
     inherit (early) stdenv;
     inherit target;
@@ -34,16 +38,36 @@ let
       cxxRuntime = runtime.runtimes;
     };
   };
-in
-{
-  seed-libcxx-headers = import ../darwin-sdk/libcxx.nix {
-    stage1 = early;
-    inherit (seed.seed-sdk-source) reader;
-    version = "27.0";
+  files = early.stdenv.mkDerivation {
+    name = "darwin-seed-tools-arm64";
+    inputs = [ tools.bash ] ++ builtins.attrValues gnu;
+    llvm = seed.seed-llvm;
+    buildCommand = "source ${./gnu-tools.sh}";
   };
-  seed-bash = tools.bash;
-  seed-sigtool = tools.sigtool;
-  seed-llvm = llvm;
-  seed-compiler-rt = runtime.compiler-rt;
-  seed-runtimes = runtime.runtimes;
+  packages = {
+    inherit (seed) seed-sdk-source seed-apple-sdk;
+    seed-libcxx-headers = import ../darwin-sdk/libcxx.nix {
+      stage1 = early;
+      inherit (seed.seed-sdk-source) reader;
+      version = "27.0";
+    };
+    seed-bash = tools.bash;
+    seed-coreutils = gnu.coreutils;
+    seed-xz = gnu.xz;
+    seed-file-tools = files;
+    seed-sigtool = tools.sigtool;
+    seed-llvm = llvm;
+    seed-compiler-rt = runtime.compiler-rt;
+    seed-runtimes = runtime.runtimes;
+  };
+  bootstrapFiles = import ./bootstrap-files.nix {
+    inherit target packages;
+    tools = files;
+    stage1 = early;
+  };
+in
+packages
+// {
+  seed-bootstrap-tools = bootstrapFiles.bootstrapTools;
+  seed-bootstrap-unpack = bootstrapFiles.unpack;
 }

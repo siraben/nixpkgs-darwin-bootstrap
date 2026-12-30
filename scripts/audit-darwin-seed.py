@@ -54,6 +54,9 @@ ARM_PACKAGES = (
     "seed-bash",
     "seed-sigtool",
     "seed-libcxx-headers",
+    "seed-file-tools",
+    "seed-bootstrap-tools",
+    "seed-bootstrap-unpack",
 )
 UNPACK = "darwin-seed-unpack"
 TOOLS = "bootstrap-tools"
@@ -104,6 +107,27 @@ LIBGCC = "darwin-seed-libgcc-4.6.4"
 GCC46 = "darwin-seed-gcc-4.6.4"
 BUNDLE = "darwin-seed-bootstrap-tools"
 BUNDLE_UNPACK = "darwin-seed-bootstrap-unpack"
+ARM_BUNDLE = "arm64-" + BUNDLE
+ARM_UNPACK = "arm64-" + BUNDLE_UNPACK
+ARM_FILES = "darwin-seed-tools-arm64"
+ARM_COREUTILS = "darwin-seed-coreutils-arm64-9.11"
+ARM_PROGRAMS = {
+    ARM_COREUTILS: "coreutils-9.11.tar.xz",
+    "darwin-seed-bzip2-arm64-1.0.8": "bzip2-1.0.8.tar.gz",
+    "darwin-seed-diffutils-arm64-3.12": "diffutils-3.12.tar.xz",
+    "darwin-seed-findutils-arm64-4.10.0": "findutils-4.10.0.tar.xz",
+    "darwin-seed-gawk-arm64-5.4.1": "gawk-5.4.1.tar.xz",
+    "darwin-seed-gnugrep-arm64-3.12": "grep-3.12.tar.xz",
+    "darwin-seed-gnumake-arm64-4.4.1": "make-4.4.1.tar.gz",
+    "darwin-seed-gnused-arm64-4.10": "sed-4.10.tar.xz",
+    "darwin-seed-gnutar-arm64-1.35": "tar-1.35.tar.xz",
+    "darwin-seed-gzip-arm64-1.14": "gzip-1.14.tar.xz",
+    "darwin-seed-jq-arm64-1.8.2": "jq-1.8.2.tar.gz",
+    "darwin-seed-patch-arm64-2.8.1": "patch-2.8.1.tar.xz",
+    "darwin-seed-xz-arm64-5.8.4": "xz-5.8.4.tar.xz",
+}
+# diff invokes pr. xargs uses echo when given no command.
+USE_COREUTILS = {"darwin-seed-diffutils-arm64-3.12", "darwin-seed-findutils-arm64-4.10.0"}
 NATIVE_TOOLS = "darwin-seed-native-tools"
 BINTOOLS = "darwin-seed-bintools-1010.6"
 WRAPPER_ENV = "darwin-seed-wrapper-stdenv"
@@ -120,6 +144,12 @@ SOURCES = {
     ZLIB + ".tar.gz": "https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.gz",
     XZ_SOURCE: None,
     "patch-2.5.9.tar.gz": None,
+    "patch-2.8.1.tar.xz": None,
+    **{
+        archive: f"https://mirrors.kernel.org/gnu/{archive.split('-')[0]}/{archive}"
+        for archive in ARM_PROGRAMS.values()
+        if archive.endswith(".tar.xz") and not archive.startswith(("patch-", "xz-"))
+    },
     "jq-1.8.2.tar.gz": None,
     "xz-5.8.4.tar.xz": None,
     "findutils-4.2.33.tar.gz": None,
@@ -183,6 +213,22 @@ EDGES = {
     ARM_COMPILER_RT: CLANG,
     ARM_BASH: {*ARM_C, "bash-5.3.tar.gz", *seed["BASH_PATCHES"]},
     ARM_SIGN: ARM_C,
+    **{
+        tool: {*ARM_C, ARM_BASH, source} | ({ARM_COREUTILS} if tool in USE_COREUTILS else set())
+        for tool, source in ARM_PROGRAMS.items()
+    },
+    ARM_FILES: {TOOLS, STAGE1, LLVM, ARM_BASH, *ARM_PROGRAMS},
+    ARM_BUNDLE: {
+        TOOLS,
+        STAGE1,
+        ARM_FILES,
+        ARM_SIGN,
+        ARM_LLVM,
+        ARM_RUNTIMES,
+        ARM_COMPILER_RT,
+        PREPARED,
+    },
+    ARM_UNPACK: {TOOLS, STAGE1, ARM_FILES},
     ARM_LLVM: {*CLANG, PYTHON, UNAME, ARM_COMPILER_RT, ARM_RUNTIMES},
     ARM_RUNTIMES: {*CLANG, PYTHON, UNAME, ARM_COMPILER_RT},
     RUNTIMES: {*CLANG, PYTHON, UNAME, COMPILER_RT},
@@ -292,8 +338,8 @@ def audit(drvs):
         if env["name"] == "source.tar.gz":
             return env["url"].rsplit("/", 1)[1]
         # Clang targets both architectures from the same Intel build
-        # environment. Distinguish the two pairs of runtime outputs.
-        if env["name"] in (COMPILER_RT, RUNTIMES) and env["arch"] == "arm64":
+        # environment. Distinguish the runtime and bootstrap outputs.
+        if env["name"] in (COMPILER_RT, RUNTIMES, BUNDLE, BUNDLE_UNPACK) and env["arch"] == "arm64":
             return "arm64-" + env["name"]
         return env["name"]
 
@@ -431,7 +477,10 @@ def audit(drvs):
     ):
         check(env(builtins)["arch"] == env(runtimes)["arch"] == arch, f"wrong {arch} target")
         check(env(runtimes)["compilerRT"] == out(builtins), f"wrong {arch} builtins")
-    for name in (ARM_BASH, ARM_SIGN):
+    for name in ARM_PROGRAMS:
+        allowed = {"out", out(ARM_COREUTILS)} if name in USE_COREUTILS else {"out"}
+        check(set(env(name)["allowedReferences"].split()) == allowed, f"references for {name}")
+    for name in (ARM_BASH, ARM_SIGN, *ARM_PROGRAMS):
         check(
             env(name)["darwinArch"] == "arm64" and env(name)["compilerRT"] == out(ARM_COMPILER_RT),
             f"wrong arm64 C toolchain for {name}",
