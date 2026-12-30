@@ -3,41 +3,14 @@
 # patch, check the transport bytes and the final result separately.
 { stdenv }:
 let
-  lines = builtins.filter (s: builtins.isString s && s != "") (
-    builtins.split "\n" (builtins.readFile ./sources.txt)
-  );
-  parse =
-    line:
-    let
-      m = builtins.match "([0-9a-f]{64})  (tar|cups|locale|sqlite)  (https://[^ ]+)" line;
-    in
-    assert m != null;
-    {
-      name = builtins.elemAt m 2;
-      value = {
-        hash = builtins.head m;
-        format = builtins.elemAt m 1;
-      };
-    };
-  pins = builtins.listToAttrs (map parse lines);
-
-  download =
-    name: url: hash:
-    derivation {
-      inherit name url;
-      builder = "builtin:fetchurl";
-      system = "builtin";
-      outputHash = hash;
-      outputHashMode = "flat";
-      outputHashAlgo = "sha256";
-    };
+  inherit (import ./sources.nix) pins download;
 
   transform =
     drv: url:
     let
       pin = pins.${url} or (throw "unrecorded Darwin source: ${url}");
       archive = pin.format == "tar";
-      raw = download (if archive then "source.tar.gz" else "source.patch") url pin.hash;
+      raw = pin.file;
     in
     assert drv.outputHashMode == (if archive then "recursive" else "flat");
     stdenv.mkDerivation {
@@ -65,7 +38,6 @@ let
           '';
     };
 in
-assert builtins.length lines == builtins.length (builtins.attrNames pins);
 fetch:
 fetch
 // {
