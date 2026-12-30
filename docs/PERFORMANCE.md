@@ -60,6 +60,13 @@ libstdc++ took 5,895.17 s. Those times exclude the SDK and source
 preparation. The GCC 10 build then supplied both Python 3.11.18
 (526.88 s) and CMake 4.1.6 (1,627.05 s). These two builds overlapped.
 
+The first complete Nix build of Clang, LLD and the LLVM tools took
+6,673.53 s with six cores. This measures the LLVM derivation, including
+configuration, installation and the compiler test. The command took
+7,693.93 s because it also waited for CMake. It built all 2,642 objects
+in the original [linker configuration](#llvm-target-selection-on-30-december-2026).
+Verifying the 100 store outputs through LLVM took another 18.73 s.
+
 For an early test of the handoff we supplied Clang, LLD, Python and
 CMake from a separate build. Nix ran two jobs with three cores each.
 The runtime builds overlapped. The wall time from the start of the

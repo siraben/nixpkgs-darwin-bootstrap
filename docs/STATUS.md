@@ -27,6 +27,15 @@ can pass before its last compiler has been built.
   the assembler, linker and symbol reader. After leaving the Make
   logs in the build directory, it also reproduced the GCC 4.6 compiler
   and its runtime libraries with a different job count.
+* **First Clang built entirely in Nix.** GCC 10 built Clang, LLD
+  and the LLVM 21.1.8 tools with SDK 14.4. Clang, llvm-ar and LLD
+  produced a signed C program that ran on this Mac. We verified
+  all 16 signed images and 1,731 Intel objects in 81 archives.
+  Only `dsymutil` imported CoreFoundation. The tools otherwise linked
+  to libSystem and needed no other path in the store at runtime.
+  The [store audit](../scripts/inspect-darwin-stdenv.py) verified all
+  40 ordinary builds and 60 fixed outputs through LLVM. This build
+  predates the change to keep just the Mach-O linker.
 * **From a separately built Clang.** We used the seed GCC chain to
   build Clang and LLD 21.1.8 outside Nix. We supplied these tools,
   Python and CMake to Nix as local inputs to test the later steps.
