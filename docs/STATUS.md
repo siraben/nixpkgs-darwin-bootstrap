@@ -104,6 +104,19 @@ check confirmed that the only libraries loaded from the store were
 the new libc++ and libunwind. This test still uses the seed Clang.
 Nixpkgs rebuilds the compiler in the [later stages](../nix/darwin-stdenv/README.md).
 
+### Building GNU Hello with the first Intel Clang
+
+The [stage 1 recipe](../nix/darwin-stdenv/default.nix) adds GNU libiconv
+to the inputs of GNU Hello 2.12.3. The signed executable linked only
+to libiconv 1.19 and libSystem. The store audit through this package
+verified 96 local outputs from 94 builds and 79 fixed outputs.
+
+Five upstream tests passed. Two skipped. Darwin has no `/dev/full`,
+and `greeting-2` waits for a full moon. We checked both cases separately.
+With standard output open for reading only, Hello diagnosed the write
+error and exited with status 1. With an empty `PATH`, it printed the
+444-byte greeting from `greeting-2` and a second greeting over 20 KiB.
+
 ### Using the Nixpkgs wrappers
 
 At `920b1f2` the [wrapper test](../nix/macho/native-stdenv.nix) compiled

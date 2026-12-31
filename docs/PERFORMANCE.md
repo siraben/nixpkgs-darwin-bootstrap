@@ -116,6 +116,16 @@ was still building. Findutils took 532.93 s. The tools were ready
 21 min 31 s after Bash. Summing all the individual jobs would count
 some intervals more than once and give 4 h 9 min 36 s.
 
+### From the Intel wrapper to GNU Hello
+
+Starting with the verified stage 1 compiler at `920b1f2`, two Nix jobs
+with two cores each built 12 derivations in 1 h 7 min 14 s. Other builds
+shared the Mac. M4 (636 s), GMP (1,589 s), Coreutils (1,256 s) and
+Hello (304 s) have to build in that order. Perl took 1,266 s but
+finished before GMP. There was a 249 s gap between M4 and GMP while
+one job built GNU libiconv and the other built Perl. A third job could
+start GMP as soon as M4 finishes.
+
 ### From hex0 to the Nix GCC 10 on 31 December 2026
 
 The [21 stage times](verification/nix-gcc10-2026-12-31.tsv) sum to
