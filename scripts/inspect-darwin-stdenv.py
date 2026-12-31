@@ -39,9 +39,13 @@ def seed_plan(system, timing):
     if timing:
         settings = (timing / "hardware.txt").read_text().splitlines()
         check(f"system={system}" in settings, f"timing run is for another system: {timing}")
-        if "mode=fresh" in settings:
-            (tag,) = [s.removeprefix("seed_tag=") for s in settings if s.startswith("seed_tag=")]
-            check(re.fullmatch(r"timing-[0-9]+-[0-9]+", tag), "invalid timing tag")
+        tags = [s.removeprefix("seed_tag=") for s in settings if s.startswith("seed_tag=")]
+        if tags or "mode=fresh" in settings:
+            check(
+                len(tags) == 1 and re.fullmatch(r"timing-[0-9]+-[0-9]+", tags[0]),
+                "invalid timing tag",
+            )
+            tag = tags[0]
         for row in (timing / "plan.tsv").read_text().splitlines():
             name, path = row.split("\t")
             check(re.fullmatch(r"[a-zA-Z0-9_+.-]+", name), "invalid checkpoint name")

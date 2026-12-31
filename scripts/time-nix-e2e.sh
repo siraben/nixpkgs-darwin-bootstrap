@@ -126,27 +126,43 @@ if ! names=$(awk '
     exit 2
 fi
 
-# A fixed-output path includes its name as well as its content hash.
-# Renaming the verified seed rebuilds its consumers. Release archives
-# and the independent Nixpkgs control can stay in the store.
-case "$MODE" in
-    fresh)
-        case "$SYSTEM" in
-            x86_64-darwin | aarch64-darwin) ;;
-            *)
-                echo "no Darwin bootstrap for $SYSTEM" >&2; exit 2
-                ;;
-        esac
-        tag="timing-$(date +%s)-$$"
-        echo "seed_tag=$tag" >> "$LOGDIR/hardware.txt"
-        source_ref="$FLAKE_REF#lib.freshBootstrapFor"
-        select="input \"$SYSTEM\" \"$tag\""
-        ;;
-    *)
-        source_ref="$FLAKE_REF#packages.$SYSTEM"
-        select=input
-        ;;
-esac
+# Renaming a fixed output rebuilds its consumers without changing the
+# verified bytes. Both targets can share the first Intel compiler.
+tag=
+if [ -n "${SEED_FROM:-}" ]; then
+    if [ "$MODE" = fresh ]; then
+        echo "use MODE=build or MODE=rebuild to reuse a seed" >&2
+        exit 2
+    fi
+    # Read only the generated name. Never source a previous run's log.
+    if ! tag=$(awk -F= '
+        /^seed_tag=/ {
+            if (++count > 1 || $0 !~ /^seed_tag=timing-[0-9]+-[0-9]+$/) exit 1
+            print $2
+        }
+        END { if (!count) exit 1 }
+    ' "$SEED_FROM/hardware.txt"); then
+        echo "missing or invalid seed tag in $SEED_FROM/hardware.txt" >&2
+        exit 2
+    fi
+elif [ "$MODE" = fresh ]; then
+    tag="timing-$(date +%s)-$$"
+fi
+
+if [ -n "$tag" ]; then
+    case "$SYSTEM" in
+        x86_64-darwin | aarch64-darwin) ;;
+        *)
+            echo "no Darwin bootstrap for $SYSTEM" >&2; exit 2
+            ;;
+    esac
+    echo "seed_tag=$tag" >> "$LOGDIR/hardware.txt"
+    source_ref="$FLAKE_REF#lib.freshBootstrapFor"
+    select="input \"$SYSTEM\" \"$tag\""
+else
+    source_ref="$FLAKE_REF#packages.$SYSTEM"
+    select=input
+fi
 nix eval --raw "$source_ref" --apply "
   input:
   let

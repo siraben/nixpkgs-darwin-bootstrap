@@ -41,10 +41,24 @@ prerequisites. A cached result measures reuse.
 Use `MODE=fresh` to time the chain from hex0 again. The harness gives
 the same verified seed a new store name. It also renames the fixed
 output containing the libc++ headers and stubs, so the SDK reader
-runs again. Pinned downloads can stay in the store. Each invocation
-chooses a new name, including on Arm. To time both targets with one Intel
-compiler, run in `build` mode with the Intel list first. Use
-`MODE=rebuild` to ask Nix to compare each stage with its existing output.
+runs again. Pinned downloads can stay in the store. Use `MODE=rebuild`
+to ask Nix to compare each stage with its existing output.
+
+Each fresh run chooses a new name for hex0. To build both targets
+from the same fresh seed, give the Arm run the Intel log directory.
+
+```sh
+intel=$(mktemp -d)
+SYSTEM=x86_64-darwin MODE=fresh LOGDIR="$intel" \
+    STAGES_FILE=scripts/darwin-seed-stages.txt scripts/time-nix-e2e.sh
+SYSTEM=aarch64-darwin MODE=build SEED_FROM="$intel" \
+    STAGES_FILE=scripts/darwin-arm64-stages.txt scripts/time-nix-e2e.sh
+```
+
+`SEED_FROM` reads only the seed name. Nix evaluates the current
+recipes and rebuilds any changed or missing prerequisites. Use the
+same setting to continue through the stdenv stages or to retry a
+failed run. Give each invocation its own log directory.
 
 To inspect a timed handoff, pass the log directory from a run that
 includes `seed-stage1-check`. The inspector reads the seed name from
