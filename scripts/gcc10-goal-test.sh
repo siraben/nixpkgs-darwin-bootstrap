@@ -1,6 +1,6 @@
 #!/bin/sh
-# Exercise the bootstrap GCC 10 driver with the system SDK, assembler
-# and linker. Check both program results and the origin of libgcc code.
+# Compile two self-contained programs with GCC 10 and the seed Mach-O
+# tools. Check both results and the origin of the division routines.
 set -eu
 # Older GCC versions infer an invalid release number from current Darwin.
 export MACOSX_DEPLOYMENT_TARGET=10.15
@@ -26,9 +26,14 @@ int main(void) {
 }
 C
 
-SDK=$(xcrun --sdk macosx --show-sdk-path)
-test -d "$SDK"
-SDKROOT="$SDK" "$B/gcc/xgcc" -v -B"$B/darwin-binutils/" -B"$B/gcc/" -O1 "$t/hello.c" -o "$t/hello" || {
+compile() {
+    # Keep a missing assembler or linker from falling through to Xcode.
+    unset SDKROOT COMPILER_PATH GCC_EXEC_PREFIX
+    tools="$TARGET/darwin-tools/bin"
+    PATH="$tools" "$B/gcc/xgcc" -v -B"$tools/" -B"$B/gcc/" \
+        -nostdinc -nostdlib "$@" "$B/gcc/libgcc.a"
+}
+compile -O1 "$t/hello.c" -o "$t/hello" || {
     echo "GOAL FAIL: xgcc did not compile/link" >&2; exit 2
 }
 rc=0
@@ -39,8 +44,7 @@ if [ "$rc" -ne 7 ]; then
 fi
 
 # Exercise arithmetic wider than the host's hardware division instruction.
-# libSystem also exports these helpers, so successful linking alone is not
-# proof: require the link map to show extraction from our core archive.
+# Check the map to see which archive members supplied the helpers.
 cat > "$t/runtime.c" << 'C'
 extern __int128 __divti3(__int128, __int128);
 extern unsigned __int128 __udivti3(unsigned __int128, unsigned __int128);
@@ -53,12 +57,11 @@ int main(void) {
     return 7;
 }
 C
-SDKROOT="$SDK" "$B/gcc/xgcc" -v -B"$B/darwin-binutils/" -B"$B/gcc/" -O0 "$t/runtime.c" \
-    -Wl,-map,"$t/runtime.map" -o "$t/runtime" || {
-        echo "GOAL FAIL: core libgcc test did not compile/link" >&2; exit 2
-    }
+compile -O0 "$t/runtime.c" -Wl,-map,"$t/runtime.map" -o "$t/runtime" || {
+    echo "GOAL FAIL: core libgcc test did not compile/link" >&2; exit 2
+}
 for member in _divdi3.o _udivdi3.o; do
-    if ! grep -F "$B/gcc/libgcc.a($member)" "$t/runtime.map" > /dev/null; then
+    if ! grep -Fxq "$B/gcc/libgcc.a($member)" "$t/runtime.map"; then
         echo "GOAL FAIL: core libgcc test did not load $member from the bootstrap archive" >&2
         exit 1
     fi

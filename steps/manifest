@@ -73,3 +73,7 @@
 53-gcc10-source               shell
 54-gcc10-configure            shell
 55-gcc10-all-gcc              shell
+
+# Assemble GCC's output and link the first programs without a host SDK.
+56-darwin-tools               shell
+57-gcc10-libgcc               shell

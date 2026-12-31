@@ -18,6 +18,10 @@ class LibgccTests(unittest.TestCase):
             libgcc = build / "x86_64-apple-darwin/libgcc"
             gcc.mkdir(parents=True)
             libgcc.mkdir(parents=True)
+            tools = target / "darwin-tools/bin"
+            tools.mkdir(parents=True)
+            for tool in ("as", "ld", "nm"):
+                (tools / tool).touch(mode=0o755)
             (gcc / "libgcc.a").write_bytes(b"previous installed archive")
             (libgcc / "libgcc.a").write_bytes(b"stale incomplete archive")
             make = target / "bin/make"
@@ -31,7 +35,7 @@ class LibgccTests(unittest.TestCase):
             )
             make.chmod(0o755)
             result = subprocess.run(
-                ["/bin/sh", str(ROOT / "scripts/gcc10-build-libgcc.sh")],
+                ["/bin/sh", str(ROOT / "steps/57-gcc10-libgcc.sh")],
                 # An ambient Make must not replace the bootstrap one.
                 env=dict(os.environ, ROOT=str(ROOT), TARGET=str(target), MAKE="/usr/bin/false"),
                 capture_output=True,
@@ -47,7 +51,8 @@ class LibgccTests(unittest.TestCase):
                 self.assertIn("LIB2ADDEH=", arguments)
                 self.assertIn("LIB2ADD_ST=", arguments)
                 self.assertIn("SYSROOT_CFLAGS_FOR_TARGET=", arguments)
-                self.assertIn(f"NM={build}/darwin-binutils/nm", arguments)
+                self.assertIn(f"NM={tools}/nm", arguments)
+                self.assertIn(f"AR={target}/bin/boot-ar", arguments)
                 self.assertIn("LIB2FUNCS_ST=__gcc_bcmp", arguments)
                 self.assertIn(
                     "LIB2_DIVMOD_EXCEPTION_FLAGS=-fno-exceptions -fno-non-call-exceptions",
@@ -70,25 +75,27 @@ class GoalTests(unittest.TestCase):
             compiler = build / "gcc/xgcc"
             compiler.write_text(
                 "#!/bin/sh\nset -eu\nmap=\n"
+                'test "$PATH" = "$TARGET/darwin-tools/bin"\n'
                 'while [ "$#" -gt 0 ]; do\n'
                 '  case "$1" in\n'
                 "    -o) shift; out=$1 ;;\n"
                 "    -Wl,-map,*) map=${1#-Wl,-map,} ;;\n"
                 "  esac\n  shift\ndone\n"
-                'printf "#!/bin/sh\\nexit 7\\n" > "$out"\nchmod +x "$out"\n'
+                'printf "#!/bin/sh\\nexit 7\\n" > "$out"\n/bin/chmod +x "$out"\n'
                 'if [ -n "$map" ]; then\n'
-                + (
-                    '  printf "%s\\n" "$GCC10_BUILD/gcc/libgcc.a(_divdi3.o)" '
-                    '"$GCC10_BUILD/gcc/libgcc.a(_udivdi3.o)" > "$map"\n'
-                    if bootstrap_archive
-                    else '  : > "$map"\n'
-                )
-                + "fi\n"
+                '  printf "%s\\n" "$ARCHIVE(_divdi3.o)" "$ARCHIVE(_udivdi3.o)" > "$map"\n'
+                "fi\n"
             )
             compiler.chmod(0o755)
+            archive = build / "gcc/libgcc.a"
             result = subprocess.run(
                 ["/bin/sh", str(ROOT / "scripts/gcc10-goal-test.sh")],
-                env=dict(os.environ, GCC10_BUILD=str(build)),
+                env=dict(
+                    os.environ,
+                    GCC10_BUILD=str(build),
+                    TARGET=str(build),
+                    ARCHIVE=str(archive) if bootstrap_archive else f"/other{archive}",
+                ),
                 capture_output=True,
                 text=True,
                 check=False,
