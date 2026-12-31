@@ -38,10 +38,9 @@ EOF
     boot-patch -s "${ustar:?}"
     # GCC 10 prefixes every member with a POSIX extended header.
     boot-patch -s "${pax:?}"
+    boot-patch -s "${groupLookup:?}"
     rm lib/getdate.c
     byacc -o lib/getdate.c lib/getdate.y
-    # getgrgid looks up a single group. It needs no enumeration cursor.
-    sed -i '/setgrent ();/d' src/names.c
     cat > config.h << 'EOF'
 #include "../config.h"
 #define PACKAGE "tar"

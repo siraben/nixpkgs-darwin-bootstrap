@@ -20,13 +20,13 @@ stage1.stdenv.mkDerivation {
     set -o pipefail
     gzip -dc "$src" | tar xf -
     cd "tar-$version"
-    for patch in ${../file-tools/ustar.patch} ${../file-tools/pax.patch} ${./archive.patch}; do
+    for patch in ${../file-tools/ustar.patch} ${../file-tools/pax.patch} \
+        ${../file-tools/group.patch} ${./archive.patch}; do
         ${seed.tools}/bin/boot-patch -s "$patch"
     done
     cp ${./config.h} config.h
     rm lib/getdate.c
     ${seed.byacc}/bin/byacc -o lib/getdate.c lib/getdate.y
-    sed -i '/setgrent ();/d' src/names.c
     mkdir -p "$out/bin"
     "$CC" -I. -Ilib -DHAVE_CONFIG_H -include stdlib.h \
         -include string.h -include unistd.h -include utime.h \

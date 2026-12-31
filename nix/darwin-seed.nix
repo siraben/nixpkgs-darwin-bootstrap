@@ -101,12 +101,8 @@ assert pkgs.stdenv.name == "bootstrap-stage0-stdenv-darwin";
       gzip -dc "$src" > source.tar
       tar xf source.tar
     '';
-    postPatch = ''
-      # bzip2 includes this header but never calls times().
-      sed -i '/<sys\/times.h>/d' bzip2.c
-      # The driver reads archive members directly. Skip the Makefile's
-      # probe for a host ranlib and its native symbol index.
-      sed -i '/@if ( test -f $(RANLIB)/,/^[[:space:]]*fi$/d' Makefile
+    patchPhase = ''
+      ${seed.tools}/bin/boot-patch -p1 < ${./patches/bzip2-bootstrap.patch}
     '';
     dontConfigure = true;
     makeFlags = [

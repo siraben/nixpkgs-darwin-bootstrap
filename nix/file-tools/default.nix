@@ -25,5 +25,6 @@ derivation {
   gzip = archives."gzip-1.2.4.tar.gz";
   ustar = ./ustar.patch;
   pax = ./pax.patch;
+  groupLookup = ./group.patch;
   tar = archives."tar-1.12.tar.gz";
 }

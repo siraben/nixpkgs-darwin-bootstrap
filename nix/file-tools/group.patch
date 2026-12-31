@@ -1,0 +1,13 @@
+getgrgid looks up a single group. It needs no enumeration cursor.
+The seed C library supplies the lookup but has no setgrent.
+
+--- src/names.c
++++ src/names.c
+@@ -83,7 +83,6 @@
+ 
+   if (!cached_gname[0] || gid != cached_gid)
+     {
+-      setgrent ();		/* FIXME: why?! */
+       group = getgrgid (gid);
+       if (group)
+ 	{
