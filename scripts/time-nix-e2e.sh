@@ -17,6 +17,7 @@ NIX_SUBSTITUTE="${NIX_SUBSTITUTE:-false}"
 NIX_MAX_JOBS="${NIX_MAX_JOBS:-1}"
 NIX_CORES="${NIX_CORES:-4}"
 NIX_PRINT_BUILD_LOGS="${NIX_PRINT_BUILD_LOGS:-0}"
+NIX_BUILD_TIMINGS="${NIX_BUILD_TIMINGS:-0}"
 
 case "$MODE" in
     build | fresh | rebuild) ;;
@@ -26,11 +27,11 @@ case "$MODE" in
         ;;
 esac
 
-case "$NIX_PRINT_BUILD_LOGS" in
-    0) NIX_LOG_ARGS= ;;
-    1) NIX_LOG_ARGS=--print-build-logs ;;
+case "$NIX_PRINT_BUILD_LOGS:$NIX_BUILD_TIMINGS" in
+    [01]:[01]) ;;
     *)
-        echo "NIX_PRINT_BUILD_LOGS must be 0 or 1" >&2; exit 2
+        echo "NIX_PRINT_BUILD_LOGS and NIX_BUILD_TIMINGS must be 0 or 1" >&2
+        exit 2
         ;;
 esac
 
@@ -83,6 +84,7 @@ benchmark_guard /bin/sh
     echo "nix_max_jobs=$NIX_MAX_JOBS"
     echo "nix_cores=$NIX_CORES"
     echo "print_build_logs=$NIX_PRINT_BUILD_LOGS"
+    echo "build_timings=$NIX_BUILD_TIMINGS"
     echo "active_power_mode=$(benchmark_power_mode)"
     echo "required_power_mode=${BENCHMARK_REQUIRED_POWER_MODE:-unlocked}"
     pmset -g therm 2> /dev/null | sed 's/^/thermal_/' || true
@@ -111,6 +113,7 @@ benchmark_record_harness_files "$LOGDIR/harness-files.tsv" \
     "$ROOT/scripts/nix-bootstrap-env.sh" \
     "$ROOT/nix/scripts/darwin/orchestration-host-deps.nix" \
     "$ROOT/scripts/time-nix-e2e.sh" \
+    "$ROOT/scripts/record-nix-builds.py" \
     "$LOGDIR/stages.txt"
 
 printf 'index\tstage\tstarted\tended\telapsed_seconds\texit_code\tclient_real_seconds\tclient_user_seconds\tclient_sys_seconds\tclient_max_rss_bytes\toutput_bytes\toutput_paths\tnar_hashes\tlog\n' > "$LOGDIR/stages.tsv"
@@ -252,7 +255,7 @@ while read -r stage drv; do
         --option sandbox "$NIX_SANDBOX" --option substitute "$NIX_SUBSTITUTE" \
         --option max-jobs "$NIX_MAX_JOBS" --option cores "$NIX_CORES"
     if [ "$MODE" = rebuild ]; then set -- "$@" --rebuild; fi
-    if [ -n "$NIX_LOG_ARGS" ]; then set -- "$@" "$NIX_LOG_ARGS"; fi
+    if [ "$NIX_PRINT_BUILD_LOGS" = 1 ]; then set -- "$@" --print-build-logs; fi
     started="$(date -Iseconds)"
     {
         echo "started=$started"
@@ -260,11 +263,16 @@ while read -r stage drv; do
         echo "ref=$ref"
         echo "command=$*"
     } > "$log"
+    # Keep time(1) next to Nix so the client figures exclude the observer.
+    set -- /usr/bin/time -l -o "$log.client" "$@"
+    if [ "$NIX_BUILD_TIMINGS" = 1 ]; then
+        set -- python3 "$ROOT/scripts/record-nix-builds.py" "$log.builds.tsv" "$@"
+    fi
     report_progress &
     reporter=$!
     rc=0
     start_ns="$(date +%s%N)"
-    /usr/bin/time -l -o "$log.client" "$@" >> "$log" 2>&1 || rc=$?
+    "$@" >> "$log" 2>&1 || rc=$?
     end_ns="$(date +%s%N)"
     ended="$(date -Iseconds)"
     stop_progress

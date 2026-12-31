@@ -39,6 +39,13 @@ through garbage collection. The timer removes the links when it exits.
 Read `cache.tsv` alongside `stages.tsv`. A stage includes any missing
 prerequisites. A cached result measures reuse.
 
+To find the slow packages inside a stage, set `NIX_BUILD_TIMINGS=1`.
+The timer follows Nix build events and writes a `*.log.builds.tsv`
+file beside each stage log. Jobs can overlap, so use `stages.tsv` for
+wall time. A stopped job also has a duration. Check the stage exit
+code before interpreting the results. Leave this option off for
+benchmark comparisons to avoid timing the extra log processing.
+
 Use `MODE=fresh` to time the chain from hex0 again. The harness gives
 the same verified seed a new store name. It also renames the fixed
 output containing the libc++ headers and stubs, so the SDK reader
