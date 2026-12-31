@@ -124,6 +124,30 @@ Python three seconds later with eight. Python finished in 267.22 s and
 CMake in 605.98 s. Their combined wall time was about 606 s. Preparing
 the LLVM 21.1.8 sources had already taken 20.58 s during the GCC build.
 
+### From GCC 10 to Clang and the Darwin runtimes
+
+At `920b1f2`, GCC 10 built the Intel Clang, LLD and LLVM tools in
+4,252.93 s with eight cores. The build log confirmed the
+[Makefile count](#llvm-target-selection-on-30-december-2026) of 2,567
+objects, including 44 for LLD. That saves 75 compilations. The earlier
+run used six cores and the load on the machine changed between runs,
+so we cannot attribute the whole time difference to the smaller linker.
+
+Sampling the compiler processes every 12 seconds caught one translation
+unit, `llvm/lib/Passes/PassBuilder.cpp`, at 184 s elapsed and a peak
+observed resident size of 2.1 GiB. Allow room for several such processes
+when setting the number of parallel jobs.
+
+The Intel Clang built both sets of libraries. These are individual
+derivation times, including their tests. The Intel jobs requested eight
+cores and the Arm jobs six. Other builds shared the machine.
+
+| Built with Clang 21.1.8 | Intel | Arm |
+| --- | ---: | ---: |
+| Cross-compile the first Arm shell | — | 155.86 s |
+| compiler-rt builtins and profiling | 27.60 s | 19.26 s |
+| libunwind, libc++abi and libc++ | 93.77 s | 128.40 s |
+
 ### Signing the GNU Hello reference
 
 The Nixpkgs GCC wrapper uses a response file when linking. Its linker

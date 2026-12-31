@@ -64,6 +64,28 @@ value between threads and checked the filesystem. At `920b1f2` the
 [store audit](../scripts/inspect-darwin-stdenv.py) verified 34 local
 outputs and 56 fixed outputs through [stage 21](PERFORMANCE.md#from-hex0-to-the-nix-gcc-10-on-31-december-2026).
 
+### Building Clang from the Intel seed
+
+At `920b1f2`, [GCC 10 built Clang and LLD](PERFORMANCE.md#from-gcc-10-to-clang-and-the-darwin-runtimes)
+for Intel. The store audit verified 40 local builds and 60 fixed outputs
+through LLVM. With the [runtime libraries](../nix/native/runtimes.sh)
+included, the counts reached 42 and 60 for Intel and 50 and 63 for Arm.
+The Arm build started its own Bash and used the Intel Clang under Rosetta.
+
+On each target we repeated the exception test with five different links.
+All five caught the exception and ran both destructors in order. The
+default C++ link and `-lc++ -lm` imported `__Unwind_Resume` from libc++.
+Adding `-lm` or `-lpthread` ahead of the driver's default libraries, or
+explicitly passing `-lm -lc++`, selected libSystem instead. That is why
+the [runtime check](../nix/darwin-stdenv/README.md) inspects the imports.
+
+The new [strip tool](../nix/native/reexport-dylib.patch) preserved
+the libcharset re-export and a valid signature in copies of Apple's
+libiconv 113 and 115.100.1. For each architecture we built a library,
+re-exported it through a second library and changed the install names.
+The stripped client linked only against the public library and libSystem,
+retained its 32 MiB stack request and returned the expected result.
+
 ### Using the Nixpkgs wrappers
 
 At `920b1f2` the [wrapper test](../nix/macho/native-stdenv.nix) compiled
