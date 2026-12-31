@@ -27,13 +27,30 @@ def lookup(second):
 class GuardTests(unittest.TestCase):
     def test_overlap_and_expiry(self):
         counts = GUARD["Lookups"]()
-        counts.record(lookup(100), historical=True)
-        counts.record(lookup(100))
+        counts.record(lookup(101), historical=True)
         counts.record(lookup(101))
+        counts.record(lookup(100))
         self.assertEqual(counts.sample(159), 2)
         self.assertEqual(counts.sample(160), 1)
         self.assertEqual(counts.sample(161), 0)
         self.assertEqual((counts.peak, counts.total), (2, 1))
+
+    def test_burst_queued_at_exit_still_trips_limit(self):
+        args = SimpleNamespace(per_minute=3, total=5, command=["unused"])
+        events = queue.Queue()
+
+        def launch(*args, **kwargs):
+            now = time.time()
+            for offset in range(3):
+                events.put(lookup(now - offset))
+            return Mock(poll=Mock(return_value=0), returncode=0)
+
+        with (
+            patch.object(subprocess, "check_output", return_value='{"finished":1}'),
+            patch.object(subprocess, "Popen", side_effect=launch),
+            patch("sys.stderr", new=io.StringIO()),
+        ):
+            self.assertEqual(GUARD["watch"](args, events, io.StringIO()), 86)
 
     def test_busy_host_or_missing_stream_prevents_launch(self):
         args = SimpleNamespace(per_minute=1, total=5, command=["unused"])

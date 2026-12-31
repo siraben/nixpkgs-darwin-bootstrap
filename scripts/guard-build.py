@@ -8,6 +8,7 @@ come from the previous review. A low count cannot guarantee safety.
 """
 
 import argparse
+import heapq
 import json
 import os
 import queue
@@ -16,7 +17,6 @@ import subprocess
 import sys
 import threading
 import time
-from collections import deque
 from datetime import datetime
 
 FILTER = (
@@ -31,7 +31,7 @@ class Lookups:
     """Seed the rolling minute from the log, then count each live event once."""
 
     def __init__(self):
-        self.recent = deque()
+        self.recent = []
         self.total = 0
         self.peak = 0
         self.history = set()
@@ -48,11 +48,12 @@ class Lookups:
         else:
             self.total += 1
         when = datetime.strptime(event["timestamp"], "%Y-%m-%d %H:%M:%S.%f%z")
-        self.recent.append(when.timestamp())
+        # The query and the live stream can deliver events out of order.
+        heapq.heappush(self.recent, when.timestamp())
 
     def sample(self, now):
         while self.recent and self.recent[0] <= now - 60:
-            self.recent.popleft()
+            heapq.heappop(self.recent)
         self.peak = max(self.peak, len(self.recent))
         return len(self.recent)
 
@@ -132,7 +133,8 @@ def watch(args, events, report):
             action = "continue"
             if rate >= args.per_minute or counts.total >= args.total:
                 action = "stop"
-            elif build and build.poll() is not None:
+            # Account for a burst already queued when the command exits.
+            elif build and build.poll() is not None and events.empty():
                 action = "finished"
             if action != "continue" or now >= next_report:
                 stamp = datetime.now().astimezone().isoformat(timespec="seconds")
