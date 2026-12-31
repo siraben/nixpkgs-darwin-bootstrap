@@ -1,0 +1,60 @@
+Use gnulib's single-byte paths with the seed headers. Darwin's
+FILE is opaque, so test seekability directly before flushing stdin.
+Resolve the default xargs command on the build PATH.
+
+--- a/gnulib/lib/quotearg.c
++++ b/gnulib/lib/quotearg.c
+@@ -30,8 +30,6 @@
+ #include <stdbool.h>
+ #include <stdlib.h>
+ #include <string.h>
+-#include <wchar.h>
+-#include <wctype.h>
+ 
+ #include "gettext.h"
+ #define _(msgid) gettext (msgid)
+--- a/gnulib/lib/regex_internal.h
++++ b/gnulib/lib/regex_internal.h
+@@ -36,8 +36,6 @@
+ # include <locale.h>
+ #endif
+ 
+-#include <wchar.h>
+-#include <wctype.h>
+ #include <stdint.h>
+ #if defined _LIBC
+ # include <bits/libc-lock.h>
+--- a/gnulib/lib/closein.c
++++ b/gnulib/lib/closein.c
+@@ -80,16 +80,10 @@
+ {
+   bool fail = false;
+ 
+-  /* There is no need to flush stdin if we can determine quickly that stdin's
+-     input buffer is empty; in this case we know that if stdin is seekable,
+-     fseeko (stdin, 0, SEEK_CUR) == lseek (0, 0, SEEK_CUR).  */
+-  if (freadahead (stdin) > 0)
+-    {
+-      /* Only attempt flush if stdin is seekable, as fflush is entitled to
+-	 fail on non-seekable streams.  */
+-      if (fseeko (stdin, 0, SEEK_CUR) == 0 && fflush (stdin) != 0)
+-	fail = true;
+-    }
++  /* Only attempt flush if stdin is seekable, as fflush is entitled to
++     fail on non-seekable streams.  */
++  if (fseeko (stdin, 0, SEEK_CUR) == 0 && fflush (stdin) != 0)
++    fail = true;
+   if (close_stream (stdin) != 0)
+     fail = true;
+   if (fail)
+--- a/xargs/xargs.c
++++ b/xargs/xargs.c
+@@ -403,7 +403,7 @@
+   int show_limits = 0;			/* --show-limits */
+   int always_run_command = 1;
+   char *input_file = "-"; /* "-" is stdin */
+-  char *default_cmd = "/bin/echo";
++  char *default_cmd = "echo";
+   int (*read_args) PARAMS ((void)) = read_line;
+   void (*act_on_init_result)(void) = noop;
+   enum BC_INIT_STATUS bcstatus;

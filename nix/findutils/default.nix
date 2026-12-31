@@ -12,6 +12,7 @@ stage1.stdenv.mkDerivation {
     set -o pipefail
     gzip -dc "$src" | tar xf -
     cd "findutils-$version"
+    ${seed.tools}/bin/boot-patch -p1 < ${./bootstrap.patch}
     # Nixpkgs checks for executable configure scripts before patching libtool.
     ${seed.tools}/bin/boot-patch -p1 < ${./executable.patch}
     cp ${./config.h} config.h

@@ -5,13 +5,6 @@ sed -e 's|^#@INCLUDE_NEXT@ @NEXT_SYS_STAT_H@|#include <sys/stat.h>|' \
     -e 's/@HAVE_LSTAT@/1/g' -e 's/@HAVE_DECL_MKDIR@/1/g' \
     -e 's/@HAVE_IO_H@/0/g' gnulib/lib/sys_stat.in.h > stat-macros.h
 
-# Both modules already have single-byte paths. Skip their unconditional
-# wide-character includes. With opaque FILEs always try the seek in closein.
-sed -i '/^#include <wchar.h>/d; /^#include <wctype.h>/d' \
-    gnulib/lib/quotearg.c gnulib/lib/regex_internal.h
-sed -i '/if (freadahead (stdin) > 0)/d' gnulib/lib/closein.c
-sed -i 's|"/bin/echo"|"echo"|' xargs/xargs.c
-
 mkdir -p "$out/bin"
 flags=(-I. -Ilib -Ignulib/lib -DHAVE_CONFIG_H "-DVERSION=\"$version\"" -include stat-macros.h)
 common=(

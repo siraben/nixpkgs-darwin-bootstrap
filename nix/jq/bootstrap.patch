@@ -1,0 +1,49 @@
+The first jq runs in a single thread and uses binary64 numbers.
+Initialize its hash seed once without pthreads. The bootstrap C
+library always uses UTC, so there is no time zone to reload.
+
+--- a/src/jv.c
++++ b/src/jv.c
+@@ -43,7 +43,6 @@
+ #include <time.h>
+ #include <unistd.h>
+ #include <fcntl.h>
+-#include <pthread.h>
+ 
+ #include "jv_alloc.h"
+ #include "jv.h"
+@@ -1206,7 +1205,7 @@
+ }
+ 
+ static uint32_t hash_seed;
+-static pthread_once_t hash_seed_once = PTHREAD_ONCE_INIT;
++static int hash_seed_ready;
+ 
+ static void jvp_hash_seed_init(void) {
+   uint32_t seed;
+@@ -1229,7 +1228,10 @@
+ }
+ 
+ static uint32_t jvp_hash_seed(void) {
+-  pthread_once(&hash_seed_once, jvp_hash_seed_init);
++  if (!hash_seed_ready) {
++    jvp_hash_seed_init();
++    hash_seed_ready = 1;
++  }
+   return hash_seed;
+ }
+ 
+--- a/src/util.c
++++ b/src/util.c
+@@ -927,11 +927,6 @@
+ 
+         case 'Z':       // time zone name
+         case 'z':       //
+-#ifdef _WIN32
+-            _tzset();
+-#else
+-            tzset();
+-#endif
+             mandatory = c == 'z';
+             /*
+              * We recognize all ISO 8601 formats:
