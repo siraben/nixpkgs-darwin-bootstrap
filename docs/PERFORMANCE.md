@@ -190,6 +190,20 @@ It excludes compiler construction and work on other packages.
 | Coreutils 9.12 | 329.91 |
 | GNU Hello 2.12.3 and its checks | 73.51 |
 
+### Configuring gettext in stage 1
+
+Gettext 1.0 runs several configure scripts in one build. On the Arm
+pilot the scripts reported 2,786 checks. Sharing a single Autoconf
+cache within the build raised the number of cached answers from 349
+to 1,703. The configure phase took 343 s, down from 613 s. Both runs
+shared the machine with other jobs.
+
+We compared the main output of each build. All 31 Mach-O files had
+valid signatures and matching imports and exports. The two installations
+had the same layout and references after accounting for their own store
+paths. Both copies of `msgfmt` produced identical catalogs from the same
+translation. Later stages configure gettext independently.
+
 ### Installing OpenSSL in stage 1
 
 On the Arm pilot, OpenSSL 3.5.10 took 1,089.34 s. The build spent
