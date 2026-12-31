@@ -120,6 +120,20 @@ two toolchains produced identical objects, signed executables and a
 signed library. After eight replacements of the executable, open file
 descriptors still read the old program while new launches ran the new one.
 
+### Rebuilding the Arm runtime libraries
+
+At `cfeeeae`, [`seed-runtime-check`](../nix/native/arm64.nix) compared
+the Arm libraries built by the Intel Clang with the ones built by the
+Arm Clang. All three archives matched byte for byte, including compiler-rt's
+283 builtins and 19 profiling objects. The section contents and symbol
+tables of libc++ and libunwind matched too. The two native builds took
+49 s and 142 s with two workers.
+
+We also compared the complete dylibs outside Nix. Only the store paths
+in the load commands, the UUIDs and the signatures differed. All four
+signatures verified. Substituting a different archive or a different
+unwinder made the comparison fail.
+
 ### Building GNU Hello with the first Intel Clang
 
 The [stage 1 recipe](../nix/darwin-stdenv/default.nix) adds GNU libiconv
@@ -208,6 +222,11 @@ The first comparison of Meson 1.10.2 reported a missing `test cases/python3`
 directory in a temporary output. Building the same recipe under a new
 output name reproduced the pinned tree hash with that directory present.
 The original recipe then passed both on its own and in the batch of six.
+
+On Arm the same check verified 46 trees and 12 patches. Nix recorded
+our recipes for 35 outputs, including the libc++ headers and LLVM
+23.1.7. We rebuilt the remaining 22 trees and one patch offline with
+the Arm tools. All 23 matched, including the sources for XNU and TAPI.
 
 ## 30 December 2026
 
