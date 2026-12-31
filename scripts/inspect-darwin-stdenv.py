@@ -368,35 +368,60 @@ def file_hash(path):
     return "sha256-" + base64.b64encode(digest.digest()).decode()
 
 
-def verify_store(graph, selected, checkpoint):
-    """Verify the seed derivations, including tools that left no runtime references."""
-    bundle = graph[Path(selected["bundle"]).name]
-    if checkpoint == "llvm":
-        compiler = bundle["env"]["llvm"]
-        (key,) = (k for k in inputs(bundle) if graph[k]["env"]["out"] == compiler)
-        nodes = closure(graph, key)
-    else:
-        nodes = closure(graph, selected["bundle"]) | closure(graph, selected["unpack"])
+def store_outputs(graph, roots):
+    """Follow each build input down to the requested output, such as lib or dev."""
+    wanted = {(key, "out") for key in roots}
+    for key in set().union(*(closure(graph, root) for root in roots)):
+        for dependency, request in graph[key]["inputs"]["drvs"].items():
+            check(not request["dynamicOutputs"], f"unexpected dynamic input to {key}")
+            wanted.update((Path(dependency).name, name) for name in request["outputs"])
 
     paths = {}
-    for key in sorted(nodes):
+    for key, name in sorted(wanted):
         drv = graph[key]
-        check(set(drv["outputs"]) == {"out"}, f"expected a single seed output: {key}")
-        path = drv["env"]["out"]
-        check(path not in paths, f"two seed recipes produce {path}")
-        paths[path] = key
+        path = drv["env"][name]
+        output = drv["outputs"][name]
+        if "hash" not in output:
+            check(str(STORE / output["path"]) == path, f"unexpected output path for {key}^{name}")
+        if path in paths:
+            # Different stages can unpack the same fixed source with different tools.
+            check(
+                "hash" in output and paths[path][1] == output, f"conflicting producers for {path}"
+            )
+        paths[path] = key, output
+    return paths
+
+
+def checkpoint_roots(graph, plan, checkpoint):
+    selected = plan["selected"]
+    if checkpoint == "bundle":
+        return {Path(selected[name]).name for name in ("bundle", "unpack")}
+    if checkpoint == "llvm":
+        bundle = graph[Path(selected["bundle"]).name]
+        compiler = bundle["env"]["llvm"]
+        (key,) = (k for k in inputs(bundle) if graph[k]["env"]["out"] == compiler)
+        return {key}
+    name = "stdenv-darwin" if checkpoint == "final" else f"bootstrap-{checkpoint}-stdenv-darwin"
+    (stage,) = (s for s in plan["experiment"] if s["name"] == name)
+    return {Path(stage["drvPath"]).name}
+
+
+def verify_store(graph, plan, checkpoint):
+    """Include tools that the installed stdenv no longer references."""
+    paths = store_outputs(graph, checkpoint_roots(graph, plan, checkpoint))
     missing = [p for p in paths if not Path(p).exists()]
     check(not missing, f"missing build outputs ({len(missing)}): {missing[:5]}")
     info = nix("path-info", "--json", "--json-format", "1", *paths)
     fixed = 0
-    for path, key in paths.items():
-        output = graph[key]["outputs"]["out"]
+    local = set()
+    for path, (key, output) in paths.items():
         # A builder can create its output directory before Nix registers it.
         record = info.get(path)
         check(record is not None, f"unregistered build output: {path}")
         if "hash" not in output:
             check(record["deriver"] == str(STORE / key), f"wrong builder for {path}")
             check(record["ultimate"], f"no local build recorded for {path}")
+            local.add(key)
             continue
 
         # Two recipes can fetch the same fixed output. Compare its bytes
@@ -414,7 +439,12 @@ def verify_store(graph, selected, checkpoint):
         ["nix", "store", "verify", "--offline", "--option", "substitute", "false", *paths],
         check=True,
     )
-    return {"through": checkpoint, "localBuilds": len(paths) - fixed, "fixedOutputs": fixed}
+    return {
+        "through": checkpoint,
+        "localBuilds": len(local),
+        "localOutputs": len(paths) - fixed,
+        "fixedOutputs": fixed,
+    }
 
 
 def inspect_archives(bundle, tools, lib, archives):
@@ -560,8 +590,8 @@ if __name__ == "__main__":
     )
     parser.add_argument(
         "--verify-store",
-        choices=("llvm", "bundle"),
-        help="verify all stored inputs through LLVM or through the bundle and unpacker",
+        choices=("llvm", "bundle", "stage1", "stage-xclang", "stage2", "stage3", "stage4", "final"),
+        help="verify the build inputs through a compiler, the bootstrap files or a Darwin stdenv",
     )
     parser.add_argument(
         "--installed", action="store_true", help="also verify the built payload and stage 1 program"
@@ -579,8 +609,10 @@ if __name__ == "__main__":
             result["timedCheckpoints"] = len(plan["checkpoints"])
             result["stage1Check"] = plan["stage1Check"]
         if args.verify_store:
-            result["store"] = verify_store(experiment, plan["selected"], args.verify_store)
-            result["validation"] = "Evaluated the seven stages and verified the stored seed inputs."
+            result["store"] = verify_store(experiment, plan, args.verify_store)
+            result["validation"] = (
+                "Evaluated the seven stages and verified the requested build inputs."
+            )
         if args.installed:
             bundle = experiment[Path(plan["selected"]["bundle"]).name]["env"]
             answer = Path(plan["stage1Check"]) / "bin/answer"

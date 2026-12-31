@@ -107,13 +107,13 @@ build_seed bootstrap-unpack
 scripts/inspect-darwin-stdenv.py --system "$system" --verify-store bundle
 build_seed stage1-stdenv
 build_seed stage1-check
-scripts/inspect-darwin-stdenv.py --system "$system" --installed
+scripts/inspect-darwin-stdenv.py --system "$system" --verify-store stage1 --installed
 build_seed stage1-hello
 build_seed stage-xclang-stdenv
 build_seed stage2-check
 build_seed darwin-stdenv
 build_seed darwin-check
-scripts/inspect-darwin-stdenv.py --system "$system" --final
+scripts/inspect-darwin-stdenv.py --system "$system" --verify-store final --final
 ```
 
 Each build includes its prerequisites. Stage xclang prepares the tools
@@ -132,6 +132,15 @@ Two fetchers may have supplied the same fixed output. In that case the
 bytes must still match the selected hash. Finally, `nix store verify`
 checks the contents of every output against the database. This check
 relies on the local Nix installation and its records.
+
+The distinction matters for the final compiler. `--verify-store final`
+follows the inputs used to build it, all the way back to hex0. For a
+package with several outputs it checks those the recipe requested.
+For example, a linker may need LLVM's libraries without its Python
+modules. Two stages that unpack the same fixed source must agree on
+its hash and how to compute it. `--final` follows the references that
+remain in the installed stdenv. That smaller set must exclude the
+bootstrap tools.
 
 The [same program](check.nix) exercises the stage 1, stage 2 and
 final compilers. An archive holds two objects. A C function uses
