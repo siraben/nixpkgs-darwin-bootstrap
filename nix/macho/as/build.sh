@@ -1,20 +1,6 @@
 # shellcheck shell=bash
 : "${out:?}" "${compat:?}" "${version:?}"
 
-# Apple uses #import to read a header just once. TinyCC understands
-# #pragma once and #include. Two of these headers have no include guard.
-for header in as/{app,as,atof-ieee,expr,flonum,frags,md,read,struc-symbol,symbols}.h; do
-    sed 's/^#import /#include /' "$header" > header.new
-    mv header.new "$header"
-done
-for header in as/{bignum,relax}.h; do
-    {
-        echo '#pragma once'
-        cat "$header"
-    } > header.new
-    mv header.new "$header"
-done
-
 # Match the as-x86_64 target in cctools.xcodeproj. Link just the needed
 # libstuff modules. The bootstrap driver signs the result before use.
 mkdir -p "$out/bin"

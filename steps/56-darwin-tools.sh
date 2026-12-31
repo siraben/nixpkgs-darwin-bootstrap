@@ -19,7 +19,7 @@ build_assembler() {
     tar xf "$1" "$src/as" "$src/include" "$src/libstuff"
     cd "$src"
     as="$ROOT/nix/macho/as"
-    for patch in seed deployment opcodes; do
+    for patch in seed deployment opcodes headers; do
         boot-patch -p1 < "$as/$patch.patch"
     done
     compat="$as/include" version="$version" /bin/bash -eu "$as/build.sh"
