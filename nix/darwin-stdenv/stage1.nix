@@ -58,12 +58,7 @@ in
   );
 
   perl = buildPerl.overrideAttrs (old: {
-    # Configure creates helper scripts before parsing -Dsh.
-    postPatch = (old.postPatch or "") + ''
-      substituteInPlace Configure \
-        --replace-fail "xxx='/bin/sh'" 'xxx="$CONFIG_SHELL"' \
-        --replace-fail "xcat=/bin/cat" "xcat='$(type -P cat)'"
-    '';
+    patches = (old.patches or [ ]) ++ [ ./perl-configure.patch ];
     # The strip hook starts a process for every file in lib.
     preFixup = (old.preFixup or "") + ''
       stripExclude+=('*.pm' '*.pl' '*.pod' '*.h')

@@ -103,8 +103,8 @@ let
         headers=${seed-apple-sdk.sdkroot}/usr/include
         test -f "$headers/sys/_types/_size_t.h"
         mkdir -p "$out/include/malloc"
-        substitute "$headers/malloc/_malloc.h" "$out/include/malloc/_malloc.h" \
-            --replace-fail '#if __has_include(<sys/_types/_size_t.h>)' '#if 1'
+        cat "$headers/malloc/_malloc.h" > "$out/include/malloc/_malloc.h"
+        ${stage1.seed.tools}/bin/boot-patch -d "$out/include" -p1 ${./malloc-size-t.patch}
         echo "-isystem $out/include -isystem $headers" >> "$out/nix-support/libc-cflags"
       '';
     }

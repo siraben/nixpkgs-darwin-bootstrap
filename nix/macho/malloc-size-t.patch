@@ -1,0 +1,14 @@
+GCC 4.6 predates __has_include. The wrapper checks that the
+Darwin SDK has the first header before applying this patch.
+
+--- a/malloc/_malloc.h
++++ b/malloc/_malloc.h
+@@ -32,7 +32,7 @@
+ 
+ #include <Availability.h>
+ #include <sys/cdefs.h>
+-#if __has_include(<sys/_types/_size_t.h>)
++#if 1
+ #include <sys/_types/_size_t.h>
+ #elif __has_include(<_liblibc/_size_t.h>)
+ #include <_liblibc/_size_t.h>

@@ -1,0 +1,24 @@
+Configure writes helper scripts before it processes -Dsh.
+Use the build shell and find cat on its PATH from the start.
+
+--- a/Configure
++++ b/Configure
+@@ -1530,7 +1530,7 @@
+ '')
+ 	case "$SYSTYPE" in
+ 	*bsd*|sys5*) xxx="/$SYSTYPE/bin/sh";;
+-	*) xxx='/bin/sh';;
++	*) xxx="$CONFIG_SHELL";;
+ 	esac
+ 	if test -f "$xxx"; then
+ 		sh="$xxx"
+@@ -1578,8 +1578,7 @@
+ if `$sh -c '#' >/dev/null 2>&1`; then
+ 	shsharp=true
+ 	spitshell=cat
+-	xcat=/bin/cat
+-	test -f $xcat$_exe || xcat=/usr/bin/cat
++	xcat=`command -v cat`
+ 	if test ! -f $xcat$_exe; then
+ 		for p in `echo $PATH | sed -e "s/$p_/ /g"` $paths; do
+ 			if test -f $p/cat$_exe; then
