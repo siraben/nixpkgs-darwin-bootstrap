@@ -73,6 +73,7 @@ PACKAGE_FILES = {
         "script": ("nix/file-tools/build.sh",),
         "ustar": ("nix/file-tools/ustar.patch",),
         "pax": ("nix/file-tools/pax.patch",),
+        "groupLookup": ("nix/file-tools/group.patch",),
     },
     BYACC: {"script": ("nix/byacc/build.sh",)},
     BASH: {
