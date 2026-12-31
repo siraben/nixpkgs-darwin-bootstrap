@@ -3,8 +3,6 @@
 [Verified checkpoints](docs/STATUS.md) and [the trust policy](scripts/trust-policy.tsv)
 describe the current boundaries.
 
-- Repeat the signed shell build after the runtime and padding changes.
-  Check the GCC 10 link map and compare [step timings](docs/PERFORMANCE.md).
 - Trace the remaining [host utilities](nix/stage0/host-tools.nix) back
   to the first step that needs each one.
 - Verify both [Darwin handoffs](nix/darwin-stdenv/README.md) from hex0

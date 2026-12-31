@@ -6,6 +6,21 @@ The [archive](HISTORY.md) covers runs through November.
 
 ## 31 December 2026
 
+### Moving the shell compiler
+
+At `74df275` all 59 steps passed in [50m 31s](PERFORMANCE.md#signed-builds-on-31-december-2026)
+with developer tools blocked. The guard counted 76 detached-signature
+lookups system-wide, with a peak of 29 in one minute. Other builds were
+running, so the timer excluded this run from its benchmark.
+
+The signed `xgcc` and `cc1` and the 120 objects in `libgcc.a` matched a
+separate build of the last four steps byte for byte. We copied the two
+programs, archive, headers and Darwin tools to a directory with spaces
+in its name. The driver found `stdio.h` under the new sysroot. Both
+[goal programs](../scripts/gcc10-goal-test.sh) returned 7 and the link
+map named the copied archive. The [verification record](verification/shell-2026-12-31.json)
+includes the source and output hashes.
+
 ### Rebuilding the Darwin ports
 
 The first compiler needs the Darwin sources before it can build a

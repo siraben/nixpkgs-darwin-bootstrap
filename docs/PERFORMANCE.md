@@ -37,7 +37,9 @@ The harness fixes the derivation paths before starting the clock.
 Temporary Nix roots keep the plan and completed stages available
 through garbage collection. Read `cache.tsv` alongside `stages.tsv`.
 A stage includes any missing prerequisites. A cached result measures
-reuse.
+reuse. To compare two runs, match the recipes in `plan.tsv` and the
+`nar_hashes` in `stages.tsv`. The `output_bytes` column measures disk
+blocks with `du`. It can change even for identical contents.
 
 For a store audit, set `NIX_KEEP_INPUTS=1`. Keeping a recipe alone can
 still let Nix collect a tool used only at build time. For example, GCC
@@ -315,7 +317,7 @@ Available Mach vouchers cannot be inferred from those counts.
 
 ## Signed builds on 31 December 2026
 
-The [three runs](verification/shell-2026-12-31.json) used the same M1 Pro
+The [five runs](verification/shell-2026-12-31.json) used the same M1 Pro
 as on 29 December. Each started with an empty target. The last column
 counts system-wide detached-signature lookups. Other builds were running,
 so these measurements locate expensive steps but cannot establish a speedup.
@@ -325,12 +327,18 @@ so these measurements locate expensive steps but cannot establish a speedup.
 | `344fc25` | 57 | 59m 16s | 353 s | 748 s | 1,765 s | 41 |
 | `7ce987e` | 57 | 59m 33s | 359 s | 671 s | 1,757 s | 28 |
 | `da0b97d` | 59 | 72m 22s | 667 s | 981 s | 1,671 s | 32 |
+| `ea3a5a1` | 59 | 64m 07s | 364 s | 751 s | 2,025 s | 32 |
+| `74df275` | 59 | 50m 31s | 186 s | 530 s | 1,720 s | 29 |
 
 The first two runs used two workers throughout and Apple's tools for
-the last step. The third blocked developer tools and used one worker
-for MesCC and GCC 4.6, two for GCC 10. Of the last 1,671 seconds,
-the compiler took 1,369, building the Darwin tools took 2 and compiling
-the arithmetic library took 300. All three passed the separate goal test.
+the last step. The last three blocked developer tools and built the same
+`libgcc.a` byte for byte. All five passed the separate goal test.
+
+For MesCC and GCC 4.6, the third run used one worker each, the fourth
+used two and the fifth used four and three respectively. GCC 10 used
+two workers in each case. In the last run, building the C compiler took
+1,392 s, the Darwin tools 2 s and the arithmetic library 326 s. Together
+these steps took 57% of the build.
 
 ## Checking for developer tool dependencies
 
@@ -339,6 +347,9 @@ Run this from a source checkout on macOS with `sandbox-exec` available.
 ```sh
 BOOT_DENY_XCODE=1 BOOT_JOBS=2 scripts/time-shell-e2e.sh
 ```
+
+To try the worker counts from the 50-minute run, also set
+`BOOT_MESCC_JOBS=4` and `BOOT_GCC46_JOBS=3`.
 
 The [profile](../scripts/no-xcode.sb) blocks the standard developer
 directories, SDKs and the command-line shims for tools such as `clang`,
