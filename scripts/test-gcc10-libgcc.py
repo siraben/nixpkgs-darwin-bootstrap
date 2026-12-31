@@ -19,9 +19,9 @@ class LibgccTests(unittest.TestCase):
             gcc.mkdir(parents=True)
             libgcc.mkdir(parents=True)
             tools = target / "darwin-tools/bin"
-            tools.mkdir(parents=True)
-            for tool in ("as", "ld", "nm"):
-                (tools / tool).touch(mode=0o755)
+            for tool in (target / "gcc46-cxx/bin/g++", tools / "as", tools / "ld", tools / "nm"):
+                tool.parent.mkdir(parents=True, exist_ok=True)
+                tool.touch(mode=0o755)
             (gcc / "libgcc.a").write_bytes(b"previous installed archive")
             (libgcc / "libgcc.a").write_bytes(b"stale incomplete archive")
             make = target / "bin/make"
