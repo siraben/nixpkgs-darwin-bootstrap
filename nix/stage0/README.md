@@ -71,6 +71,25 @@ such permission. Bash and GCC 4.6 both ask for sort during configuration
 on separate branches. A declaration shows what a builder can access.
 It cannot tell which commands actually ran.
 
+To observe a search along `PATH`, rebuild just the stages of interest
+with [tracing](trace.nix). Their inputs come from the ordinary graph.
+
+```sh
+log=$(mktemp -d)
+scripts/guard-build.py --report "$log/trace.tsv" -- \
+    scripts/nix-stage0.sh --trace tools mes --no-link --max-jobs 1
+```
+
+The [wrappers](trace.sh) sit after the tools built from source and before
+`/usr/bin` and `/bin`. Each reports its first use in that stage. For
+example, `host dd 02-hex1.sh` records a call to Apple's `dd` while building
+hex1. `host mkdir builder` records a call outside the numbered steps.
+Use `nix log` on the printed store path to read a cached run.
+
+This records searches for the declared utilities. An absolute path, a
+shell builtin or a program that resets `PATH` can bypass the wrappers.
+Keep the original permissions audit alongside the trace.
+
 ## Apple silicon
 
 ```sh
