@@ -270,6 +270,14 @@ signing options still take priority. Each ld64 build checks its own
 load commands and those of a freshly linked program before the next
 stage uses it. Keep the guard enabled for the whole build.
 
+Many configure tests reuse one name, `conftest`, for different programs.
+An Arm program linked under Rosetta once passed signature verification
+but failed at launch with an invalid code page. A byte-for-byte copy
+ran. To avoid mapping the executable while signing it, [LLD](../native/atomic-output.patch)
+finishes the image in memory, writes it to a new file and renames it
+over the old one. An open descriptor still reads the old bytes. The
+next launch gets the new program.
+
 When Nixpkgs builds ld64 it requests a 32 MiB main thread stack.
 The [first linker](../native/stack-size.patch) checks the size against
 the target page size and writes it into `LC_MAIN`. Inspect that field
