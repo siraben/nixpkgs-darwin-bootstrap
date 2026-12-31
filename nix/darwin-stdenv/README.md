@@ -141,6 +141,13 @@ bytes must still match the selected hash. Finally, `nix store verify`
 checks the contents of every output against the database. This check
 relies on the local Nix installation and its records.
 
+With `--timing`, you can name a step from that run. For example, pass
+`--verify-store seed-gcc10` while the first Clang is building. The audit
+matches the saved plan against the checkout before checking the store.
+Clients such as `seed-stage1-check` and `seed-darwin-hello` have their own
+build inputs. The audit checks that each client requests the expected
+stdenv and follows the client's dependencies too.
+
 The distinction matters for the final compiler. `--verify-store final`
 follows the inputs used to build it, all the way back to hex0. For a
 package with several outputs it checks those the recipe requested.

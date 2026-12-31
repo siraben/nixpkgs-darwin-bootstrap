@@ -3,9 +3,11 @@
 import runpy
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 SCRIPT = Path(__file__).parents[1] / "scripts/inspect-darwin-stdenv.py"
-store_outputs = runpy.run_path(str(SCRIPT))["store_outputs"]
+audit = runpy.run_path(str(SCRIPT))
+store_outputs = audit["store_outputs"]
 
 
 def recipe(outputs, **inputs):
@@ -19,6 +21,22 @@ def recipe(outputs, **inputs):
 
 
 class StoreTests(unittest.TestCase):
+    def test_timed_client_must_use_the_selected_stdenv(self):
+        plan = {
+            "experiment": [{"name": "stdenv-darwin", "drvPath": "final"}],
+            "selected": {},
+            "checkpoints": {"seed-darwin-hello": "hello", "other": "unrelated"},
+        }
+        timed = audit["timed_inputs"]
+        client = {"hello": recipe({"out": "hello"}, final=["out"])}
+        with patch.dict(timed.__globals__, derivations=lambda root: client):
+            self.assertEqual(timed({}, plan, "seed-darwin-hello"), (client, {"hello"}))
+            client["hello"] = recipe({"out": "hello"}, stock=["out"])
+            with self.assertRaisesRegex(ValueError, "bypasses"):
+                timed({}, plan, "seed-darwin-hello")
+        with self.assertRaisesRegex(ValueError, "outside"):
+            timed({}, plan, "other")
+
     def test_follow_only_requested_outputs(self):
         graph = {
             "driver": recipe({"out": "cc"}, clang=["out"], llvm=["dev"]),

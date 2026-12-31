@@ -22,8 +22,8 @@ def nix(*args):
     return json.loads(subprocess.check_output(["nix", *args, *flags], cwd=ROOT))
 
 
-def graph(stages):
-    result = nix("derivation", "show", "--recursive", stages[0]["drvPath"])
+def derivations(root):
+    result = nix("derivation", "show", "--recursive", root)
     return {Path(key).name: drv for key, drv in result["derivations"].items()}
 
 
@@ -402,13 +402,41 @@ def checkpoint_roots(graph, plan, checkpoint):
         (key,) = (k for k in inputs(bundle) if graph[k]["env"]["out"] == compiler)
         return {key}
     name = "stdenv-darwin" if checkpoint == "final" else f"bootstrap-{checkpoint}-stdenv-darwin"
-    (stage,) = (s for s in plan["experiment"] if s["name"] == name)
-    return {Path(stage["drvPath"]).name}
+    for stage in plan["experiment"]:
+        if stage["name"] == name:
+            return {Path(stage["drvPath"]).name}
+    raise ValueError(f"unknown checkpoint {checkpoint!r}. Use --timing for a named build step")
+
+
+def timed_inputs(graph, plan, name):
+    """The timing plan has already been matched against the flake."""
+    drv = plan["checkpoints"][name]
+    root = Path(drv).name
+    # Test programs consume a stdenv. They are absent from its inputs.
+    # Check the edge to the right compiler before following their own graph.
+    clients = {
+        "seed-stage1-check": "stage1",
+        "seed-stage1-hello": "stage1",
+        "seed-stage2-check": "stage2",
+        "seed-darwin-check": "final",
+        "seed-darwin-hello": "final",
+    }
+    if name in clients:
+        expected = checkpoint_roots(graph, plan, clients[name])
+        graph = derivations(drv)
+        check(expected <= inputs(graph[root]), f"{name} bypasses its Darwin stdenv")
+    else:
+        check(root in graph, f"{name} is outside the Darwin bootstrap")
+    return graph, {root}
 
 
 def verify_store(graph, plan, checkpoint):
     """Include tools that the installed stdenv no longer references."""
-    paths = store_outputs(graph, checkpoint_roots(graph, plan, checkpoint))
+    if checkpoint in plan.get("checkpoints", {}):
+        graph, roots = timed_inputs(graph, plan, checkpoint)
+    else:
+        roots = checkpoint_roots(graph, plan, checkpoint)
+    paths = store_outputs(graph, roots)
     missing = [p for p in paths if not Path(p).exists()]
     check(not missing, f"missing build outputs ({len(missing)}): {missing[:5]}")
     info = nix("path-info", "--json", "--json-format", "1", *paths)
@@ -590,8 +618,9 @@ if __name__ == "__main__":
     )
     parser.add_argument(
         "--verify-store",
-        choices=("llvm", "bundle", "stage1", "stage-xclang", "stage2", "stage3", "stage4", "final"),
-        help="verify the build inputs through a compiler, the bootstrap files or a Darwin stdenv",
+        metavar="STEP",
+        help="verify inputs through llvm, bundle, stage1, stage-xclang, stage2, stage3, stage4, "
+        "final or a step from --timing",
     )
     parser.add_argument(
         "--installed", action="store_true", help="also verify the built payload and stage 1 program"
@@ -603,8 +632,9 @@ if __name__ == "__main__":
     system = args.system
     try:
         plan = seed_plan(system, args.timing)
-        experiment = graph(plan["experiment"])
-        result = compare(plan, graph(plan["stock"]), experiment, system)
+        experiment = derivations(plan["experiment"][0]["drvPath"])
+        stock = derivations(plan["stock"][0]["drvPath"])
+        result = compare(plan, stock, experiment, system)
         if args.timing:
             result["timedCheckpoints"] = len(plan["checkpoints"])
             result["stage1Check"] = plan["stage1Check"]
