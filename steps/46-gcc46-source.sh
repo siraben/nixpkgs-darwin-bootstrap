@@ -7,8 +7,9 @@ set -eu
 
 work="$TARGET/work/gcc46-source"
 out="$TARGET/gcc46-darwin-bootstrap-src"
-headers="$TARGET/tcc-darwin-cc-root/include/tcc-darwin-bootstrap"
-test -d "$headers"
+# Nix links this tree into the current output. Record its stable input
+# path so a comparison build can use a different temporary directory.
+headers=$(cd "$TARGET/tcc-darwin-cc-root/include/tcc-darwin-bootstrap" && pwd -P)
 
 rm -rf "$work"
 mkdir -p "$work"

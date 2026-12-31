@@ -1,12 +1,11 @@
 #!/bin/sh
-# Run in the retained work directory. The caller supplies CC, MAKE and
-# the archive tools. All tool paths must survive later libgcc builds.
+# Run in the work directory. The caller supplies the compiler and
+# archive tools, then installs the files needed outside this build.
 set -eu
-out=$1
-headers=$2
-fixtures=$3
-jobs=$4
-share="$out/share/darwin-bootstrap"
+headers=$1
+fixtures=$2
+jobs=$3
+logs=$PWD
 case "$jobs" in
     '' | 0 | *[!0-9]*)
         echo "invalid GCC build parallelism: $jobs" >&2
@@ -16,7 +15,9 @@ esac
 
 export LC_ALL=C LANG=C MACOSX_DEPLOYMENT_TARGET=10.6
 export CC_FOR_BUILD="$CC" CXX="$CC" CPP="$CC -E" CXXCPP="$CC -E"
-export CFLAGS=-g CFLAGS_FOR_BUILD=-g
+# Debug records include the build directory in the objects that GCC
+# hashes to identify compatible precompiled headers.
+export CFLAGS='' CFLAGS_FOR_BUILD=''
 export ac_cv_have_decl_getrlimit=no ac_cv_have_decl_setrlimit=no
 export ac_cv_func_getrlimit=no ac_cv_func_setrlimit=no
 mkdir -p "$TCC_DARWIN_CACHE_DIR" build/gcc
@@ -45,13 +46,14 @@ for d in mpfr mpc; do
     install -m644 "$fixtures/all-gcc-mpfr-config.cache" "$d/config.cache"
 done
 
-# GCC 4.6 still implements both front ends in C. Building them together
-# gives them the same backend, generated tables and configuration.
-# The bootstrap headers do not expose pthreads. Let GCC select the
-# same thread model for itself, libgcc and libstdc++.
+# Both front ends share the backend, generated tables and single-thread
+# configuration. The bootstrap headers do not expose pthreads.
+#
+# Callers supply -B and -nostdinc. A fixed prefix keeps the temporary
+# output name out of the signed programs and front end checksums.
 echo "== configuring GCC 4.6 (C and C++) =="
 if ! ../src/configure \
-    --prefix="$out" \
+    --prefix=/darwin-bootstrap \
     --build=x86_64-apple-darwin \
     --host=x86_64-apple-darwin \
     --target=x86_64-apple-darwin \
@@ -59,8 +61,8 @@ if ! ../src/configure \
     --disable-bootstrap --disable-shared --disable-multilib --disable-nls \
     --disable-plugin --disable-lto \
     --enable-languages=c,c++ --disable-threads MAKEINFO=true \
-    > "$share/configure.stdout" 2> "$share/configure.stderr"; then
-    tail -n 30 "$share/configure.stdout" "$share/configure.stderr" >&2
+    > "$logs/configure.stdout" 2> "$logs/configure.stderr"; then
+    tail -n 30 "$logs/configure.stdout" "$logs/configure.stderr" >&2
     exit 1
 fi
 
@@ -76,8 +78,8 @@ echo "== building GCC 4.6 (C and C++) =="
 # fail if a GCC rule tries to regenerate a scanner from the release.
 if ! "$MAKE" -j"$jobs" all-gcc MAKEINFO=true LEX=: FLEX=false \
     CPP="$CPP" AR="$AR" NM="$NM" RANLIB="$RANLIB" STRIP="$STRIP" LIPO="$LIPO" OTOOL="$OTOOL" \
-    > "$share/make-all-gcc.stdout" 2> "$share/make-all-gcc.stderr"; then
-    tail -n 30 "$share/make-all-gcc.stdout" "$share/make-all-gcc.stderr" >&2
+    > "$logs/make-all-gcc.stdout" 2> "$logs/make-all-gcc.stderr"; then
+    tail -n 30 "$logs/make-all-gcc.stdout" "$logs/make-all-gcc.stderr" >&2
     exit 1
 fi
 
@@ -92,19 +94,18 @@ test -x gcc/g++
 # GCC uses gthr-single.h directly when HAVE_GTHR_DEFAULT is absent.
 grep -Fxq 'GCC_THREAD_FILE=single' gcc/Makefile
 test ! -e gcc/gthr-default.h
-./gcc/g++ -v > "$share/gxx-version.log" 2>&1
-grep -Fxq 'Thread model: single' "$share/gxx-version.log"
-./gcc/xgcc -B"$PWD/gcc/" --version > "$share/xgcc-version.stdout"
+./gcc/g++ -v > "$logs/gxx-version.log" 2>&1
+grep -Fxq 'Thread model: single' "$logs/gxx-version.log"
+./gcc/xgcc -B"$PWD/gcc/" --version > "$logs/xgcc-version.stdout"
 # The installed driver must also work outside the build environment.
 (
     unset MACOSX_DEPLOYMENT_TARGET
     ./gcc/xgcc -B"$PWD/gcc/" --version > xgcc-default-version.stdout
 )
-cmp "$share/xgcc-version.stdout" xgcc-default-version.stdout
+cmp "$logs/xgcc-version.stdout" xgcc-default-version.stdout
 cp "$fixtures/all-gcc-xgcc-smoke.c" xgcc-smoke.c
 ./gcc/xgcc -B"$PWD/gcc/" -nostdinc -S xgcc-smoke.c -o xgcc-smoke.s
 test -s xgcc-smoke.s
 ./gcc/g++ -B"$PWD/gcc/" -nostdinc -x c++ -S xgcc-smoke.c -o gxx-smoke.s
 test -s gxx-smoke.s
-cp gcc/xgcc "$out/bin/xgcc"
-cat "$share/xgcc-version.stdout"
+cat "$logs/xgcc-version.stdout"
