@@ -11,6 +11,30 @@ from the pinned upstream revisions. Each file passed its SHA-256 check.
 Applying the patches again reproduced the checked-in sources byte for
 byte. The next M2-Planet was built from that result.
 
+### Comparing the shell and Nix compilers
+
+With the shell at `74df275` and Nix at `bc4f80e`, all 33 entries in
+the TinyCC tool directory and the generated `tcc.M1` matched byte for
+byte. The [GCC 4.6 drivers](../scripts/build-gcc46.sh) used to record
+the build directory in their configure command. After removing an unused
+sysroot option, `xgcc`, `g++`, `cc1` and `cc1plus` were identical across
+the two builds. All four signatures verified in each build.
+
+Of 643 files retained for GCC, four differed. A disabled linker plugin
+had different settings in `auto-host.h` and `collect2.o`. The generated
+`stdio.h` comment and `libgcc.mvars` flags named different directories.
+The shell then built ELF runtime objects and Nix built Mach-O objects.
+
+### Using the Nixpkgs wrappers
+
+At `920b1f2` the [wrapper test](../nix/macho/native-stdenv.nix) compiled
+a file with spaces in its name through a response file. The wrapped
+linker produced a program that returned 42. [GNU Which](../nix/macho/which.nix)
+found the wrapped `cc` and itself on a two-directory search path.
+Both executables passed signature checks and linked only to libSystem.
+Nix verified 52 locally built outputs and 57 fixed outputs for this test
+and its prerequisites.
+
 ### Compiling and linking without the developer tools
 
 At `da0b97d`, the [restricted shell build](PERFORMANCE.md#checking-for-developer-tool-dependencies)
