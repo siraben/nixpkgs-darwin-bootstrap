@@ -139,10 +139,11 @@ Clang builds its own generators as well. This lets the bootstrap skip
 a separate TableGen build. The final Nixpkgs package set still provides
 the full TableGen package, including `mlir-tblgen`.
 
-Run the optional `--verify-store` checks while the intermediate outputs
-are still available. The compiler can run after Nix has collected its
-build tools. Auditing its construction also needs those tools and the
-source archives. For each ordinary build, the local Nix database must
+The optional `--verify-store` checks need the build tools and source
+archives even after the compiler can run on its own. For a
+[timed run](../../docs/PERFORMANCE.md#measuring-the-nixpkgs-handoff),
+set `NIX_KEEP_INPUTS=1` to keep them until the audit is complete.
+For each ordinary build, the local Nix database must
 record the expected derivation and mark the result as locally trusted.
 Two fetchers may have supplied the same fixed output. In that case the
 bytes must still match the selected hash. Finally, `nix store verify`

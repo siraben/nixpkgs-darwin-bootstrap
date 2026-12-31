@@ -18,6 +18,7 @@ NIX_MAX_JOBS="${NIX_MAX_JOBS:-1}"
 NIX_CORES="${NIX_CORES:-4}"
 NIX_PRINT_BUILD_LOGS="${NIX_PRINT_BUILD_LOGS:-0}"
 NIX_BUILD_TIMINGS="${NIX_BUILD_TIMINGS:-0}"
+NIX_KEEP_INPUTS="${NIX_KEEP_INPUTS:-0}"
 
 case "$MODE" in
     build | fresh | rebuild) ;;
@@ -27,10 +28,10 @@ case "$MODE" in
         ;;
 esac
 
-case "$NIX_PRINT_BUILD_LOGS:$NIX_BUILD_TIMINGS" in
-    [01]:[01]) ;;
+case "$NIX_PRINT_BUILD_LOGS:$NIX_BUILD_TIMINGS:$NIX_KEEP_INPUTS" in
+    [01]:[01]:[01]) ;;
     *)
-        echo "NIX_PRINT_BUILD_LOGS and NIX_BUILD_TIMINGS must be 0 or 1" >&2
+        echo "NIX_PRINT_BUILD_LOGS, NIX_BUILD_TIMINGS and NIX_KEEP_INPUTS must be 0 or 1" >&2
         exit 2
         ;;
 esac
@@ -85,6 +86,7 @@ benchmark_guard /bin/sh
     echo "nix_cores=$NIX_CORES"
     echo "print_build_logs=$NIX_PRINT_BUILD_LOGS"
     echo "build_timings=$NIX_BUILD_TIMINGS"
+    echo "keep_inputs=$NIX_KEEP_INPUTS"
     echo "active_power_mode=$(benchmark_power_mode)"
     echo "required_power_mode=${BENCHMARK_REQUIRED_POWER_MODE:-unlocked}"
     pmset -g therm 2> /dev/null | sed 's/^/thermal_/' || true
@@ -197,17 +199,45 @@ stop_progress() {
     fi
 }
 
-# A long build can outlive a garbage collection. A plain .drv path
-# keeps the recipe alive. The ^* below requests its outputs only when
-# their turn comes. Drop both sets of links when the timer exits.
+# A plain .drv path keeps a recipe alive. The ^* below requests its
+# outputs only when their turn comes.
 roots=$(mktemp -d "$LOGDIR/roots.XXXXXXXX")
-trap 'stop_progress; benchmark_stop_monitor; rm -r "$roots"' EXIT
+cleanup() {
+    stop_progress
+    benchmark_stop_monitor
+    if [ "$NIX_KEEP_INPUTS" = 0 ]; then rm -r "$roots"; fi
+}
+trap cleanup EXIT
 trap 'exit 130' HUP INT TERM
-set -- nix build --offline --max-jobs 0 --out-link "$roots/plan"
+set --
 while read -r stage drv; do
     set -- "$@" "$drv"
 done < "$LOGDIR/plan.tsv"
-"$@"
+nix build --offline --max-jobs 0 --out-link "$roots/plan" "$@"
+
+# A collector can keep a recipe but discard a build-only input such as
+# yacc. For a later store audit, root the cached outputs before we start
+# and each new set after its stage. Never build anything to keep it.
+keep_inputs() (
+    group=$1
+    shift
+    nix-store --query --requisites --include-outputs "$@" > "$roots/available"
+    awk 'NR == FNR { held[$0] = 1; next } !($0 in held)' \
+        "$roots/held" "$roots/available" > "$roots/new"
+    test -s "$roots/new" || exit 0
+    set --
+    while IFS= read -r item; do
+        set -- "$@" "$item"
+    done < "$roots/new"
+    nix build --offline --max-jobs 0 --out-link "$roots/$group" "$@"
+    cat "$roots/new" >> "$roots/held"
+)
+if [ "$NIX_KEEP_INPUTS" = 1 ]; then
+    echo "input_roots=$roots" >> "$LOGDIR/hardware.txt"
+    echo "keeping build inputs in $roots"
+    nix-store --query --requisites "$@" > "$roots/held"
+    keep_inputs cached "$@"
+fi
 
 # Record cache state before any work. Never delete another build's inputs,
 # outputs or derivations to obtain a cold compiler chain.
@@ -323,6 +353,7 @@ EOF
         tail -n 80 "$log" >&2 || true
         exit "$rc"
     fi
+    if [ "$NIX_KEEP_INPUTS" = 1 ]; then keep_inputs "inputs-$index" "$drv"; fi
 done < "$LOGDIR/plan.tsv"
 
 total_end_ns="$(date +%s%N)"

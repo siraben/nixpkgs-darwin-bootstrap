@@ -35,9 +35,17 @@ SYSTEM=aarch64-darwin MODE=build NIX_MAX_JOBS=1 NIX_CORES=4 \
 
 The harness fixes the derivation paths before starting the clock.
 Temporary Nix roots keep the plan and completed stages available
-through garbage collection. The timer removes the links when it exits.
-Read `cache.tsv` alongside `stages.tsv`. A stage includes any missing
-prerequisites. A cached result measures reuse.
+through garbage collection. Read `cache.tsv` alongside `stages.tsv`.
+A stage includes any missing prerequisites. A cached result measures
+reuse.
+
+For a store audit, set `NIX_KEEP_INPUTS=1`. Keeping a recipe alone can
+still let Nix collect a tool used only at build time. For example, GCC
+can run after yacc has gone. The timer keeps available inputs at startup
+and adds new outputs after each successful stage, outside its individual
+timing. This takes extra disk space. Remove the directory named by
+`input_roots` in `hardware.txt` after the audit. By default the timer
+removes its links on exit.
 
 To find the slow packages inside a stage, set `NIX_BUILD_TIMINGS=1`.
 The timer follows Nix build events and writes a `*.log.builds.tsv`
