@@ -23,6 +23,15 @@ let
     uname
   ];
   binPath = packages: builtins.concatStringsSep ":" (map (tool: "${tool}/bin") packages);
+  # Python and CMake unpack their own archives. LLVM comes from the
+  # already patched tree shared with compiler-rt and the C++ runtimes.
+  patchSource = ''
+    patch_source() {
+        for file in $patches; do
+            ${stage1.seed.tools}/bin/boot-patch -d "$1" -p1 "$file"
+        done
+    }
+  '';
   build =
     {
       pname,
@@ -44,11 +53,7 @@ let
         export CFLAGS="-O1 -g0" CXXFLAGS="-O0 -g0"
         export PATH="${binPath (extra ++ tools)}:$PATH"
         export MAKE="$(type -P make)"
-        patch_source() {
-            for file in $patches; do
-                ${stage1.seed.tools}/bin/boot-patch -d "$1" -p1 "$file"
-            done
-        }
+        ${if patches == [ ] then "" else patchSource}
         source ${script}
       '';
     };

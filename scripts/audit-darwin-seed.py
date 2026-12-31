@@ -63,6 +63,7 @@ ARM_PACKAGES = (
 )
 UNPACK = "darwin-seed-unpack"
 TOOLS = "bootstrap-tools"
+SEED_TOOLS = "darwin-stage0-tools"
 STAGE0 = "bootstrap-stage0-stdenv-darwin"
 STAGE1 = "bootstrap-stage1-stdenv-darwin"
 ARM_SHELL = "darwin-seed-build-shell-arm64-5.3.20"
@@ -225,37 +226,37 @@ EDGES = {
     },
     TOOLS: {UNPACK, "darwin-stage0-cc"},
     STAGE0: {TOOLS},
-    BZIP: {TOOLS, STAGE0, BZIP + ".tar.gz"},
+    BZIP: {TOOLS, STAGE0, SEED_TOOLS, BZIP + ".tar.gz"},
     COMPILER: {TOOLS, STAGE0},
     LOCALE: {TOOLS, STAGE0},
     STAGE1: {TOOLS, COMPILER, LOCALE},
     ARM_SHELL: {*INTEL_BUILD, *NATIVE_C, "bash-5.3.tar.gz", *seed["BASH_PATCHES"]},
     ARM_ENV: {ARM_SHELL, TOOLS, COMPILER, LOCALE},
     "expand-response-params": {TOOLS, STAGE1, seed["EXPAND"]},
-    ZLIB: {TOOLS, STAGE1, "darwin-stage0-tools", ZLIB + ".tar.gz"},
+    ZLIB: {TOOLS, STAGE1, SEED_TOOLS, ZLIB + ".tar.gz"},
     XZ: {TOOLS, STAGE1, "hex0-raw", XZ_SOURCE},
     XZ_MINI: {TOOLS, STAGE1, XZ_SOURCE},
-    EXTRA: {TOOLS, STAGE1, "darwin-stage0-tools", "coreutils-5.0.tar.gz"},
-    UNAME: {TOOLS, STAGE1, "darwin-stage0-tools", "coreutils-5.0.tar.gz"},
+    EXTRA: {TOOLS, STAGE1, SEED_TOOLS, "coreutils-5.0.tar.gz"},
+    UNAME: {TOOLS, STAGE1, SEED_TOOLS, "coreutils-5.0.tar.gz"},
     TAR: {
         TOOLS,
         STAGE1,
         seed["BYACC"],
         seed["FILE_TOOLS"],
-        "darwin-stage0-tools",
+        SEED_TOOLS,
         BZIP,
         XZ_UTILS,
         "tar-1.12.tar.gz",
     },
     XZ_UTILS: {TOOLS, STAGE1, XZ_MINI, "xz-5.8.4.tar.xz"},
-    JQ: {TOOLS, STAGE1, "jq-1.8.2.tar.gz"},
-    FIND: {TOOLS, STAGE1, "darwin-stage0-tools", "findutils-4.2.33.tar.gz"},
-    PATCH: {TOOLS, STAGE1, "darwin-stage0-tools", "patch-2.5.9.tar.gz"},
+    JQ: {TOOLS, STAGE1, SEED_TOOLS, "jq-1.8.2.tar.gz"},
+    FIND: {TOOLS, STAGE1, SEED_TOOLS, "findutils-4.2.33.tar.gz"},
+    PATCH: {TOOLS, STAGE1, SEED_TOOLS, "patch-2.5.9.tar.gz"},
     NATIVE_TOOLS: {TOOLS, STAGE1, EXTRA, FIND, UNAME, JQ, PATCH, TAR, BZIP, XZ_UTILS},
     BINTOOLS: {TOOLS, STAGE1, AS, LD, NM},
     WRAPPER_ENV: {TOOLS, NATIVE_TOOLS, LOCALE},
     LD_WRAPPER: {*WRAPPERS, BINTOOLS},
-    CC_WRAPPER: {*WRAPPERS, LD_WRAPPER, GCC46},
+    CC_WRAPPER: {*WRAPPERS, LD_WRAPPER, GCC46, SEED_TOOLS},
     NATIVE_ENV: {TOOLS, NATIVE_TOOLS, LOCALE, BINTOOLS, CC_WRAPPER},
     "darwin-seed-wrapper-check": {TOOLS, NATIVE_ENV, PREPARED},
     "which-2.23": {TOOLS, NATIVE_ENV, "which-2.23.tar.gz"},
@@ -279,12 +280,12 @@ EDGES = {
     ARM_RUNTIMES: {*ARM_BUILD, *CLANG, PYTHON, UNAME, ARM_COMPILER_RT},
     RUNTIMES: {*INTEL_BUILD, *CLANG, PYTHON, UNAME, COMPILER_RT},
     LLVM: {*NATIVE, CMAKE, PYTHON, LLVM_SOURCE},
-    LLVM_SOURCE: {TOOLS, STAGE1, "darwin-stage0-tools", LLVM_ARCHIVE},
-    CMAKE: {*NATIVE, "cmake-4.1.6.tar.gz"},
-    PYTHON: {*NATIVE, XZ_UTILS, "Python-3.11.18.tar.xz"},
+    LLVM_SOURCE: {TOOLS, STAGE1, SEED_TOOLS, LLVM_ARCHIVE},
+    CMAKE: {*NATIVE, SEED_TOOLS, "cmake-4.1.6.tar.gz"},
+    PYTHON: {*NATIVE, SEED_TOOLS, XZ_UTILS, "Python-3.11.18.tar.xz"},
     GCC10_SOURCE: {TOOLS, STAGE1, XZ_MINI, *GCC10_ARCHIVES},
     READER: {TOOLS, STAGE1, ZLIB, XZ},
-    AS: {TOOLS, STAGE1, "darwin-stage0-tools", CCTOOLS},
+    AS: {TOOLS, STAGE1, SEED_TOOLS, CCTOOLS},
     LD: {TOOLS, STAGE1},
     SIGN: {TOOLS, STAGE1},
     NM: {TOOLS, STAGE1, AS},
@@ -294,7 +295,7 @@ EDGES = {
         AS,
         LD,
         NM,
-        "darwin-stage0-tools",
+        SEED_TOOLS,
         "darwin-stage0-cc",
         "darwin-stage0-gcc46-frontends",
     },
@@ -306,15 +307,15 @@ EDGES = {
         NM,
         LIBGCC,
         PREPARED,
-        "darwin-stage0-tools",
+        SEED_TOOLS,
         "darwin-stage0-cc",
         "darwin-stage0-gcc46-frontends",
     },
-    GCC10: {TOOLS, STAGE1, AS, LD, NM, GCC46, GCC10_SOURCE, PREPARED, FIND, "darwin-stage0-tools"},
+    GCC10: {TOOLS, STAGE1, AS, LD, NM, GCC46, GCC10_SOURCE, PREPARED, FIND, SEED_TOOLS},
     SDK: {TOOLS, STAGE1, READER, INSTALLER},
-    PREPARED: {TOOLS, STAGE1, SDK, HEADERS, "darwin-stage0-tools"},
+    PREPARED: {TOOLS, STAGE1, SDK, HEADERS, SEED_TOOLS},
     CXX_HEADERS: {TOOLS, STAGE1, READER, CXX_INSTALLER},
-    ARM_CXX_HEADERS: {TOOLS, STAGE1, READER, ARM_CXX_INSTALLER, "darwin-stage0-tools"},
+    ARM_CXX_HEADERS: {TOOLS, STAGE1, READER, ARM_CXX_INSTALLER, SEED_TOOLS},
 }
 HOST = {
     "/bin/sh",
@@ -458,6 +459,14 @@ def audit(drvs):
             continue
         check(host <= HOST, f"{name} requests {sorted(host - HOST)}")
         hosts.update(host)
+        if SEED_TOOLS in parents:
+            patcher = out(SEED_TOOLS) + "/bin/boot-patch"
+            phases = ("buildCommand", "patchPhase", "postFixup", "BOOT_PATCH")
+            words = (word for key in phases for word in attrs.get(key, "").split())
+            check(
+                any(word.removeprefix("BOOT_PATCH=") == patcher for word in words),
+                f"{name} does not select the seed patcher",
+            )
         if name == GCC10:
             check_gcc_inputs(files)
             files = [source for source in files if not source.is_dir()]
