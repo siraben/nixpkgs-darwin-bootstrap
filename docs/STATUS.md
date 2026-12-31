@@ -134,14 +134,20 @@ in the load commands, the UUIDs and the signatures differed. All four
 signatures verified. Substituting a different archive or a different
 unwinder made the comparison fail.
 
-### Building GNU Hello with the first Intel Clang
+### Building GNU Hello with both seed compilers
 
 The [stage 1 recipe](../nix/darwin-stdenv/default.nix) adds GNU libiconv
-to the inputs of GNU Hello 2.12.3. The signed executable linked only
-to libiconv 1.19 and libSystem. The store audit through this package
-verified 96 local outputs from 94 builds and 79 fixed outputs.
+to the inputs of GNU Hello 2.12.3. Both signed executables linked only
+to libiconv 1.19 and libSystem. The [timings](PERFORMANCE.md#from-the-first-wrappers-to-gnu-hello)
+include the dependencies. The store audit followed each program back
+to the Intel seed.
 
-Five upstream tests passed. Two skipped. Darwin has no `/dev/full`,
+| Target | Local builds | Local outputs | Fixed outputs |
+| --- | ---: | ---: | ---: |
+| Intel | 94 | 96 | 79 |
+| Arm | 100 | 102 | 81 |
+
+On each target five upstream tests passed and two skipped. Darwin has no `/dev/full`,
 and `greeting-2` waits for a full moon. We checked both cases separately.
 With standard output open for reading only, Hello diagnosed the write
 error and exited with status 1. With an empty `PATH`, it printed the

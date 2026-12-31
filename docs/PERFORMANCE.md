@@ -131,15 +131,26 @@ It ran under Rosetta. The Arm TableGen programs it produced ran natively.
 Once the Arm shell and libraries were ready, the GNU tools could build
 alongside LLVM. They finished at 06:25, well before Clang.
 
-### From the Intel wrapper to GNU Hello
+### From the first wrappers to GNU Hello
 
-Starting with the verified stage 1 compiler at `920b1f2`, two Nix jobs
-with two cores each built 12 derivations in 1 h 7 min 14 s. Other builds
-shared the Mac. M4 (636 s), GMP (1,589 s), Coreutils (1,256 s) and
-Hello (304 s) have to build in that order. Perl took 1,266 s but
-finished before GMP. There was a 249 s gap between M4 and GMP while
-one job built GNU libiconv and the other built Perl. A third job could
-start GMP as soon as M4 finishes.
+At `920b1f2` each wrapper needed 12 more derivations to build GNU Hello.
+The four longest jobs on the critical path ran in the order shown.
+On both targets Perl finished before GMP. Other builds shared the Mac.
+
+| Step | Intel | Arm |
+| --- | ---: | ---: |
+| M4 | 636 s | 299 s |
+| GMP with C++ | 1,589 s | 301 s |
+| Coreutils | 1,256 s | 439 s |
+| GNU Hello and its tests | 304 s | 56 s |
+| Elapsed time for all 12 builds | 1 h 7 min 14 s | 18 min 18 s |
+
+On Intel, two jobs had two cores each. GMP had to wait 249 s after
+M4 finished while one job built GNU libiconv and the other built Perl.
+On Arm we gave two jobs four cores each and started a third job with
+three cores for zlib and libiconv. GMP started within a second of M4
+finishing. The times reflect differences in architecture, concurrency
+and package versions as well as scheduling.
 
 ### From hex0 to the Nix GCC 10 on 31 December 2026
 
@@ -365,7 +376,9 @@ The Intel pilot spent 3,076 s running 4,521 tests in 356 files for
 OpenSSL 3.6.5. The default `VERBOSE=y` makes the test harness ignore
 `HARNESS_JOBS`. Stage 1 now uses the Arm pin's settings on Intel too.
 The harness can run up to `NIX_BUILD_CORES` jobs and prints details
-on failure.
+on failure. On 31 December it reported `HARNESS_JOBS=2`. All 4,521
+tests passed in 1,404 s. The whole derivation took 3,772 s, including
+the build and installation. Both runs shared the Mac with other jobs.
 
 ### LLVM target selection on 30 December 2026
 
