@@ -3,10 +3,13 @@
 set -eu
 : "${src:?}" "${tools:?}" "${byacc:?}" "${coreutils:?}" "${releases:?}" "${out:?}"
 : "${ranlib:?}" "${converter:?}" "${compat:?}" "${grammar:?}" "${jobControl:?}"
-export PATH="$byacc/bin:$tools/bin:$coreutils/bin:/usr/bin:/bin" LC_ALL=C
-mkdir -p source build "$out/bin"
+: "${files:?}"
+export PATH="$byacc/bin:$tools/bin:$coreutils/bin:$files/bin:/usr/bin:/bin" LC_ALL=C
+mkdir -p build "$out/bin"
+gzip -dc "$src" > bash.tar
+tar xf bash.tar
+mv bash-5.3 source
 cd source
-tar -xf "$src" --strip-components=1
 
 # Apply the numbered releases in order. The first patcher can check all
 # the context once Gawk has translated the headers and change markers.
@@ -28,7 +31,7 @@ export CC="$tools/bin/tcc-darwin-cc" AR="$tools/bin/boot-ar" RANLIB="$ranlib"
 # for a host assembler, linker or strip program.
 export LD=false AS=false NM=false STRIP=false
 export CC_FOR_BUILD="$CC" CPP="$CC -E" BOOT_AR="$AR" CFLAGS=-O0 CFLAGS_FOR_BUILD=-O0
-export CONFIG_SHELL=/bin/sh SHELL=/bin/sh INSTALL=/usr/bin/install INTLBISON=:
+export CONFIG_SHELL=/bin/sh SHELL=/bin/sh INSTALL="$coreutils/bin/install" INTLBISON=:
 export TCC_DARWIN_CACHE_DIR="$PWD/cache"
 export bash_cv_dev_fd=absent bash_cv_dev_stdin=absent
 

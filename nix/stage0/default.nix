@@ -229,6 +229,7 @@ let
         text-tools
         byacc
         coreutils
+        file-tools
         ;
     };
     text-tools = stage "darwin-stage0-text-tools" {

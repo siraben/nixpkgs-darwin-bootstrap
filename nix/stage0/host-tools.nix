@@ -1,11 +1,16 @@
 # Apple file operations and checks used by the shell recipes. The builder
 # declares only the groups needed at that stage. Keep compilers, developer
 # tools, additional interpreters and broad directory grants out of here.
-{
-  files = [
+let
+  shell = [
     "/bin/sh"
     "/bin/bash" # Darwin sh execs Bash in POSIX mode.
     "/usr/lib/libSystem.B.dylib"
+  ];
+in
+{
+  inherit shell;
+  files = shell ++ [
     "/bin/cat"
     "/bin/chmod"
     "/bin/cp"

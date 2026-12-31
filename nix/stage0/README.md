@@ -48,8 +48,8 @@ Several tools can build without waiting for GCC. M2-Planet builds
 | --- | --- |
 | [`coreutils`](../coreutils) | Make and TinyCC build 61 Coreutils programs. |
 | [`byacc`](../byacc) | Gawk regenerates the Berkeley Yacc parser skeleton. |
-| [`bash`](../bash) | Berkeley Yacc generates the parser for a noninteractive Bash 5.3.20. |
 | [`file-tools`](../file-tools) | gzip and tar unpack a test archive. cmp and diff check the result. |
+| [`bash`](../bash) | gzip and tar unpack Bash 5.3. Berkeley Yacc generates the parser after applying the 20 patches. |
 
 The [Nixpkgs wrapper test](../darwin-stage0.nix) uses the response-file
 helper on both architectures. On Intel it also selects Make, Coreutils
@@ -67,9 +67,14 @@ The [audit](../../scripts/audit-stage0.py) checks each stage's
 [host permissions](host-tools.nix) separately. Read `firstHostRequests`
 to find where a path first becomes available on each branch. For example,
 Mes asks for tar to unpack its sources. The earlier assemblers have no
-such permission. Bash and GCC 4.6 both ask for sort during configuration
-on separate branches. A declaration shows what a builder can access.
-It cannot tell which commands actually ran.
+such permission. Apple's tar unpacks the sources of gzip, GNU tar and
+Diffutils. The next step, building Bash, uses the new gzip,
+tar, cmp and diff along with the `install` and `sort` from Coreutils.
+Its builder still requests the system shell and runtime, `mktemp` for
+the compiler driver and `uname` for configuration.
+
+A declaration shows what a builder can access. It cannot tell which
+commands actually ran.
 
 To observe a search along `PATH`, rebuild just the stages of interest
 with [tracing](trace.nix). Their inputs come from the ordinary graph.

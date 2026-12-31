@@ -55,6 +55,7 @@ PACKAGE_INPUTS = {
         "tools": ("darwin-stage0-text-tools",),
         "byacc": (BYACC,),
         "coreutils": (COREUTILS,),
+        "files": (FILE_TOOLS,),
         "src": ("bash-5.3.tar.gz",),
         "releases": BASH_PATCHES,
     },
@@ -207,8 +208,8 @@ for package in PACKAGE_INPUTS:
 # Check each stage separately. For example, Mes may use tar to unpack
 # its sources. That does not give an assembler permission to use tar.
 RUNTIME = {"/usr/lib/libSystem.B.dylib"}
-FILES = RUNTIME | {
-    "/bin/bash",
+SHELL = RUNTIME | {"/bin/bash", "/bin/sh"}
+FILES = SHELL | {
     "/bin/cat",
     "/bin/chmod",
     "/bin/cp",
@@ -217,7 +218,6 @@ FILES = RUNTIME | {
     "/bin/mkdir",
     "/bin/mv",
     "/bin/rm",
-    "/bin/sh",
     "/usr/bin/cmp",
     "/usr/bin/install",
     "/usr/bin/wc",
@@ -271,8 +271,8 @@ HOST_TOOLS = {
     "darwin-stage0-text-tools": DRIVER | ARCHIVES,
     COREUTILS: DRIVER | ARCHIVES | {"/usr/bin/stat"},
     BYACC: DRIVER | ARCHIVES,
-    FILE_TOOLS: DRIVER | ARCHIVES,
-    BASH: DRIVER | ARCHIVES | CONFIGURE,
+    FILE_TOOLS: SHELL | {"/usr/bin/mktemp", "/usr/bin/bsdtar", "/usr/bin/tar"},
+    BASH: SHELL | {"/usr/bin/mktemp", "/usr/bin/uname"},
     "darwin-stage0-gcc46-frontends": DRIVER | OBJECTS | CONFIGURE | ARCHIVES,
     "darwin-stage0-gcc46": DRIVER | OBJECTS | CONFIGURE,
 }

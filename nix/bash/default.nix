@@ -3,6 +3,7 @@
   text-tools,
   byacc,
   coreutils,
+  file-tools,
 }:
 let
   host = import ../stage0/host-tools.nix;
@@ -17,7 +18,11 @@ derivation {
   inherit system byacc coreutils;
   builder = "/bin/sh";
   args = [ ./build.sh ];
-  __impureHostDeps = host.files ++ host.driver ++ host.archives ++ host.configure;
+  __impureHostDeps = host.shell ++ [
+    "/usr/bin/mktemp"
+    "/usr/bin/uname"
+  ];
+  files = file-tools;
   tools = text-tools;
   src = archives."bash-5.3.tar.gz";
   releases = map (file: archives.${file}) releases;

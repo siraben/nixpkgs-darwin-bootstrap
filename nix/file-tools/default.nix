@@ -13,7 +13,13 @@ derivation {
   inherit system byacc coreutils;
   builder = "/bin/sh";
   args = [ ./build.sh ];
-  __impureHostDeps = host.files ++ host.driver ++ host.archives;
+  # Coreutils supplies file operations. The compiler driver still needs
+  # mktemp. Apple's tar unpacks the sources of its own replacement.
+  __impureHostDeps = host.shell ++ [
+    "/usr/bin/mktemp"
+    "/usr/bin/bsdtar"
+    "/usr/bin/tar"
+  ];
   tools = text-tools;
   diffutils = archives."diffutils-2.7.tar.gz";
   gzip = archives."gzip-1.2.4.tar.gz";
