@@ -1,0 +1,14 @@
+xargs must be able to find its default command even if its caller
+clears PATH. The build supplies the absolute path to GNU echo.
+
+--- a/xargs/xargs.c
++++ b/xargs/xargs.c
+@@ -402,7 +402,7 @@
+   int show_limits = 0;			/* --show-limits */
+   int always_run_command = 1;
+   const char *input_file = "-"; /* "-" is stdin */
+-  char default_cmd[] = "echo";
++  char default_cmd[] = DEFAULT_ECHO;
+   char *default_arglist[1];
+   int (*read_args) (void) = read_line;
+   void (*act_on_init_result)(void) = noop;

@@ -54,6 +54,7 @@ in
   };
   findutils = gnu pkgs.findutils {
     inherit coreutils;
+    patches = [ ./xargs-echo.patch ];
     allowedReferences = [ coreutils ];
   };
   make = package "gnumake" {

@@ -40,14 +40,12 @@ case "$tool" in
         build -C src install-exec
         ;;
     findutils)
-        # xargs needs an absolute path for its default command.
         : "${coreutils:?}"
-        sed -i "/char default_cmd/s|\"echo\"|\"$coreutils/bin/echo\"|" xargs/xargs.c
         SORT="$coreutils/bin/sort" configure --disable-nls --without-selinux
         build -C gl/lib
         build -C lib
         build -C find install-exec
-        build -C xargs install-exec
+        build -C xargs "CPPFLAGS=-DDEFAULT_ECHO='\"$coreutils/bin/echo\"'" install-exec
         ;;
     gnumake)
         CXX=c++ configure --disable-nls --without-guile
@@ -57,8 +55,7 @@ case "$tool" in
     gnused)
         configure --disable-nls --without-selinux --disable-acl
         # The full target would also build manuals and tests.
-        printf "\nheaders: \$(BUILT_SOURCES)\n" >> Makefile
-        build headers
+        build -f Makefile -f - headers <<< "headers: \$(BUILT_SOURCES)"
         build sed/sed
         cp sed/sed "$out/bin/"
         echo before > mode
