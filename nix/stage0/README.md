@@ -67,14 +67,20 @@ use the host shell and sort.
 
 ```sh
 scripts/audit-stage0.py --system aarch64-darwin expand-response-params
-scripts/nix-stage0.sh --native return42 expand-response-params -L
-scripts/nix-stage0.sh --native --from-amd64 expand-response-params -L
+log=$(mktemp -d)
+scripts/guard-build.py --report "$log/arm.tsv" -- \
+    scripts/nix-stage0.sh --native --out-link "$log/arm" m2 return42 expand-response-params
+scripts/guard-build.py --report "$log/intel.tsv" -- \
+    scripts/nix-stage0.sh --native --from-amd64 --out-link "$log/intel" m2 return42 expand-response-params
+cmp "$log/arm" "$log/intel"
+cmp "$log/arm-1" "$log/intel-1"
+cmp "$log/arm-2/bin/expand-response-params" "$log/intel-2/bin/expand-response-params"
 ```
 
-The first build uses the arm64 seed. The last command asks the Intel
-seed to assemble the same arm64 listing. It requires Rosetta. The two
-routes have distinct fixed-output names so a cached result for one
-cannot stand in for the other.
+The first build uses the arm64 seed. The second uses Rosetta to run
+the Intel seed on the same arm64 listing. Distinct seed names keep
+Nix from reusing one route for the other. Compare the results in
+argument order, starting with the compiler itself.
 
 In [the native graph](aarch64/default.nix), the seed builds hex1, hex1
 builds hex2 and hex2 builds M0, catm and a Mach-O writer. Before the

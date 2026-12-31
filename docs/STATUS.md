@@ -2,6 +2,16 @@
 
 ## 30 December 2026
 
+### Two routes to the native Arm compiler
+
+The [Arm and Intel seeds](../nix/stage0/README.md#apple-silicon) produced
+byte-identical Arm executables for M2-Planet, `return42` and
+`expand-response-params`. All six signatures verified. Each copy of
+`return42` returned 42 plus the number of extra arguments. Both response
+helpers preserved empty arguments and quoted spaces in nested files.
+This route stops at the wrapper helper. The Darwin stdenv below starts
+with the Intel compiler chain.
+
 ### Darwin bootstrap files
 
 The [replacement](../nix/darwin-stdenv/README.md) has two independent
