@@ -42,19 +42,22 @@ normally starts by running Bash from `unpack.nar.xz` to extract
 ## What the SDK contains
 
 Nixpkgs already excludes the old startup objects and a number of
-libraries. Eight files containing compiled code remain in SDK 14.4.
+libraries. Nine files containing compiled code remain in SDK 14.4.
 
 * `usr/lib` contains `libkmod.a`, `libkmodc++.a`, `libl.a` and
   `libUpdateMetrics.a`.
 * The macOS and iOS support trees each contain a copy of
   `libswiftAuthenticationServicesSwiftSDKOverlay.a`.
+* `CoreImage.metallib` contains compiled GPU functions. Its `MTLB`
+  header distinguishes it from Mach-O objects and text stubs.
 * The EmailCore and SafariServices frameworks each contain a WebKit
   plug-in executable.
 
 We compared the prepared platform tree to the original Nixpkgs layout
 with NAR hash `sha256-4lYqC8qrGlA/h7IoKqjQwidNnOsyzqXA4ersRlqnhao=`.
-Removing the eight files leaves 12,762 regular files and 4,828 symbolic
-links. All remaining bytes, executable bits and link targets match.
+Removing the nine files and the framework link to `CoreImage.metallib`
+leaves 12,761 regular files and 4,827 symbolic links. All remaining
+bytes, executable bits and link targets match.
 The [audit](../../scripts/audit-darwin-seed.py) checks this smaller tree,
 the normalized hook and the complete raw SDK against separate hashes.
 
