@@ -1,0 +1,14 @@
+; Check the shell bootstrap on a Mac that also has developer tools.
+; The timer, log monitor and source fetcher run outside this profile.
+(version 1)
+(allow default)
+(deny file-read* process-exec
+    (subpath "/Library/Developer")
+    (subpath "/System/Library/Developer")
+    (regex #"/Xcode[^/]*[.]app/")
+    (regex #"[.]sdk(/|$)")
+    (regex #"^/usr/bin/(xcrun|xcode-select|xcodebuild|git|python3)$")
+    (regex #"^/usr/bin/(cc|cpp|c[+][+]|clang([+][+])?|gcc|g[+][+]|make|yacc|bison|lex|flex)$")
+    (regex #"^/usr/bin/(as|ld|nm|ar|ranlib|strip|strings|objdump|lipo|dsymutil|install_name_tool|libtool|otool)$"))
+; A local mirror can contain links to source archives in the store.
+(deny process-exec (subpath "/nix/store"))

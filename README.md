@@ -18,34 +18,36 @@ M2-Planet and a tool used by Nixpkgs' compiler wrapper.
 | [Darwin stdenv](nix/darwin-stdenv) | The independent Intel stages and Apple SDK inputs | Intel and Arm Clang payloads for the pinned Nixpkgs stages |
 | [Native Apple silicon](nix/stage0/aarch64) | 34,656-byte arm64 hex0 | M2-Planet and `expand-response-params` |
 
-The table lists the build targets. The [verification log](docs/STATUS.md)
-identifies which revisions passed. The last complete signed shell run
-took [55 minutes on an M1 Pro](docs/PERFORMANCE.md). The default
-Nixpkgs build still uses its binary bootstrap tools and SDK.
+See the [verification log](docs/STATUS.md) for the revisions that passed
+and [timings](docs/PERFORMANCE.md) for the cost of each compiler.
+The default Nixpkgs build still uses its binary bootstrap tools and SDK.
 
 ## Build and run a C program
 
-Use macOS with the Command Line Tools selected by `xcrun`. Apple silicon
-also needs Rosetta for the Intel stages. The build itself runs under
-`/bin/sh`. The optional log monitor below uses Python 3.
+The shell build runs under macOS `/bin/sh` and builds its own assembler
+and linker. Apple silicon needs Rosetta to run the Intel programs.
+The log monitor below uses Python 3.
 
 ```sh
 scripts/fetch-sources.sh
 log=$(mktemp -d)
-scripts/guard-build.py --report "$log/guard.tsv" -- /bin/sh build.sh
-scripts/gcc10-goal-test.sh
+scripts/guard-build.py --report "$log/guard.tsv" -- \
+    /bin/sh -c 'sh build.sh && scripts/gcc10-goal-test.sh'
 ```
 
-The goal test compiles and runs two programs. One computes a Fibonacci
-number. The other calls signed and unsigned 128-bit division. Both must
-return 7. The second link map must show that our archive supplied the
-division routines, which libSystem also exports.
+The [goal test](scripts/gcc10-goal-test.sh) compiles and runs two
+self-contained programs. One computes a Fibonacci number. The other
+calls signed and unsigned 128-bit division. Both must return 7. The
+second link map must name the two objects from our `libgcc.a`. Neither
+program needs SDK headers or link stubs. Darwin still loads libSystem.
 
 The driver creates `target/` and resets a previous marked build on a
 fresh run. Set `TARGET` to choose another directory. Keep the same
 setting for the goal test. A local archive mirror can be supplied as
-`BOOT_TARBALL_DIR` to the fetch script. After fetching, the shell build
-needs no network.
+`BOOT_TARBALL_DIR` to the fetch script. Use `scripts/fetch-sources.sh --verify`
+to check the cache offline. After fetching, the shell build needs no network.
+To time the build with access to Apple's developer tools blocked, see
+[the restricted run](docs/PERFORMANCE.md#checking-for-developer-tool-dependencies).
 
 For a smaller experiment, stop after GNU Make and resume at the next
 entry in [steps/manifest](steps/manifest). A prefix selects the first
@@ -102,10 +104,12 @@ Read [the manifest](steps/manifest) alongside the short scripts in
    sed, grep, yacc and Gawk. GCC 4.6 still implements both language
    front ends in C. Its C++ compiler makes GCC 10 possible.
 
-The paths diverge after the GCC 4.6 front ends. The shell path keeps
-the bootstrap object tools for the compiler and switches to Apple
-binary tools for target libgcc and the final programs. The Nix path
-switches to Mach-O at GCC 4.6 libgcc and continues through modern GCC.
+The paths diverge after the GCC 4.6 front ends. The shell build keeps
+using ELF objects to build GCC 10. [TinyCC builds the Darwin tools](steps/56-darwin-tools.sh)
+to assemble the [target runtime](steps/57-gcc10-libgcc.sh) and link
+the final programs. The Darwin stdenv build switches to Mach-O earlier,
+at GCC 4.6 libgcc. Both use the same cctools sources and the same
+[linker](nix/macho/ld/main.c).
 
 ## Build with Nix
 
@@ -182,8 +186,7 @@ scripts/nix-bootstrap.sh --dry-run --offline --option substitute false \
   and [selected utilities](nix/stage0/host-tools.nix). Archive extraction,
   sorting and some configure probes still depend on them. Nix and its
   evaluator are also trusted for Nix builds.
-* Later stages depend on the target SDK, assembler and linker. The
-  Nixpkgs-backed path also uses stdenv, its shell and binary utilities.
+* The default Nixpkgs build uses its stdenv, SDK and binary utilities.
   The [wrapper experiment](nix/darwin-stage0.nix) exercises seed-built
   inputs in Nixpkgs' first compiler environment. Clang still compiles
   its test program. The separate Darwin stdenv experiment keeps Apple
@@ -195,7 +198,8 @@ scripts/nix-bootstrap.sh --dry-run --offline --option substitute false \
 
 ## Review and reproduce
 
-* [Shell archives](scripts/tarballs.txt) and [additional Nix sources](nix/pins.txt)
+* The [compiler archives](scripts/tarballs.txt), [cctools and other Darwin
+  sources](nix/darwin-stdenv/sources.txt) and [additional Nix sources](nix/pins.txt)
   carry SHA-256 digests and origins. [The flake lock](flake.lock) pins
   Nixpkgs separately for Intel and Apple silicon. Early releases are
   chosen for the capabilities of the preceding compiler.

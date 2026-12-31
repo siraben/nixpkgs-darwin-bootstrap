@@ -16,6 +16,17 @@ LOGDIR="${LOGDIR:-/private/tmp/nixpkgs-darwin-bootstrap-shell-e2e-$STAMP}"
 export TARGET_ROOT="${TARGET_ROOT:-/private/tmp/nixpkgs-darwin-bootstrap-shell-$STAMP-$$}"
 KEEP_TARGET="${KEEP_TARGET:-0}"
 
+# Only the build and its two test programs get the restricted view.
+# The monitor still needs ps and the system log.
+shell=(/bin/sh)
+case "${BOOT_DENY_XCODE:-0}" in
+    0) ;;
+    1) shell=(/usr/bin/sandbox-exec -f "$ROOT/scripts/no-xcode.sb" /bin/sh) ;;
+    *)
+        echo "BOOT_DENY_XCODE must be 0 or 1" >&2; exit 2
+        ;;
+esac
+
 case "$RUNS" in
     '' | *[!0-9]* | 0)
         echo "RUNS must be a positive integer (got '$RUNS')" >&2
@@ -66,6 +77,7 @@ mkdir -p "$LOGDIR/accepted"
 benchmark_require_disk_headroom "$LOGDIR/disk-headroom.tsv" /private/tmp
 benchmark_guard /bin/bash
 benchmark_record_harness_files "$LOGDIR/harness-files.tsv" \
+    "$ROOT/scripts/no-xcode.sb" \
     "$ROOT/scripts/guard-build.py" \
     "$ROOT/scripts/benchmark-lib.sh" \
     "$ROOT/scripts/benchmark-manifest.py" \
@@ -105,6 +117,7 @@ record_environment() {
         fi
         echo "root=$ROOT"
         echo "runs=$RUNS"
+        echo "deny_xcode=${BOOT_DENY_XCODE:-0}"
         printf 'build_env_%s\n' "${build_env[@]}"
         echo "target_root=$TARGET_ROOT"
         echo "uname=$(uname -a)"
@@ -162,7 +175,7 @@ while ((accepted < RUNS)); do
     rc=0
     /usr/bin/env -i "${build_env[@]}" \
         BOOT_TIMINGS_FILE="$run_dir/stages.tsv" BOOT_TIMING_DIR="$run_dir/stages" \
-        /usr/bin/time -l -o "$run_dir/total.time" /bin/sh "$ROOT/build.sh" \
+        /usr/bin/time -l -o "$run_dir/total.time" "${shell[@]}" "$ROOT/build.sh" \
         > "$run_dir/build.log" 2>&1 || rc=$?
     end_ns="$(date +%s%N)"
     ended="$(date -Iseconds)"
@@ -192,7 +205,7 @@ while ((accepted < RUNS)); do
     if [ "$rc" -eq 0 ]; then
         goal_rc=0
         /usr/bin/env -i "${build_env[@]}" \
-            /usr/bin/time -l -o "$run_dir/goal.time" /bin/sh "$ROOT/scripts/gcc10-goal-test.sh" \
+            /usr/bin/time -l -o "$run_dir/goal.time" "${shell[@]}" "$ROOT/scripts/gcc10-goal-test.sh" \
             > "$run_dir/goal.log" 2>&1 || goal_rc=$?
         record_shell_inputs "$run_dir/shell-input-files.tsv"
         if ! cmp "$LOGDIR/shell-input-files.tsv" "$run_dir/shell-input-files.tsv"; then

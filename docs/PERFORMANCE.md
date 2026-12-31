@@ -305,6 +305,26 @@ hashes, CPU times and counts of `DetachedSignatures` lookups. The
 [guard](../scripts/guard-build.py) observes system-wide log messages.
 Available Mach vouchers cannot be inferred from those counts.
 
+## Checking for developer tool dependencies
+
+Run this from a source checkout on macOS with `sandbox-exec` available.
+
+```sh
+BOOT_DENY_XCODE=1 BOOT_JOBS=2 scripts/time-shell-e2e.sh
+```
+
+The [profile](../scripts/no-xcode.sb) blocks the standard developer
+directories, SDKs and the command-line shims for tools such as `clang`,
+`as`, `ld` and `ar`. Source archives can come from a local Nix mirror,
+but programs in the store cannot run inside the build. The same profile
+applies to the final GCC test.
+
+Fetching sources, timing the build and monitoring the system log stay
+outside the profile. The log monitor needs access to `/usr/bin/log` and
+the workload monitor needs `ps`. The run records the profile hash in
+`harness-files.tsv` and the setting in `environment.txt`. This experiment
+checks those specific paths. The build still uses macOS utilities.
+
 ## Repeating the measurement
 
 On an otherwise idle Mac, run this from the repository root.
