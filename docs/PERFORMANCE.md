@@ -180,7 +180,7 @@ for individual derivations.
 | Three configuration helpers | 1.08 |
 
 The two Perl builds accounted for 53% of the command. Both [stage 1
-plans](../nix/darwin-stdenv/default.nix) now use the first interpreter
+plans](../nix/darwin-stdenv/stage1.nix) now use the first interpreter
 for all build scripts. This removes libxcrypt and the second Perl from
 this stage. Those two jobs took 1,558.34 s in the Intel pilot and
 385.10 s in the Arm pilot. Later stages still build both packages.
@@ -220,7 +220,7 @@ On the Arm pilot, OpenSSL 3.5.10 took 1,089.34 s. The build spent
 The last step compressed manuals and rewrote links. There were 6,513
 entries in the manual output and 907 in the documentation output.
 
-With [`no-docs` in stage 1](../nix/darwin-stdenv/default.nix), the
+With [`no-docs` in stage 1](../nix/darwin-stdenv/stage1.nix), the
 same three-core build took 646.85 s. Both runs passed 4,486 tests in
 349 files. The library exports and imports matched. Of 142 headers,
 only `configuration.h` changed. It now defines `OPENSSL_NO_DOCS`.

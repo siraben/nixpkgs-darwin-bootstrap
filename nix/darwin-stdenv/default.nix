@@ -9,7 +9,6 @@ let
   intel = system == "x86_64-darwin";
   source = seed.seed-sdk-source;
   llvmName = if system == "aarch64-darwin" then "llvmPackages_23" else "llvmPackages_21";
-  opensslName = if intel then "openssl_3_6" else "openssl_3_5";
   sdk = seed.seed-apple-sdk;
   headers = seed.seed-libcxx-headers;
   libcxxVersion =
@@ -51,20 +50,6 @@ let
                 self: super:
                 let
                   original = stdenv.overrides self super;
-                  # These two scripts normally request signing only on Arm.
-                  # Our Intel linker signs too. Replacing a store hash with
-                  # another string of the same length changes the signed bytes.
-                  signEdits =
-                    package:
-                    package.override {
-                      replaceVarsWith =
-                        args:
-                        self.replaceVarsWith (
-                          upstream.lib.recursiveUpdate args {
-                            replacements.signingUtils = prev.darwin.signingUtils;
-                          }
-                        );
-                    };
                 in
                 original
                 // {
@@ -101,77 +86,13 @@ let
                         '';
                       });
                 }
-                // upstream.lib.optionalAttrs stage1 {
-                  # The runtime, tools and libtextstyle ask many of the
-                  # same configure questions. Share answers within this build.
-                  gettext = (original.gettext or super.gettext).overrideAttrs (old: {
-                    configureFlags = old.configureFlags ++ [ "--config-cache" ];
-                  });
-
-                  # Only install the programs, headers and libraries here.
-                  # Python 3.14 asks for openssl_3_5 by name. Override the
-                  # versioned package so it shares OpenSSL with sigtool.
-                  ${opensslName} = super.${opensslName}.overrideAttrs (
-                    old:
-                    {
-                      configureFlags = old.configureFlags ++ [ "no-docs" ];
-                      outputs = upstream.lib.subtractLists [ "man" "doc" ] old.outputs;
-                    }
-                    // upstream.lib.optionalAttrs intel {
-                      # The Arm pin already passes these settings. OpenSSL's
-                      # test harness ignores HARNESS_JOBS with VERBOSE=y.
-                      checkTarget = "test";
-                      checkFlags = [ "VERBOSE_FAILURE_PROGRESS=1" ];
-                      preCheck = old.preCheck + ''
-                        export HARNESS_JOBS=''${enableParallelChecking:+$NIX_BUILD_CORES}
-                      '';
-                    }
-                  );
-
-                  # Stage 1 uses Perl to run build scripts. Reuse the
-                  # interpreter Nixpkgs builds before it has libxcrypt.
-                  perl =
-                    ((original.perl or super.perl).override {
-                      self = self.perl;
-                      enableCrypt = false;
-                    }).overrideAttrs
-                      (old: {
-                        # Configure creates helper scripts before parsing -Dsh.
-                        postPatch = (old.postPatch or "") + ''
-                          substituteInPlace Configure \
-                            --replace-fail "xxx='/bin/sh'" 'xxx="$CONFIG_SHELL"' \
-                            --replace-fail "xcat=/bin/cat" "xcat='$(type -P cat)'"
-                        '';
-                        # The strip hook starts a process for every file in lib.
-                        preFixup = (old.preFixup or "") + ''
-                          stripExclude+=('*.pm' '*.pl' '*.pod' '*.h')
-                        '';
-                      });
-
-                  # help2man asks the module set for its interpreter. Keep
-                  # Locale::gettext on the same Perl as the other tools.
-                  perlPackages = self.perl.pkgs;
-                }
-                // upstream.lib.optionalAttrs (stage1 && intel) {
-                  removeReferencesTo = signEdits (original.removeReferencesTo or super.removeReferencesTo);
-                  nukeReferences = signEdits (original.nukeReferences or super.nukeReferences);
-
-                  # Assemble each startup object in one pass until we have
-                  # an ld64 that understands relocatable links.
-                  darwin = original.darwin.overrideScope (
-                    _: previous: {
-                      Csu = previous.Csu.overrideAttrs (old: {
-                        patches = (old.patches or [ ]) ++ [ ./csu.patch ];
-                      });
-                    }
-                  );
-
-                  # GMP shares a tail between its two carry entry points.
-                  # Mark the second entry so Clang can resolve jrcxz locally.
-                  gmp = (original.gmp or super.gmp).overrideAttrs (old: {
-                    patches = (old.patches or [ ]) ++ [ ./gmp-alt-entry.patch ];
-                  });
-                }
+                // upstream.lib.optionalAttrs stage1 (
+                  import ./stage1.nix {
+                    inherit (upstream) lib;
+                    inherit intel;
+                    inherit (prev.darwin) signingUtils;
+                  } self (super // original)
+                )
                 // upstream.lib.optionalAttrs (buildCompiler && intel) {
                   # Both rebuilds of ld64 replace a linker that signs Intel
                   # executables. Keep that default for configure probes.

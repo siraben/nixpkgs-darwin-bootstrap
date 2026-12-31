@@ -176,8 +176,8 @@ that the installed program can reach only itself and libiconv in
 the store. It may still call libSystem on the Mac.
 
 Nixpkgs normally builds Perl to build libxcrypt, then links a second
-Perl against that library. Stage 1 keeps the first interpreter for its
-build scripts, including the gettext module used by help2man. Later
+Perl against that library. [Stage 1](stage1.nix) keeps the first interpreter
+for its build scripts, including the gettext module used by help2man. Later
 stages build the full Perl package with libxcrypt as usual.
 
 Python 3.14 requests OpenSSL 3.5 by name. The Darwin tools ask for
