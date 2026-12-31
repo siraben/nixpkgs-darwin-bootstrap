@@ -92,6 +92,32 @@ Matching the plan identifies the build. The store and installed checks
 verify its outputs. Read `stages.tsv` and `workload-quality.txt` separately
 to tell which stages finished and how much other work ran alongside them.
 
+### From hex0 to the Nix GCC 10 on 31 December 2026
+
+The [21 stage times](verification/nix-gcc10-2026-12-31.tsv) sum to
+1 h 42 min 13 s on the M1 Pro. Each stage started without its output
+in the store. We requested one job and eight cores, with substitution
+disabled. Other builds shared the machine.
+
+| Intel stages | Seconds |
+| --- | ---: |
+| 1–3 · hex0 through Mes | 98.86 |
+| 4–7 · Mes libc and TinyCC | 883.24 |
+| 8–10 · compiler driver and build tools | 257.57 |
+| 11–16 · SDK, headers, assembler, linker and nm | 61.26 |
+| 17–19 · GCC 4.6 with its runtime libraries | 1,421.52 |
+| 20–21 · GCC 10 sources, compiler and runtime libraries | 3,410.98 |
+
+Stages 1–16 ran at `9fb8f3e` and 17–21 at `bc4f80e`. We kept the same
+seed tag (`timing-1798701515-87942`) across the two runs. At `920b1f2`
+the derivation paths, output paths and NAR hashes still matched for all
+21 stages. The sum excludes the time between runs.
+
+In stage 21, Findutils took 4.95 s and GCC 10 took 3,340.78 s. The
+compiler alone accounted for about 2,938 s between the first and last
+writes to its Make log. Building libgcc took another 31 s and libstdc++
+294 s by the same measure.
+
 ### Compiler and runtime checks on 30 December 2026
 
 We measured the steps separately on an M1 Pro while other builds ran.

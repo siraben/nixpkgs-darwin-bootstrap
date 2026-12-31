@@ -58,6 +58,12 @@ had different settings in `auto-host.h` and `collect2.o`. The generated
 `stdio.h` comment and `libgcc.mvars` flags named different directories.
 The shell then built ELF runtime objects and Nix built Mach-O objects.
 
+With the Mach-O tools, Nix built GCC 10.5.0 and libstdc++ from the
+same seed. The [C++17 test](../nix/macho/check-threads.sh) passed a
+value between threads and checked the filesystem. At `920b1f2` the
+[store audit](../scripts/inspect-darwin-stdenv.py) verified 34 local
+outputs and 56 fixed outputs through [stage 21](PERFORMANCE.md#from-hex0-to-the-nix-gcc-10-on-31-december-2026).
+
 ### Using the Nixpkgs wrappers
 
 At `920b1f2` the [wrapper test](../nix/macho/native-stdenv.nix) compiled
