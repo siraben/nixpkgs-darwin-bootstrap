@@ -11,6 +11,7 @@
 }:
 let
   gcc = wrapper.cc;
+  inherit (wrapper) bintools;
   ld = darwin.binutils-unwrapped;
   inherit (darwinBuildTools) tools target;
 in
@@ -34,8 +35,17 @@ runCommand "darwin-hello-reference-tools"
     substitute ${wrapper}/bin/gcc "$out/bin/gcc" \
       --replace-fail ${stdenv.shell} ${tools}/bin/bash \
       --replace-fail 'exec ${gcc}/bin/gcc' "exec -a ${gcc}/bin/gcc $out/libexec/gcc"
-    substitute ${wrapper.bintools}/bin/ld "$out/libexec/ld" \
+
+    # The linker wrapper reads GCC's response file and writes one for ld.
+    # It names all three helpers by absolute path, bypassing our PATH.
+    prepare_signed_build_tool libexec/expand-response-params ${bintools.expandResponseParams}
+    substitute ${bintools}/nix-support/utils.bash "$out/libexec/ld-utils.bash" \
+      --replace-fail ${bintools.expandResponseParams} "$out/libexec/expand-response-params"
+    substitute ${bintools}/bin/ld "$out/libexec/ld" \
       --replace-fail ${stdenv.shell} ${tools}/bin/bash \
+      --replace-fail ${bintools}/nix-support/utils.bash "$out/libexec/ld-utils.bash" \
+      --replace-fail ${bintools.mktemp} ${tools}/bin/mktemp \
+      --replace-fail ${bintools.rm} ${tools}/bin/rm \
       --replace-fail ${ld}/bin/ld ${target}/bin/ld
     chmod +x "$out/bin/gcc" "$out/libexec/ld"
   ''
