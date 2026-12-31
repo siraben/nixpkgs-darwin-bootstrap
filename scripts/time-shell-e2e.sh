@@ -74,6 +74,7 @@ benchmark_record_harness_files "$LOGDIR/harness-files.tsv" \
     "$ROOT/scripts/summarize-process-snapshots.py" \
     "$ROOT/build.sh" \
     "$ROOT/scripts/fetch-sources.sh" \
+    "$ROOT/scripts/cctools.sh" \
     "$ROOT/scripts/tarballs.txt" \
     "$ROOT/scripts/tarball-sha256s.sh" \
     "$ROOT/scripts/gcc10-goal-test.sh"
@@ -86,6 +87,8 @@ record_shell_inputs() {
         "$ROOT/build.sh" "$ROOT/seed" "$ROOT/sources" "$ROOT/steps" \
         "$ROOT"/scripts/*.sh "$ROOT/scripts/boot-ranlib" \
         "$ROOT/scripts/gxx-cpp" "$ROOT/scripts/tcc-cpp" "$ROOT/scripts/tarballs.txt" \
+        "$ROOT/nix/darwin-stdenv/sources.txt" "$ROOT/nix/macho/as" \
+        "$ROOT/nix/macho/ld" "$ROOT/nix/macho/nm.c" \
         "$ROOT"/nix/patches/gcc-modern/gcc-10.*-cxx.patch \
         "$ROOT"/nix/patches/gcc-modern/gcc-10.*-static-libgcc.patch
 }
@@ -120,7 +123,7 @@ record_environment "$LOGDIR/environment.txt"
 
 echo "== prefetched source verification =="
 sh "$ROOT/scripts/fetch-sources.sh"
-sh "$ROOT/scripts/tarball-sha256s.sh" > "$LOGDIR/tarball-sha256s.txt"
+sh "$ROOT/scripts/fetch-sources.sh" --verify > "$LOGDIR/tarball-sha256s.txt"
 
 printf 'attempt\taccepted_sample\taccepted\tstarted\tended\tworkload_elapsed_seconds\tsummed_stage_seconds\tinstrumentation_gap_seconds\texit_code\tgoal_exit_code\treal_seconds\tuser_seconds\tsys_seconds\tmax_rss_bytes\ttarget_bytes\ttarget_manifest\tstage_tsv\tbuild_log\n' > "$LOGDIR/runs.tsv"
 

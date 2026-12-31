@@ -18,17 +18,25 @@ class ArchiveTests(unittest.TestCase):
         self.root = Path(tmp.name)
         for name in ["scripts", "tarballs", "mirror"]:
             (self.root / name).mkdir()
-        for name in ["tarball-sha256s.sh", "fetch-sources.sh"]:
+        for name in ["tarball-sha256s.sh", "fetch-sources.sh", "cctools.sh"]:
             shutil.copy(ROOT / "scripts" / name, self.root / "scripts")
         self.manifest = self.root / "scripts/tarballs.txt"
         self.cache = self.root / "tarballs/example.tar.gz"
         self.mirror = self.root / "mirror/example.tar.gz"
         self.digest = hashlib.sha256(b"upstream").hexdigest()
         self.manifest.write_text(f"{self.digest}  https://example.invalid/example.tar.gz\n")
+        self.cctools = self.mirror.with_name("cctools-1.tar.gz")
+        self.cctools.write_bytes(b"upstream")
+        pins = self.root / "nix/darwin-stdenv/sources.txt"
+        pins.parent.mkdir(parents=True)
+        pins.write_text(
+            f"{self.digest}  tar  https://github.com/apple-oss-distributions/cctools/archive/"
+            f"{self.cctools.name}\n"
+        )
 
-    def shell(self, script):
+    def shell(self, script, *args):
         return subprocess.run(
-            ["/bin/sh", script],
+            ["/bin/sh", script, *args],
             capture_output=True,
             text=True,
             cwd=self.root,
@@ -43,14 +51,11 @@ class ArchiveTests(unittest.TestCase):
 
     def test_verify_checks_every_pin_and_reports_the_digest(self):
         self.cache.write_bytes(b"upstream")
-        result = self.shell("scripts/tarball-sha256s.sh")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout, f"{self.digest}  {self.cache.name}\n")
-        with self.manifest.open("a") as stream:
-            stream.write(f"{self.digest}  https://example.invalid/another.tar.gz\n")
-        result = self.shell("scripts/tarball-sha256s.sh")
+        result = self.shell("scripts/fetch-sources.sh", "--verify")
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("another.tar.gz", result.stderr)
+        self.assertIn(self.cctools.name, result.stderr)
+        self.assertEqual(result.stdout, f"{self.digest}  {self.cache.name}\n")
+        self.assertFalse(self.cache.with_name(self.cctools.name).exists())
 
     def test_empty_and_duplicate_manifests_are_rejected(self):
         self.cache.write_bytes(b"upstream")
@@ -71,6 +76,7 @@ class ArchiveTests(unittest.TestCase):
         result = self.shell("scripts/fetch-sources.sh")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.cache.read_bytes(), b"upstream")
+        self.assertEqual(self.cache.with_name(self.cctools.name).read_bytes(), b"upstream")
 
     def test_nyacc_and_make_check_before_extraction(self):
         # Distinguish the stage's verifier from the host mirror check.

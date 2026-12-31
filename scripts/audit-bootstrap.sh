@@ -139,7 +139,7 @@ if [ -s "$OUTPUT_DIR/git-blob-lfs-pointers.txt" ]; then
 fi
 
 if [ -d "$ROOT/tarballs" ]; then
-    if ! sh "$ROOT/scripts/tarball-sha256s.sh" > "$OUTPUT_DIR/tarballs.txt" 2>&1; then
+    if ! sh "$ROOT/scripts/fetch-sources.sh" --verify > "$OUTPUT_DIR/tarballs.txt" 2>&1; then
         fail "one or more shell-track tarballs failed hash verification"
     fi
 else

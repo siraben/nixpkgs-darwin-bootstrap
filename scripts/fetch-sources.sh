@@ -4,7 +4,7 @@
 set -eu
 ROOT="$(cd -- "$(dirname -- "$0")/.." && pwd)"
 . "$ROOT/scripts/tarball-sha256s.sh"
-mkdir -p "$ROOT/tarballs"
+. "$ROOT/scripts/cctools.sh"
 
 fetch() (
     target=$1
@@ -27,4 +27,22 @@ fetch() (
     printf '%s: verified %s\n' "$name" "$2"
 )
 
-boot_each_tarball fetch
+verify() {
+    boot_check_digest "$1" "$2" || return 1
+    printf '%s  %s\n' "$2" "${1##*/}"
+}
+
+case "$*" in
+    '')
+        mkdir -p "$ROOT/tarballs"
+        action=fetch
+        ;;
+    --verify) action=verify ;;
+    *)
+        echo "usage: $0 [--verify]" >&2
+        exit 2
+        ;;
+esac
+
+boot_each_tarball "$action"
+boot_cctools "$action"
