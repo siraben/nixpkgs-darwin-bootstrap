@@ -4,6 +4,7 @@ set -eu
 patch=$1
 mkdir -p source
 printf 'first\nold\nlast\n' > source/file
+cp source/file original
 printf 'first\nnew\nlast\nextra\n' > expected
 cat > edit << 'DIFF'
 --- a/file.orig
@@ -27,3 +28,6 @@ if "$patch" -p1 -d source broken > log 2>&1; then
     exit 1
 fi
 cmp source/file expected
+
+"$patch" -s -R -p1 -d source edit
+cmp source/file original

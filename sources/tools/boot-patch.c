@@ -1,11 +1,12 @@
 /* Apply unified diffs before TinyCC or GNU patch is available.
  *
- *   boot-patch [-pN] [-d DIR] [-s] [PATCHFILE]
+ *   boot-patch [-pN] [-d DIR] [-s] [-R] [PATCHFILE]
  *
  * Each hunk describes two sequences of lines. Match the old sequence
  * against the input, then emit the new sequence in its place. A second
  * pass should find the replacement at the same position. We require
- * all context lines and only modify existing text files.
+ * all context lines and only modify existing text files. With -R,
+ * undo the hunks in the same files to recover the upstream source.
  */
 
 #include <stdio.h>
@@ -183,7 +184,7 @@ char *range(char *s, int *start, int *count)
     return s;
 }
 
-int read_change(struct lines *patch, int index, struct change *change)
+int read_change(struct lines *patch, int index, struct change *change, int reverse)
 {
     char *header = patch->items[index++];
     int start;
@@ -219,9 +220,18 @@ int read_change(struct lines *patch, int index, struct change *change)
         else
             fail("unexpected hunk line: ", line);
     }
-    change->start = start;
-    change->before = before;
-    change->after = after;
+    if (reverse)
+    {
+        change->start = new_start;
+        change->before = after;
+        change->after = before;
+    }
+    else
+    {
+        change->start = start;
+        change->before = before;
+        change->after = after;
+    }
     return index;
 }
 
@@ -266,7 +276,7 @@ int locate(struct lines *file, int cursor, struct change *change)
     return -1;
 }
 
-int apply_file(struct lines *patch, int index, char *path)
+int apply_file(struct lines *patch, int index, char *path, int reverse)
 {
     struct lines *file = read_input(path);
     struct lines *result = new_lines(file->count + patch->count);
@@ -279,7 +289,7 @@ int apply_file(struct lines *patch, int index, char *path)
         char *header = patch->items[index];
         if (starts_with(header, "\\ ")) fail("unsupported marker: ", header);
         if (!starts_with(header, "@@ -")) break;
-        index = read_change(patch, index, change);
+        index = read_change(patch, index, change, reverse);
         int at = locate(file, cursor, change);
         if (at < 0)
         {
@@ -308,6 +318,7 @@ int main(int argc, char **argv)
     char *input = NULL;
     int strip = 0;
     int silent = 0;
+    int reverse = 0;
     int i;
     for (i = 1; i < argc; i++)
     {
@@ -319,6 +330,8 @@ int main(int argc, char **argv)
         }
         else if (!strcmp(arg, "-s"))
             silent = 1;
+        else if (!strcmp(arg, "-R"))
+            reverse = 1;
         else if (starts_with(arg, "-p"))
         {
             char *end = decimal(arg + 2, &strip);
@@ -351,7 +364,7 @@ int main(int argc, char **argv)
             fputs(path, stdout);
             fputc('\n', stdout);
         }
-        i = apply_file(patch, i, path);
+        i = apply_file(patch, i, path, reverse);
         files++;
     }
     if (!files) fail("no unified diff found", NULL);
