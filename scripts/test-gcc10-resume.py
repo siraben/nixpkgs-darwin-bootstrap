@@ -28,6 +28,8 @@ class ResumeTests(unittest.TestCase):
                 '#!/bin/sh\npwd > cwd.txt\nenv > env.txt\nprintf "%s\\n" "$@" > args.txt\nexit 23\n'
             )
             make.chmod(0o755)
+            compiler = target / "bin/tcc-darwin-cc"
+            compiler.touch(mode=0o755)
             env = {"PATH": "/usr/bin:/bin"}
             if custom_target:
                 env["TARGET"] = str(target)
@@ -46,7 +48,8 @@ class ResumeTests(unittest.TestCase):
             actual = dict(
                 line.split("=", 1) for line in (build / "env.txt").read_text().splitlines()
             )
-            self.assertEqual(actual["CC"], str(target / "bin/tcc-darwin-cc"))
+            for name in ("CC", "CC_FOR_BUILD"):
+                self.assertEqual(shutil.which(actual[name], path=actual["PATH"]), str(compiler))
             for name in ("AS", "LD", "NM", "STRIP", "DSYMUTIL", "LIPO", "OTOOL"):
                 self.assertEqual(actual[name], "false")
             self.assertNotIn("-fpermissive", actual["CXXFLAGS"].split())
