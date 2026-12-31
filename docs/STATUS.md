@@ -169,6 +169,17 @@ Checking all 11 steps in the [handoff plan](../scripts/darwin-stdenv-stages.txt)
 covered 202 downloads on Intel and 204 on Arm. All 255 distinct files
 matched their pinned SHA-256 and passed `nix store verify`.
 
+The [prepared source check](../nix/darwin-stdenv/README.md#checking-the-source-builders)
+at `9e4fe16` verified 48 trees and seven patch files for the Intel stdenv.
+Nix recorded our recipes for 49 of these outputs. We replayed the other
+six with the seed tools. Five trees and the patch for `adv_cmds` matched
+the existing store contents.
+
+The first comparison of Meson 1.10.2 reported a missing `test cases/python3`
+directory in a temporary output. Building the same recipe under a new
+output name reproduced the pinned tree hash with that directory present.
+The original recipe then passed both on its own and in the batch of six.
+
 ## 30 December 2026
 
 ### Signing and repeating the Intel tools
