@@ -111,6 +111,23 @@ the final programs. The Darwin stdenv build switches to Mach-O earlier,
 at GCC 4.6 libgcc. Both use the same cctools sources and the same
 [linker](nix/macho/ld/main.c).
 
+### Where the Darwin changes live
+
+Keep an upstream release intact and put each source change in a unified
+diff next to its recipe. For example, the two tar builds share the
+[group lookup fix](nix/file-tools/group.patch). The first
+[patcher](sources/tools/boot-patch.c) applies it before compilation.
+Once GNU patch is available, Nixpkgs can append the
+[Perl fix](nix/darwin-stdenv/perl-configure.patch) to its own patches.
+The [first compiler](sources/stage0-posix/README.md#checking-the-ports)
+has to build the patcher before it can check its own sources.
+
+Keep new implementations in the tree as ordinary source files. The
+[Mach-O linker](nix/macho/ld), [signer](sources/tools/macho-sign.c)
+and [Darwin system calls for Mes](nix/mes-darwin/lib/darwin) are
+examples. Build recipes still supply configuration, generated tables
+and paths that depend on the output directory.
+
 ## Build with Nix
 
 Enable the Nix command interface and flakes. The launchers request a

@@ -8,9 +8,33 @@ its own upstream revision when updating it.
 | Source | Revision |
 | --- | --- |
 | [stage0-posix-amd64](https://github.com/oriansj/stage0-posix-amd64) | [15535f88e25825f01a0de275b6d45f77e618bd6b](https://github.com/oriansj/stage0-posix-amd64/tree/15535f88e25825f01a0de275b6d45f77e618bd6b) |
+| [stage0-posix-aarch64](https://github.com/oriansj/stage0-posix-aarch64) | [9015b9e048bd969ffc7884399a17952f21d7a039](https://github.com/oriansj/stage0-posix-aarch64/tree/9015b9e048bd969ffc7884399a17952f21d7a039) |
 | [M2-Planet](https://github.com/oriansj/M2-Planet) | [b00ce7a8111876a2fa4b20798e98557f5da5f3f9](https://github.com/oriansj/M2-Planet/tree/b00ce7a8111876a2fa4b20798e98557f5da5f3f9) |
 | [M2libc](https://github.com/oriansj/M2libc) | [df9ed2cda3935524d821cd24343720a2a2e50f5f](https://github.com/oriansj/M2libc/tree/df9ed2cda3935524d821cd24343720a2a2e50f5f) |
 | [mescc-tools](https://github.com/oriansj/mescc-tools) | [76e9d5f35dc965f383f325b5f3352d6154f31e81](https://github.com/oriansj/mescc-tools/tree/76e9d5f35dc965f383f325b5f3352d6154f31e81) |
+
+## Checking the ports
+
+There is no patch command when hex0 starts. The first pass reads
+the Darwin listings directly. By [step 16](../../steps/16-m2-planet.sh)
+the Intel chain has built both a patcher and a SHA-256 reader.
+It can now [replay the ports](../../scripts/replay-ports.sh) offline.
+
+1. Copy the ported files to a work directory. Undo the
+   [patches](../../nix/patches/stage0) for both architectures.
+2. Hash the recovered files. Each row in [sources.txt](../../nix/patches/stage0/sources.txt)
+   gives the SHA-256 of the upstream file, its project and path, and
+   the location of the port in this tree.
+3. Apply the patches again and compare every byte with the first pass.
+   Rebuild M2-Planet with the resulting sources and the full runtime.
+
+To review a change independently, start with the Git revision in the
+patch header. From a clean checkout of that project, `git apply -p2`
+strips the project name as well as the usual `a/` and `b/` prefixes.
+The [standalone Arm build](../../nix/stage0/aarch64) reads its own
+listings and does not need the Intel patcher.
+
+## From hex1 to the first C compiler
 
 We maintain [hex1 and hex2](../../nix/hex0/sources) in the languages
 their predecessors can read. Keep hex1's branch offsets relative to
@@ -24,21 +48,19 @@ The port changes the entry point, file operations, heap and string checks.
 It marks the writable type table with `:ELF_data`. Keep the literal tab
 and newline in `weird_string_0` when editing the source.
 
-Run [compare-ports.sh](../../nix/scripts/stage0/compare-ports.sh) with a
-local stage0-posix-amd64 checkout to review both M0 and the compiler as
-a patch against the pinned revision.
-
 The Darwin overlays live in [nix/M2libc](../../nix/M2libc). The Intel
 tree also carries a Mach-O header with a low data segment. The full
 runtime compiles M2libc's stdlib.c and string.c together. We keep
 the definition of memset in string.c and declare it before calloc
-in stdlib.c. The core runtime gets exit from Darwin/bootstrap.c.
+in stdlib.c. Each architecture supplies exit in `libc-core-Darwin.M1`.
 
-On Apple
-Silicon we assemble the upstream instruction definitions together with
-the Darwin extensions.
+## Apple silicon
 
-The Apple Silicon target changes four M2-Planet files. `cc.c` selects
+Assemble the upstream instruction definitions together with the
+Darwin extensions.
+
+The [Arm port](../../nix/patches/stage0/M2-Planet.patch) changes
+four M2-Planet files. `cc.c` selects
 `aarch64-darwin` and `cc_globals.{c,h}` carry the selection. In
 `cc_emit.c` we leave Apple's reserved x18 alone, use x25 for the stack
 and address code and data relative to x28 and x27. This keeps executable
