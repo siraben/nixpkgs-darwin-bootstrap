@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Generate a fail-closed static provenance bundle for both bootstrap tracks.
-# Dynamic execution tracing is collected separately during full builds.
+# Record the seed replays, shell recipes and Nix derivations. Checking
+# the plan cannot tell us which programs ran during a build.
 
 set -euo pipefail
 
@@ -115,31 +115,25 @@ for arch in amd64 aarch64; do
     done
 done
 
-: > "$OUTPUT_DIR/lfs-pointers.txt"
-if rg -l '^version https://git-lfs.github.com/spec/' "$ROOT/nix/hex0/sources" >> "$OUTPUT_DIR/lfs-pointers.txt"; then
+# Both grep tools return 1 for no matches. An unreadable input or a
+# failed search must stop the audit instead of producing an empty report.
+search() {
+    "$@" || [ "$?" -eq 1 ]
+}
+
+# Git can expand an LFS pointer on checkout. Nix reads the Git blob.
+# Inspect both representations, including the selected tree's own files.
+pointer='^version https://git-lfs\.github\.com/spec/'
+search rg --no-config -l "$pointer" "$ROOT/nix/hex0/sources" > "$OUTPUT_DIR/lfs-pointers.txt"
+if [ -s "$OUTPUT_DIR/lfs-pointers.txt" ]; then
     fail "Git LFS pointer files are present in the materialized stage0 worktree"
 fi
-
-# Nix's git flake fetcher imports Git blobs, not Git LFS-smudged worktree
-# content.  Audit the committed representation independently so a locally
-# materialized checkout cannot hide an unusable clean-source bootstrap.
-: > "$OUTPUT_DIR/git-blob-lfs-pointers.txt"
-while IFS= read -r tracked; do
-    case "$tracked" in
-        nix/hex0/sources/*)
-            if [ "$AUDIT_GIT_TREE" = INDEX ]; then
-                first_line="$(git -C "$ROOT" show ":$tracked" | sed -n '1p')"
-            else
-                first_line="$(git -C "$ROOT" show "$AUDIT_GIT_TREE:$tracked" | sed -n '1p')"
-            fi
-            if [ "$first_line" = 'version https://git-lfs.github.com/spec/v1' ]; then
-                echo "$tracked" >> "$OUTPUT_DIR/git-blob-lfs-pointers.txt"
-            fi
-            ;;
-    esac
-done << EOF
-$(git -C "$ROOT" ls-files nix/hex0/sources)
-EOF
+if [ "$AUDIT_GIT_TREE" = INDEX ]; then
+    tree=--cached
+else
+    tree=$(git -C "$ROOT" rev-parse --verify --end-of-options "$AUDIT_GIT_TREE^{tree}")
+fi
+search git -C "$ROOT" grep -l -e "$pointer" "$tree" -- nix/hex0/sources > "$OUTPUT_DIR/git-blob-lfs-pointers.txt"
 if [ -s "$OUTPUT_DIR/git-blob-lfs-pointers.txt" ]; then
     fail "committed stage0 Git blobs are LFS pointers and fail through a clean git flake source"
 fi
@@ -170,36 +164,46 @@ fi
     printf '%s\n' "$ROOT/build.sh" "$ROOT/default.nix" "$ROOT/flake.nix"
 } | LC_ALL=C sort -u > "$OUTPUT_DIR/active-files.txt"
 
-host_pattern='(/usr/bin/(cc|c\+\+|clang|gcc|as|ld|ar|ranlib|awk|perl|python3?|patch|sed)|(^|[^A-Za-z0-9_])(GCC_MODERN_HOST_(CC|CXX)|GCC46_BOOTSTRAP_(HOST_CC|MACHO_CC)|host_compiler|wrapper_host_(cc|cxx|ld))([^A-Za-z0-9_]|$))'
-: > "$OUTPUT_DIR/host-tool-candidates.txt"
+# Search the same sorted list in two passes, including files whose
+# names would be ignored during a recursive search.
+sources=()
 while IFS= read -r source; do
-    rg -n --with-filename --no-heading "$host_pattern" "$source" >> "$OUTPUT_DIR/host-tool-candidates.txt" || true
+    sources+=("$source")
 done < "$OUTPUT_DIR/active-files.txt"
+scan=(rg --no-config --sort path -n --with-filename --no-heading)
+host_pattern='(/usr/bin/(cc|c\+\+|clang|gcc|as|ld|ar|ranlib|awk|perl|python3?|patch|sed)|(^|[^A-Za-z0-9_])(GCC_MODERN_HOST_(CC|CXX)|GCC46_BOOTSTRAP_(HOST_CC|MACHO_CC)|host_compiler|wrapper_host_(cc|cxx|ld))([^A-Za-z0-9_]|$))'
+search "${scan[@]}" "$host_pattern" "${sources[@]}" > "$OUTPUT_DIR/host-tool-candidates.txt"
 
 source_transform_pattern='(perl .*-[0-9]*p|python[0-9]* .*patch|awk .*(:ELF_data|:HEX2_data|symbol)|sed -i|patch -p|BOOT_PATCH)'
-: > "$OUTPUT_DIR/semantic-transform-candidates.txt"
-while IFS= read -r source; do
-    rg -n --with-filename --no-heading "$source_transform_pattern" "$source" >> "$OUTPUT_DIR/semantic-transform-candidates.txt" || true
-done < "$OUTPUT_DIR/active-files.txt"
+search "${scan[@]}" "$source_transform_pattern" "${sources[@]}" > "$OUTPUT_DIR/semantic-transform-candidates.txt"
 
-if rg -q 'GCC_MODERN_(HOST_|(INPUT|WRAPPER)_HOST_)|host_compiler|host_source_compile' \
-    "$ROOT/nix/scripts/gcc-modern" "$ROOT/nix/gcc-modern"; then
-    fail "modern GCC still exposes host source compilation"
+{
+    search rg --no-config -n 'GCC_MODERN_(HOST_|(INPUT|WRAPPER)_HOST_)|host_compiler|host_source_compile' \
+        "$ROOT/nix/scripts/gcc-modern" "$ROOT/nix/gcc-modern"
+    search rg --no-config -n 'GCC46_BOOTSTRAP_(HOST_CC|MACHO_CC)|host_compile_source|GCC46_CXX_REUSE_ALL_GCC_OBJECTS' \
+        "$ROOT/nix/scripts/gcc-4.6" "$ROOT/nix/gcc-4.6" "$ROOT/sources/gcc46-scripts" \
+        "$ROOT"/scripts/build-gcc46*.sh
+} > "$OUTPUT_DIR/rejected-gcc-inputs.txt"
+if [ -s "$OUTPUT_DIR/rejected-gcc-inputs.txt" ]; then
+    fail "GCC exposes host compilation or object reuse. See rejected-gcc-inputs.txt"
 fi
-if rg -q 'GCC46_BOOTSTRAP_(HOST_CC|MACHO_CC)|host_compile_source|GCC46_CXX_REUSE_ALL_GCC_OBJECTS' \
-    "$ROOT/nix/scripts/gcc-4.6" "$ROOT/nix/gcc-4.6" "$ROOT/sources/gcc46-scripts" \
-    "$ROOT"/scripts/build-gcc46*.sh; then
-    fail "GCC 4.6 exposes host compilation or a second build with reused objects"
-fi
-printf 'index\tstage\tscript\tsha256\n' > "$OUTPUT_DIR/shell-stages.tsv"
-index=0
+
+steps=()
 while read -r name _; do
     case "$name" in '' | '#'*) continue ;; esac
-    step="$ROOT/steps/$name.sh"
-    index=$((index + 1))
-    printf '%s\t%s\t%s\t%s\n' "$index" "$(basename "$step" .sh)" "${step#"$ROOT/"}" \
-        "$(shasum -a 256 "$step" | awk '{ print $1 }')" >> "$OUTPUT_DIR/shell-stages.tsv"
+    steps+=("steps/$name.sh")
 done < "$ROOT/steps/manifest"
+if [ "${#steps[@]}" -eq 0 ]; then
+    echo "empty shell manifest" >&2
+    exit 1
+fi
+(
+    cd "$ROOT"
+    shasum -a 256 "${steps[@]}"
+) | awk '
+    BEGIN { OFS = "\t"; print "index", "stage", "script", "sha256" }
+    { name = $2; sub(/^steps\//, "", name); sub(/\.sh$/, "", name); print NR, name, $2, $1 }
+' > "$OUTPUT_DIR/shell-stages.tsv"
 
 # Resolve all stages from one evaluation and one store snapshot.
 bundle=$(cd "$OUTPUT_DIR" && pwd)

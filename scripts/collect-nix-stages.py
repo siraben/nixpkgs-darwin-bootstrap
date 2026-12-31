@@ -61,7 +61,18 @@ def collect(out, system, flake):
     log = out / "derivations/eval.stderr"
     with log.open("w") as stderr:
         result = subprocess.run(
-            ["nix", "eval", "--json", f"{flake}#packages.{system}", "--apply", expression],
+            [
+                "nix",
+                "eval",
+                "--json",
+                "--no-update-lock-file",
+                "--option",
+                "allow-import-from-derivation",
+                "false",
+                f"{flake}#packages.{system}",
+                "--apply",
+                expression,
+            ],
             stdout=subprocess.PIPE,
             stderr=stderr,
             check=False,
