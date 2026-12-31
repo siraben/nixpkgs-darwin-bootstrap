@@ -53,49 +53,68 @@ cmake -E copy_directory "$src/libcxx/include" build/include/c++/v1
 make -C build -j"$NIX_BUILD_CORES" install-unwind install-unwind-headers \
     install-cxxabi-headers install-cxx-headers install-cxx
 
-# Throw across a dylib boundary on a second thread. Check both the
-# recorded library paths and the signatures before running the client.
+# Throw across a dylib boundary on a second thread. Each destructor
+# appends its digit as the unwinder leaves that frame.
+cat > exception.h << 'EOF_CXX'
+struct Cleanup
+{
+    int &order;
+    int digit;
+    ~Cleanup() { order = order * 10 + digit; }
+};
+
+void raise_exception(int &order);
+EOF_CXX
 cat > exception.cc << 'EOF_CXX'
+#include "exception.h"
 #include <stdexcept>
-void raise_exception() { throw std::runtime_error("darwin"); }
+
+void raise_exception(int &order)
+{
+    Cleanup first{order, 1};
+    throw std::runtime_error("darwin");
+}
 EOF_CXX
 cat > client.cc << 'EOF_CXX'
+#include "exception.h"
 #include <filesystem>
 #include <stdexcept>
 #include <string>
 #include <thread>
 
-void raise_exception();
-
-static void unwind(bool& cleaned)
+[[gnu::noinline]] static void unwind(int &order)
 {
-    struct Cleanup {
-        bool& done;
-        ~Cleanup() { done = true; }
-    } guard{cleaned};
-    raise_exception();
+    Cleanup second{order, 2};
+    raise_exception(order);
 }
 
 int main()
 {
-    bool cleaned = false;
+    int order = 0;
     std::string message;
     std::thread worker([&] {
-        try {
-            unwind(cleaned);
-        } catch (const std::runtime_error& error) {
+        try
+        {
+            unwind(order);
+        }
+        catch (const std::runtime_error &error)
+        {
             message = error.what();
         }
     });
     worker.join();
-    return !cleaned || message != "darwin" || !std::filesystem::is_regular_file("client.cc");
+    return order != 12 || message != "darwin" ||
+           !std::filesystem::is_regular_file("client.cc");
 }
 EOF_CXX
 link() {
     "$CXX" -arch "$arch" -isysroot "$SDKROOT" -resource-dir "$resource" -std=c++17 \
         -nostdinc++ -isystem "$out/include/c++/v1" -L"$out/lib" "$@"
 }
-link -dynamiclib exception.cc -install_name "$PWD/libexception.dylib" -o libexception.dylib
+# The SDK aliases both -lm and -lpthread to libSystem. Select libc++
+# first in the library and exercise the driver's default in the client.
+link -dynamiclib exception.cc -lc++ -lm -lpthread \
+    -install_name "$PWD/libexception.dylib" -o libexception.dylib
 link client.cc ./libexception.dylib -o client
 for file in "$out"/lib/*.1.dylib libexception.dylib client; do
     llvm-otool -l "$file" > commands
@@ -105,6 +124,11 @@ llvm-otool -L client > libraries
 grep -Fq "$out/lib/libc++.1.dylib" libraries
 llvm-otool -L "$out/lib/libc++.dylib" > libraries
 grep -Fq "$out/lib/libunwind.1.dylib" libraries
-llvm-nm -m client > imports
-grep -Fq '__Unwind_Resume (from libc++)' imports
+# A successful catch alone can hide a switch to Apple's unwinder.
+llvm-nm -m -u "$out/lib/libc++.1.dylib" > imports
+grep -Fq '__Unwind_RaiseException (from libunwind)' imports
+for file in client libexception.dylib; do
+    llvm-nm -m -u "$file" > imports
+    grep -Fq '__Unwind_Resume (from libc++)' imports
+done
 ./client

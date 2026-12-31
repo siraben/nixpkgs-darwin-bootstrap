@@ -151,12 +151,14 @@ category. An Objective-C++ block calls its method and the client
 prints 42 through `std::cout`. Stage 1 uses the seed libc++. Stage 2
 and the final environment use the system libc++ named by the Apple stub.
 
-Darwin records the provider of each imported symbol. In the first
-runtime test, `llvm-nm -m` must report `__Unwind_Resume (from libc++)`.
-That entry reaches the private unwinder through the re-export.
-An explicit `-lm` or `-lpthread` can put libSystem first because the SDK
-aliases both to libSystem. Use `-lc++` before those flags when checking
-the private runtime by hand.
+Darwin records the provider of each imported symbol. The runtime test
+uses `llvm-nm -m` to check that libc++ calls `__Unwind_RaiseException`
+in the seed libunwind. As the exception leaves the library and then
+the client frame, both destructors must run in order. Both images
+must import `__Unwind_Resume` through the same libc++ re-export.
+The client uses the driver's defaults. The library links `-lc++` before
+`-lm -lpthread` because the SDK aliases both to libSystem, which also
+supplies an unwinder.
 
 GNU Hello exercises the full Nixpkgs package recipe, including its
 tests and install checks. Its Darwin link flags request `-liconv`.
