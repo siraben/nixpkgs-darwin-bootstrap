@@ -63,6 +63,9 @@ let
             export COMPILER_PATH=${compiler}/libexec
             export NIX_HARDENING_ENABLE=
             export CFLAGS="$CFLAGS -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0"
+            # The bootstrap GCC specs already ask ld to sign each program.
+            # Do the same for the reference compiler, including configure probes.
+            export LDFLAGS="-Wl,-adhoc_codesign"
           ''
         else
           ''
@@ -130,7 +133,7 @@ let
   gnu-hello-hash-comparison = runCommand "darwin-minimal-bootstrap-gnu-hello-hash-comparison" { } ''
     ${darwinBuildTools.setup}
     expected_bootstrap=0854f4ab9cf255a37ddfb6251198164e6f14f3606239c963d2530f77e257f90a
-    expected_nixpkgs=acc078015e0018f06fa99c9695bd087bf2603a6694b51d02c9feba807b108edb
+    expected_nixpkgs=a88dc74d21cc8adce5254c21d86bbc60b7b17c96e89330ebf09f762025c77e5b
     mkdir -p "$out/share/darwin-bootstrap"
     bootstrap_hash=$(sha256sum ${gnu-hello-gcc-latest-bootstrap}/bin/hello | cut -d' ' -f1)
     strict_hash=$(sha256sum ${gnu-hello-gcc-latest-strict}/bin/hello | cut -d' ' -f1)
