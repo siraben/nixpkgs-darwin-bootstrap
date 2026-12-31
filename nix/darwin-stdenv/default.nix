@@ -111,10 +111,22 @@ let
                   # Only install the programs, headers and libraries here.
                   # Python 3.14 asks for openssl_3_5 by name. Override the
                   # versioned package so it shares OpenSSL with sigtool.
-                  ${opensslName} = super.${opensslName}.overrideAttrs (old: {
-                    configureFlags = old.configureFlags ++ [ "no-docs" ];
-                    outputs = upstream.lib.subtractLists [ "man" "doc" ] old.outputs;
-                  });
+                  ${opensslName} = super.${opensslName}.overrideAttrs (
+                    old:
+                    {
+                      configureFlags = old.configureFlags ++ [ "no-docs" ];
+                      outputs = upstream.lib.subtractLists [ "man" "doc" ] old.outputs;
+                    }
+                    // upstream.lib.optionalAttrs intel {
+                      # The Arm pin already passes these settings. OpenSSL's
+                      # test harness ignores HARNESS_JOBS with VERBOSE=y.
+                      checkTarget = "test";
+                      checkFlags = [ "VERBOSE_FAILURE_PROGRESS=1" ];
+                      preCheck = old.preCheck + ''
+                        export HARNESS_JOBS=''${enableParallelChecking:+$NIX_BUILD_CORES}
+                      '';
+                    }
+                  );
 
                   # Perl generates helpers before parsing -Dsh. Give Configure
                   # the same shell as the build, including for libxcrypt's Perl.

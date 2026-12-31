@@ -218,6 +218,12 @@ only `configuration.h` changed. It now defines `OPENSSL_NO_DOCS`.
 Concurrent work varied between runs. The later OpenSSL build still
 installs its documentation.
 
+The Intel pilot spent 3,076 s running 4,521 tests in 356 files for
+OpenSSL 3.6.5. The default `VERBOSE=y` makes the test harness ignore
+`HARNESS_JOBS`. Stage 1 now uses the Arm pin's settings on Intel too.
+The harness can run up to `NIX_BUILD_CORES` jobs and prints details
+on failure.
+
 ### LLVM target selection on 30 December 2026
 
 The [first linker](../nix/native/macho-only.patch) handles Mach-O on
