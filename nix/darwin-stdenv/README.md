@@ -79,6 +79,12 @@ scripts/inspect-darwin-stdenv.py
 scripts/inspect-darwin-stdenv.py --system aarch64-darwin
 ```
 
+If the source archives are already in the store, run
+`scripts/inspect-darwin-stdenv.py --verify-store downloads` for Intel.
+Add `--system aarch64-darwin` for Arm. This checks the original downloads
+for the entire stdenv before building a compiler. The later checks also
+cover the trees that the bootstrap tools unpack and patch.
+
 Use the guard for builds. Keep signing enabled. The guard counts
 system-wide detached-signature lookups. It cannot count available Mach
 vouchers. The [timing notes](../../docs/PERFORMANCE.md) explain the limits

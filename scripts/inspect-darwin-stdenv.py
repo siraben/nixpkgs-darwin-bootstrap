@@ -393,6 +393,12 @@ def store_outputs(graph, roots):
 
 
 def checkpoint_roots(graph, plan, checkpoint):
+    if checkpoint == "downloads":
+        # Unpacking a source can require the very compiler we are bootstrapping.
+        # Only the original downloads can be checked before the first build.
+        downloads = {key for key, drv in graph.items() if drv["builder"] == "builtin:fetchurl"}
+        check(downloads, "no source downloads found")
+        return downloads
     selected = plan["selected"]
     if checkpoint == "bundle":
         return {Path(selected[name]).name for name in ("bundle", "unpack")}
@@ -619,8 +625,8 @@ if __name__ == "__main__":
     parser.add_argument(
         "--verify-store",
         metavar="STEP",
-        help="verify inputs through llvm, bundle, stage1, stage-xclang, stage2, stage3, stage4, "
-        "final or a step from --timing",
+        help="verify downloads or the inputs through llvm, bundle, stage1, stage-xclang, stage2, "
+        "stage3, stage4, final or a step from --timing",
     )
     parser.add_argument(
         "--installed", action="store_true", help="also verify the built payload and stage 1 program"
