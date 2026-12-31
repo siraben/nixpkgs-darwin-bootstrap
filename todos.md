@@ -3,8 +3,8 @@
 [Verified checkpoints](docs/STATUS.md) and [the trust policy](scripts/trust-policy.tsv)
 describe the current boundaries.
 
-- Trace the remaining [host utilities](nix/stage0/host-tools.nix) back
-  to the first step that needs each one.
+- Test narrower permissions for the eight utilities still unaccounted
+  for in the [Intel trace](nix/stage0/README.md#first-calls-to-apple-utilities-on-intel).
 - Verify both [Darwin handoffs](nix/darwin-stdenv/README.md) from hex0
   through the final Nixpkgs compiler and the unmodified GNU Hello recipe.
 - Rebuild GCC 16 with itself. Compare both GNU Hello executables, check

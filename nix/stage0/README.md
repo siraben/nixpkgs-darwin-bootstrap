@@ -95,6 +95,35 @@ This records searches for the declared utilities. An absolute path, a
 shell builtin or a program that resets `PATH` can bypass the wrappers.
 Keep the original permissions audit alongside the trace.
 
+### First calls to Apple utilities on Intel
+
+At `920b1f2` we traced all 16 builders after hex0. The wrappers saw 36
+different commands. Read each row as the first use on that branch of the
+[build graph](default.nix). Bash and GCC each call `uname` because neither
+build depends on the other.
+
+| Builder or [step](../../steps/manifest) | First commands found on the host |
+| --- | --- |
+| Tools builder outside the numbered steps | `cmp`, `ln`, `mkdir`, `rm` |
+| 02 · hex1 | `chmod`, `cp`, `dd`, `wc` |
+| 06 · Mach-O patcher | `install` |
+| 08 · M2-Planet | `grep` |
+| 08b · sign the tools | `mv` |
+| 14d · check the tools | `cat` |
+| 15 · unpack Mes | `tar` |
+| 21 · build the C library | `tr` |
+| 28 · compile TinyCC | `od` |
+| 44 · install the compiler driver | `mktemp`, `readlink` |
+| 44b · rebuild the tools | `basename`, `cksum`, `dirname` |
+| Coreutils | `stat` |
+| Bash | `uname` |
+| 48 · GCC 4.6 | `diff`, `echo`, `env`, `expr`, `find`, `hostname`, `ls`, `pwd`, `rmdir`, `sleep`, `sort`, `touch`, `true`, `uname`, `uniq` |
+
+The trace skips the shells and libSystem. Of the other 45 names allowed
+by the recipes, nine never appeared directly. On this Mac `tar` links to
+`bsdtar`, so a call to `tar` needs permission for both paths. The remaining
+names were `comm`, `cut`, `date`, `head`, `printf`, `tail`, `test` and `xargs`.
+
 ## Apple silicon
 
 ```sh
