@@ -1,0 +1,107 @@
+{
+  "host": "Apple M1 Pro, 10 cores, 32 GiB, macOS 27.3.1 (26C91), Rosetta",
+  "system": "x86_64-darwin",
+  "signing": true,
+  "conditions": "Fresh shell targets from committed archives with verified downloads. The elapsed times exclude the separate goal test. Other builds ran concurrently. None of these runs qualified as idle-machine samples.",
+  "runs": [
+    {
+      "revision": "344fc2573957e166282af42ee4f65cd3276e2d0b",
+      "source_archive_sha256": "72ad4c72d6d32687a1b7efdc4b24c5da4337c05dec20d4c038a189ef60e62ca8",
+      "started": "2026-12-30T23:52:58-05:00",
+      "ended": "2026-12-31T00:52:14-05:00",
+      "steps_passed": 57,
+      "wall_seconds": 3555.64,
+      "user_seconds": 3862.91,
+      "system_seconds": 1775.72,
+      "selected_stage_seconds": {
+        "23-tinycc-mescc-m1": 352.76,
+        "48-gcc46-all-gcc": 747.88,
+        "55-gcc10-all-gcc": 1764.63
+      },
+      "libgcc_objects": 120,
+      "goal_exit_code": 0,
+      "sha256": {
+        "xgcc": "f16ed2bbdea6fe498d6d6ac057cb323f0d821a8725c356b0078a9702515eee54",
+        "cc1": "c70cb614a8e6baddd8b255d5b7cf029cbe06bb646894a994966916f99c6d4f31",
+        "libgcc.a": "1e3aad5ce6705bf360e694d169dcd49f8e4842430ec98c726aaa1a6a4fe66bae"
+      },
+      "detached_signatures": {
+        "peak_per_minute": 41,
+        "during_run": 114
+      },
+      "jobs": {
+        "mescc": 2,
+        "gcc46": 2,
+        "gcc10": 2
+      },
+      "deny_xcode": false
+    },
+    {
+      "revision": "7ce987e1dd04c266b78f5ef118f754b0cf3f2b6c",
+      "source_archive_sha256": "38dcd66ecaf6728b692681bcdd1142e18a411aae01d4de7d1ed12c72780bff2d",
+      "started": "2026-12-31T00:47:44-05:00",
+      "ended": "2026-12-31T01:47:17-05:00",
+      "steps_passed": 57,
+      "wall_seconds": 3572.64,
+      "user_seconds": 4042.13,
+      "system_seconds": 1445.52,
+      "selected_stage_seconds": {
+        "23-tinycc-mescc-m1": 358.96,
+        "48-gcc46-all-gcc": 670.74,
+        "55-gcc10-all-gcc": 1756.96
+      },
+      "libgcc_objects": 120,
+      "goal_exit_code": 0,
+      "sha256": {
+        "xgcc": "c65fa3415f75c67778518ee3daaf39d79f501e6db5cf23085d62285d9e526e7a",
+        "cc1": "24bd922ffa64a5fed7ea304a13750695d612b697a8312f5ee7ad756930b3a6a4",
+        "libgcc.a": "df3506c80690459dc187b944daa87bd6c66e6b6b5123f92f5edf7d06d93c99f1"
+      },
+      "detached_signatures": {
+        "peak_per_minute": 28,
+        "during_run": 106
+      },
+      "jobs": {
+        "mescc": 2,
+        "gcc46": 2,
+        "gcc10": 2
+      },
+      "deny_xcode": false
+    },
+    {
+      "revision": "da0b97d5fb4ac43d8f1a25d0f658f95028a2c804",
+      "source_archive_sha256": "c2f206a0d27f5793774ab097b07556c41e4d8171583a1a6a8174cec1012b9fca",
+      "started": "2026-12-31T01:11:51-05:00",
+      "ended": "2026-12-31T02:24:13-05:00",
+      "steps_passed": 59,
+      "wall_seconds": 4341.84,
+      "user_seconds": 3723.53,
+      "system_seconds": 1321.29,
+      "selected_stage_seconds": {
+        "23-tinycc-mescc-m1": 667.2,
+        "48-gcc46-all-gcc": 981.45,
+        "55-gcc10-all-gcc": 1369.15,
+        "56-darwin-tools": 2.41,
+        "57-gcc10-libgcc": 299.62
+      },
+      "libgcc_objects": 120,
+      "goal_exit_code": 0,
+      "sha256": {
+        "xgcc": "fbf425c6aaad8523f134457079029e328089782857c8db1bbdfbe7688ec4c481",
+        "cc1": "d23328ae816b50bfff60876519f4f273d8a75ad28a0b1a0c8a2b10b4cdcd835c",
+        "libgcc.a": "4a5cc331f394e713103f534a6c902c081d505c263c652a5c746d078e107e6d13"
+      },
+      "detached_signatures": {
+        "peak_per_minute": 32,
+        "during_run": 188
+      },
+      "jobs": {
+        "mescc": 1,
+        "gcc46": 1,
+        "gcc10": 2
+      },
+      "deny_xcode": true,
+      "profile_sha256": "b327172132a941ed4e1cd250962f3dfa1fefd3bbace799b48faf8320288edb6c"
+    }
+  ]
+}

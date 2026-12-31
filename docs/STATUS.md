@@ -2,6 +2,30 @@
 
 ## 31 December 2026
 
+### Rebuilding the Darwin ports
+
+The first compiler needs the Darwin sources before it can build a
+patcher. At `ea3a5a1`, [step 16](../scripts/replay-ports.sh) undid
+the [early patches](../nix/patches/stage0) and recovered all 17 files
+from the pinned upstream revisions. Each file passed its SHA-256 check.
+Applying the patches again reproduced the checked-in sources byte for
+byte. The next M2-Planet was built from that result.
+
+### Compiling and linking without the developer tools
+
+At `da0b97d`, the [restricted shell build](PERFORMANCE.md#checking-for-developer-tool-dependencies)
+completed all 59 steps. TinyCC built `as`, `ld` and `nm`. Each matched
+its Nix counterpart byte for byte. GCC 10 then built 120 objects for
+`libgcc.a`. All 137 external definitions matched the earlier build
+using Apple's tools. Both C programs returned 7. The link map traced
+the signed and unsigned 128-bit divisions to the new archive.
+
+Leaving debug information out of these 120 objects reduced the archive
+from 581,506 to 157,842 bytes with the same assembler. The remaining
+sections and relocations were identical. This check covers the arithmetic
+helpers used by the shell build. The Nix stages build the C++ runtime
+and unwinder separately.
+
 ### Repeating the first Bash build
 
 The first Bash now unpacks its sources with the bootstrap gzip and tar.

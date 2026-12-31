@@ -305,6 +305,25 @@ hashes, CPU times and counts of `DetachedSignatures` lookups. The
 [guard](../scripts/guard-build.py) observes system-wide log messages.
 Available Mach vouchers cannot be inferred from those counts.
 
+## Signed builds on 31 December 2026
+
+The [three runs](verification/shell-2026-12-31.json) used the same M1 Pro
+as on 29 December. Each started with an empty target. The last column
+counts system-wide detached-signature lookups. Other builds were running,
+so these measurements locate expensive steps but cannot establish a speedup.
+
+| Revision | Steps | Wall time | TinyCC (23) | GCC 4.6 (48) | GCC 10 and runtime (55 onward) | Peak lookups/min |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `344fc25` | 57 | 59m 16s | 353 s | 748 s | 1,765 s | 41 |
+| `7ce987e` | 57 | 59m 33s | 359 s | 671 s | 1,757 s | 28 |
+| `da0b97d` | 59 | 72m 22s | 667 s | 981 s | 1,671 s | 32 |
+
+The first two runs used two workers throughout and Apple's tools for
+the last step. The third blocked developer tools and used one worker
+for MesCC and GCC 4.6, two for GCC 10. Of the last 1,671 seconds,
+the compiler took 1,369, building the Darwin tools took 2 and compiling
+the arithmetic library took 300. All three passed the separate goal test.
+
 ## Checking for developer tool dependencies
 
 Run this from a source checkout on macOS with `sandbox-exec` available.
