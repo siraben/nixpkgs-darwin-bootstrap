@@ -22,8 +22,8 @@ def nix(*args):
     return json.loads(subprocess.check_output(["nix", *args, *flags], cwd=ROOT))
 
 
-def derivations(root):
-    result = nix("derivation", "show", "--recursive", root)
+def derivations(*roots):
+    result = nix("derivation", "show", "--recursive", *roots)
     return {Path(key).name: drv for key, drv in result["derivations"].items()}
 
 
@@ -438,6 +438,12 @@ def timed_inputs(graph, plan, name):
 
 def verify_store(graph, plan, checkpoint):
     """Include tools that the installed stdenv no longer references."""
+    if checkpoint == "downloads":
+        # Hello uses the stdenv. Its sources lie outside the stdenv's inputs.
+        # Follow the clients in the timing plan as well.
+        clients = [p for p in plan.get("checkpoints", {}).values() if Path(p).name not in graph]
+        if clients:
+            graph = graph | derivations(*clients)
     if checkpoint in plan.get("checkpoints", {}):
         graph, roots = timed_inputs(graph, plan, checkpoint)
     else:

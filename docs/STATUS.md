@@ -46,8 +46,10 @@ verified and the shell had no store references. Here-documents of
 The [store audit](../scripts/inspect-darwin-stdenv.py) at `5e245e7`
 verified 188 downloads for the Intel stdenv and 190 for Arm. The two
 builds shared 139 files. Including the final GNU Hello clients brought
-the total to 254 distinct downloads. Each matched its pinned SHA-256
-and passed `nix store verify`.
+the total to 254 distinct downloads. Stage 1 fetched Hello separately.
+Checking all 11 steps in the [handoff plan](../scripts/darwin-stdenv-stages.txt)
+covered 202 downloads on Intel and 204 on Arm. All 255 distinct files
+matched their pinned SHA-256 and passed `nix store verify`.
 
 ## 30 December 2026
 

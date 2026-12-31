@@ -82,7 +82,9 @@ scripts/inspect-darwin-stdenv.py --system aarch64-darwin
 If the source archives are already in the store, run
 `scripts/inspect-darwin-stdenv.py --verify-store downloads` for Intel.
 Add `--system aarch64-darwin` for Arm. This checks the original downloads
-for the entire stdenv before building a compiler. The later checks also
+for the entire stdenv before building a compiler. Add `--timing "$log"`
+to include the downloads for any test programs in that timing run.
+For example, GNU Hello needs its own tarball. The later checks also
 cover the trees that the bootstrap tools unpack and patch.
 
 Use the guard for builds. Keep signing enabled. The guard counts
