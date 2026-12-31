@@ -96,7 +96,7 @@ to tell which stages finished and how much other work ran alongside them.
 
 On 31 December the first hex0 build started at 02:19:01 EST. The
 wrapped compiler test finished at 05:54:25, **3 h 35 min 24 s** later.
-The [build events](verification/nix-intel-stage1-2026-12-31.tsv) match
+The [build events](verification/nix-stage1-2026-12-31.tsv) match
 the derivations for the seed and all 83 ordinary builds needed by
 `seed-stage1-check` at `920b1f2`. The table excludes 71 fixed downloads.
 Nix registered seven of those during the run. The elapsed time includes
@@ -115,6 +115,21 @@ After Bash, we started the independent GNU packages while Coreutils
 was still building. Findutils took 532.93 s. The tools were ready
 21 min 31 s after Bash. Summing all the individual jobs would count
 some intervals more than once and give 4 h 9 min 36 s.
+
+### Arm from hex0 to the first Nixpkgs compiler test
+
+The Arm test finished at 07:54:52 EST, **5 h 35 min 51 s** after the
+same Intel hex0 build. In the [event table](verification/nix-stage1-2026-12-31.tsv),
+select `both` and `arm` to follow this path. The two targets share 47
+builds, including the first Clang. The 43 additional builds for Arm
+start with the shell. The table omits the fixed downloads for both
+targets. These timings include other work on the Mac.
+
+The two Clang builds accounted for 61% of the elapsed time. The Intel
+Clang took 8,055 s with six workers to build the Arm compiler and tools.
+It ran under Rosetta. The Arm TableGen programs it produced ran natively.
+Once the Arm shell and libraries were ready, the GNU tools could build
+alongside LLVM. They finished at 06:25, well before Clang.
 
 ### From the Intel wrapper to GNU Hello
 

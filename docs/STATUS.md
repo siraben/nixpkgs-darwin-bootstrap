@@ -104,6 +104,22 @@ check confirmed that the only libraries loaded from the store were
 the new libc++ and libunwind. This test still uses the seed Clang.
 Nixpkgs rebuilds the compiler in the [later stages](../nix/darwin-stdenv/README.md).
 
+### Handing the Arm tools to Nixpkgs
+
+At `920b1f2` all [14 Arm stages](../scripts/darwin-arm64-stages.txt)
+passed. From the same Intel hex0 build, the [run took 5 h 35 min 51 s](PERFORMANCE.md#arm-from-hex0-to-the-first-nixpkgs-compiler-test).
+Nix verified 90 local outputs from 89 recipes and 74 fixed outputs.
+The unpacker, bootstrap tools, stage 1 stdenv and compiler test all
+reproduced with three cores.
+
+The installed check found 41 signed Arm images and 2,034 Arm objects in
+83 archives. The wrapper test printed 42, recorded one call to `main`
+and loaded only libc++ and libunwind from the store. Both Clangs also
+compiled two small C programs for both targets. For each target the
+two toolchains produced identical objects, signed executables and a
+signed library. After eight replacements of the executable, open file
+descriptors still read the old program while new launches ran the new one.
+
 ### Building GNU Hello with the first Intel Clang
 
 The [stage 1 recipe](../nix/darwin-stdenv/default.nix) adds GNU libiconv
