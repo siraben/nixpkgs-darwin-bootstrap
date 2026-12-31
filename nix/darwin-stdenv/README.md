@@ -370,8 +370,39 @@ HTTPS URL where possible. For GNU config, BMake and DarwinTools, the
 UnZip recipe takes one Debian patch with its mail header intact. The
 Arm recipe removes mail headers. Both use the same source archive.
 
-Nix reuses fixed outputs already in the store. Use a clean store to
-test each builder.
+### Checking the source builders
+
+Nix can reuse an unpacked tree even when a different program produced
+it. This can hide a broken unpacker or patch filter. Once the stdenv
+sources are ready, check them and the tools that prepared them. Use
+the same system and, for a timed build, the same `--timing` directory.
+Check the final Hello fetcher separately with `--verify-store seed-darwin-hello`.
+
+```sh
+log=$(mktemp -d)
+scripts/inspect-darwin-stdenv.py --system "$system" \
+    --verify-store prepared > "$log/sources.json"
+jq '.store' "$log/sources.json"
+```
+
+`preparedSources` counts fixed outputs that need another build first.
+`sourceBuildsToCheck` lists those for which Nix records a different
+recipe or cannot confirm a local build. Their hashes have already
+passed. Ask Nix to repeat the requested recipes and compare the outputs.
+
+```sh
+jq -r '.store.sourceBuildsToCheck[].requested + "^out"' \
+    "$log/sources.json" > "$log/recipes"
+if [ -s "$log/recipes" ]; then
+    scripts/guard-build.py --report "$log/replay.tsv" -- \
+        xargs scripts/nix-bootstrap.sh --offline --rebuild --no-link \
+        --option substitute false --option allow-import-from-derivation false \
+        < "$log/recipes" > "$log/replay.log" 2>&1
+fi
+```
+
+Keep the rebuild log. A successful comparison can leave the original
+producer in the store database.
 
 ## Keeping one LLVM source tree
 

@@ -21,6 +21,17 @@ def recipe(outputs, **inputs):
 
 
 class StoreTests(unittest.TestCase):
+    def test_prepared_sources_need_a_builder_and_a_fixed_hash(self):
+        graph = {
+            "raw": recipe({"out": "archive"}),
+            "tar": recipe({"out": "tar"}),
+            "tree": recipe({"out": "source"}, raw=["out"], tar=["out"]),
+            "compiler": recipe({"out": "cc"}, tree=["out"]),
+        }
+        for key in ("raw", "tree"):
+            graph[key]["outputs"]["out"]["hash"] = "pinned"
+        self.assertEqual(audit["checkpoint_roots"](graph, {}, "prepared"), {"tree"})
+
     def test_timed_client_must_use_the_selected_stdenv(self):
         plan = {
             "experiment": [{"name": "stdenv-darwin", "drvPath": "final"}],

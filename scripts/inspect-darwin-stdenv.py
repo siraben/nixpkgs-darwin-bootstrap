@@ -399,6 +399,16 @@ def checkpoint_roots(graph, plan, checkpoint):
         downloads = {key for key, drv in graph.items() if drv["builder"] == "builtin:fetchurl"}
         check(downloads, "no source downloads found")
         return downloads
+    if checkpoint == "prepared":
+        # These fixed outputs require other derivations to unpack an
+        # archive, select SDK headers or turn a commit into a patch.
+        sources = {
+            key
+            for key, drv in graph.items()
+            if "hash" in drv["outputs"].get("out", {}) and inputs(drv)
+        }
+        check(sources, "no prepared sources found")
+        return sources
     selected = plan["selected"]
     if checkpoint == "bundle":
         return {Path(selected[name]).name for name in ("bundle", "unpack")}
@@ -439,8 +449,8 @@ def timed_inputs(graph, plan, name):
 def verify_store(graph, plan, checkpoint):
     """Include tools that the installed stdenv no longer references."""
     if checkpoint == "downloads":
-        # Hello uses the stdenv. Its sources lie outside the stdenv's inputs.
-        # Follow the clients in the timing plan as well.
+        # Include the clients' direct downloads. Keep "prepared" scoped
+        # to stdenv. The final Hello fetcher needs the finished compiler.
         clients = [p for p in plan.get("checkpoints", {}).values() if Path(p).name not in graph]
         if clients:
             graph = graph | derivations(*clients)
@@ -454,6 +464,8 @@ def verify_store(graph, plan, checkpoint):
     info = nix("path-info", "--json", "--json-format", "1", *paths)
     fixed = 0
     local = set()
+    prepared = 0
+    unconfirmed = {}
     for path, (key, output) in paths.items():
         # A builder can create its output directory before Nix registers it.
         record = info.get(path)
@@ -473,6 +485,16 @@ def verify_store(graph, plan, checkpoint):
             actual = record["narHash"]
         check(actual == output["hash"], f"fixed output differs: {path}")
         fixed += 1
+        if inputs(graph[key]):
+            # A cache hit can leave our unpacker or patch filter untested.
+            prepared += 1
+            requested = str(STORE / key)
+            if record.get("deriver") != requested or not record["ultimate"]:
+                unconfirmed[path] = {
+                    "requested": requested,
+                    "recorded": record.get("deriver"),
+                    "local": record["ultimate"],
+                }
 
     # Recompute the archive hashes that the local database reports.
     subprocess.run(
@@ -484,6 +506,8 @@ def verify_store(graph, plan, checkpoint):
         "localBuilds": len(local),
         "localOutputs": len(paths) - fixed,
         "fixedOutputs": fixed,
+        "preparedSources": prepared,
+        "sourceBuildsToCheck": unconfirmed,
     }
 
 
@@ -641,8 +665,8 @@ if __name__ == "__main__":
     parser.add_argument(
         "--verify-store",
         metavar="STEP",
-        help="verify downloads or the inputs through llvm, bundle, stage1, stage-xclang, stage2, "
-        "stage3, stage4, final or a step from --timing",
+        help="verify inputs for downloads, prepared, llvm, bundle, stage1, stage-xclang, "
+        "stage2, stage3, stage4, final or a step from --timing",
     )
     parser.add_argument(
         "--installed", action="store_true", help="also verify the built payload and stage 1 program"
