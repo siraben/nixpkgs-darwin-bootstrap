@@ -33,10 +33,12 @@ gcc10_build_make configure-target-libgcc \
 # Pass these as Make expressions for the target's own source directory.
 extra="\$(srcdir)/config/darwin-64.c \$(srcdir)/config/i386/cpuinfo.c"
 extra="$extra \$(srcdir)/config/i386/sfp-exceptions.c \$(softfp_file_list)"
+# libgcc adds -g after CFLAGS_FOR_TARGET, recording the build directory
+# in every archive member. Set its own debug flag last.
 rm -f "$LB/libgcc.a"
 "$MAKE" -C "$LB" libgcc.a -j"${BOOT_GCC10_JOBS:-1}" MAKEINFO=true \
     AR="$AR" AR_FOR_TARGET="$AR" RANLIB="$RANLIB" \
-    NM="$tools/nm" LIB2ADD="$extra" LIB2ADD_ST= \
+    NM="$tools/nm" LIBGCC2_DEBUG_CFLAGS=-g0 LIB2ADD="$extra" LIB2ADD_ST= \
     LIB2FUNCS_ST=__gcc_bcmp LIB2ADDEH= \
     "LIB2_DIVMOD_EXCEPTION_FLAGS=-fno-exceptions -fno-non-call-exceptions"
 
