@@ -59,9 +59,17 @@ the Nixpkgs shell, compiler and SDK.
 
 The [builder](builder.sh) checks for conflicts when two parents supply
 the same path. It keeps the inputs needed by later stages and discards
-temporary objects. The [list of Apple utilities](host-tools.nix) is
-part of the trust boundary. For example, GCC's configure scripts still
-use the host shell and sort.
+temporary objects.
+
+### Where Apple utilities enter the build
+
+The [audit](../../scripts/audit-stage0.py) checks each stage's
+[host permissions](host-tools.nix) separately. Read `firstHostRequests`
+to find where a path first becomes available on each branch. For example,
+Mes asks for tar to unpack its sources. The earlier assemblers have no
+such permission. Bash and GCC 4.6 both ask for sort during configuration
+on separate branches. A declaration shows what a builder can access.
+It cannot tell which commands actually ran.
 
 ## Apple silicon
 

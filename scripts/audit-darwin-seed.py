@@ -572,6 +572,7 @@ def audit(drvs):
         "packages": list(PACKAGES),
         "arm64Packages": list(ARM_PACKAGES),
         "independent": len(independent),
+        "stage0FirstHostRequests": result["firstHostRequests"],
         "derivations": len(drvs),
         "hostPaths": sorted(hosts),
         "bootstrapInputs": sorted(EDGES[TOOLS]),

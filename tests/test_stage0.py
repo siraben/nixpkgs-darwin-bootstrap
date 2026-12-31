@@ -52,6 +52,17 @@ class GraphTests(unittest.TestCase):
         self.node["env"]["__impureHostDeps"] = "/usr/bin/cc"
         self.rejected("unexpected host paths")
 
+    def test_archiver_before_mes(self):
+        tools = "1" * 32 + "-darwin-stage0-tools.drv"
+        self.graph["derivations"] = {
+            tools: {
+                "env": {"name": "darwin-stage0-tools", "__impureHostDeps": "/usr/bin/tar"},
+                "inputs": {"drvs": {self.drv: {}}},
+            },
+            self.drv: self.node,
+        }
+        self.rejected("darwin-stage0-tools unexpected host paths")
+
     def test_sandbox_escape(self):
         self.node["env"]["__noChroot"] = "1"
         self.rejected("uses __noChroot")

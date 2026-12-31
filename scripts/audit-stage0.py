@@ -6,6 +6,7 @@ import hashlib
 import json
 import subprocess
 import sys
+from functools import cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -203,7 +204,10 @@ for package in PACKAGE_INPUTS:
     for dependency in EDGES[package]:
         EDGES.setdefault(dependency, set())
 
-HOST = {
+# Check each stage separately. For example, Mes may use tar to unpack
+# its sources. That does not give an assembler permission to use tar.
+RUNTIME = {"/usr/lib/libSystem.B.dylib"}
+FILES = RUNTIME | {
     "/bin/bash",
     "/bin/cat",
     "/bin/chmod",
@@ -214,20 +218,20 @@ HOST = {
     "/bin/mv",
     "/bin/rm",
     "/bin/sh",
-    "/usr/bin/basename",
-    "/usr/bin/bsdtar",
-    "/usr/bin/cksum",
     "/usr/bin/cmp",
-    "/usr/bin/dirname",
     "/usr/bin/install",
-    "/usr/bin/mktemp",
-    "/usr/bin/od",
-    "/usr/bin/readlink",
-    "/usr/bin/tail",
-    "/usr/bin/tar",
-    "/usr/bin/tr",
     "/usr/bin/wc",
-    "/usr/lib/libSystem.B.dylib",
+}
+CHECKS = FILES | {"/usr/bin/grep"}
+MESCC = CHECKS | {"/usr/bin/tr"}
+ARCHIVES = {"/usr/bin/bsdtar", "/usr/bin/tar", "/usr/bin/tail"}
+OBJECTS = {"/usr/bin/od", "/usr/bin/tr"}
+DRIVER = FILES | {
+    "/usr/bin/basename",
+    "/usr/bin/cksum",
+    "/usr/bin/dirname",
+    "/usr/bin/mktemp",
+    "/usr/bin/readlink",
 }
 CONFIGURE = {
     "/bin/date",
@@ -247,17 +251,48 @@ CONFIGURE = {
     "/usr/bin/head",
     "/usr/bin/printf",
     "/usr/bin/sort",
+    "/usr/bin/tail",
     "/usr/bin/touch",
     "/usr/bin/true",
     "/usr/bin/uname",
     "/usr/bin/uniq",
     "/usr/bin/xargs",
 }
+HOST_TOOLS = {
+    "darwin-stage0-tools": CHECKS,
+    EXPAND: CHECKS,
+    "darwin-stage0-mes": CHECKS | ARCHIVES,
+    "darwin-stage0-libc": MESCC,
+    "darwin-stage0-libc-tcc": MESCC,
+    "darwin-stage0-tinycc-m1": MESCC,
+    "darwin-stage0-tinycc": CHECKS | OBJECTS,
+    "darwin-stage0-cc": CHECKS | DRIVER,
+    "darwin-stage0-make": CHECKS | DRIVER | ARCHIVES,
+    "darwin-stage0-text-tools": DRIVER | ARCHIVES,
+    COREUTILS: DRIVER | ARCHIVES | {"/usr/bin/stat"},
+    BYACC: DRIVER | ARCHIVES,
+    FILE_TOOLS: DRIVER | ARCHIVES,
+    BASH: DRIVER | ARCHIVES | CONFIGURE,
+    "darwin-stage0-gcc46-frontends": DRIVER | OBJECTS | CONFIGURE | ARCHIVES,
+    "darwin-stage0-gcc46": DRIVER | OBJECTS | CONFIGURE,
+}
 
 
 def check(condition, message):
     if not condition:
         raise ValueError(message)
+
+
+def first_requests(declared):
+    """A host path can first appear on more than one independent branch."""
+
+    @cache
+    def inherited(stage):
+        return set().union(*(declared[p] | inherited(p) for p in EDGES[stage]))
+
+    return {
+        stage: sorted(new) for stage, paths in declared.items() if (new := paths - inherited(stage))
+    }
 
 
 def store_path(path):
@@ -368,7 +403,7 @@ def audit(data, target, system, seed_system=None):
             check(filename not in pins, f"duplicate pin for {filename}")
             pins[filename] = (digest, url)
     seen = set()
-    hosts = set()
+    declared = {}
     files = {}
     for drv in graph.values():
         env = drv["env"]
@@ -382,16 +417,10 @@ def audit(data, target, system, seed_system=None):
         check(parents == EDGES[name], f"{name} depends on {sorted(parents)}")
         sources = {store_path(s) for s in inputs.get("srcs", drv.get("inputSrcs", []))}
         host = set(env.get("__impureHostDeps", "").split())
-        if name.startswith("darwin-stage0-gcc46") or name == BASH:
-            allowed = HOST | CONFIGURE
-        elif name in {"darwin-stage0-text-tools", BYACC, FILE_TOOLS}:
-            allowed = HOST
-        else:
-            allowed = HOST | {"/usr/bin/grep"}
-        if name == COREUTILS:
-            allowed = HOST | {"/usr/bin/stat"}
+        native_builder = name in NATIVE or name == "hex0-raw"
+        allowed = RUNTIME if native_builder else HOST_TOOLS.get(name, set())
         check(host <= allowed, f"{name} unexpected host paths {sorted(host - allowed)}")
-        hosts.update(host)
+        declared[name] = host
         for key in ("__noChroot", "__sandboxProfile", "__impure", "__structuredAttrs"):
             check(not env.get(key), f"{name} uses {key}")
         if name in pins:
@@ -408,8 +437,8 @@ def audit(data, target, system, seed_system=None):
             continue
         platform = seed_system if name == "hex0-raw" else system
         check(drv["system"] == platform, f"unexpected platform for {name}")
-        if name in NATIVE or name == "hex0-raw":
-            check(host == {"/usr/lib/libSystem.B.dylib"}, f"{name} uses extra host tools")
+        if native_builder:
+            check(host == RUNTIME, f"{name} must declare libSystem")
         if name in NATIVE:
             check(system == "aarch64-darwin", f"unexpected system for {name}")
             outputs = {
@@ -479,7 +508,8 @@ def audit(data, target, system, seed_system=None):
         "seedSystem": seed_system,
         "target": str(target),
         "derivations": sorted(raw if name == "hex0-raw" else name for name in seen),
-        "hostPaths": sorted(hosts),
+        "hostPaths": sorted(set().union(*declared.values())),
+        "firstHostRequests": first_requests(declared),
         "textFiles": files,
     }
 
