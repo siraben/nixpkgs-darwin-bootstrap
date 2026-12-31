@@ -74,6 +74,21 @@ Both executables passed signature checks and linked only to libSystem.
 Nix verified 52 locally built outputs and 57 fixed outputs for this test
 and its prerequisites.
 
+### Rebuilding the GNU Hello reference
+
+At `b8f49e8` the [Nixpkgs reference](../nix/gnu-hello.nix) built GNU
+Hello 2.12.3 with GCC 15.3.0. Its old hash matched the unsigned Intel
+executable. Asking the linker to sign each program preserved all 12
+Mach-O sections. The signed Hello passed Apple's strict signature check,
+linked only to libSystem and printed a greeting over 20 KiB long.
+
+The first repeat produced the same executable. Nix rejected the package
+because `configure.stdout` recorded a different temporary source path.
+After leaving the configure log in the build directory, we built with
+three workers and reproduced the entire output with two. Both builds
+used the [signed linker helpers](PERFORMANCE.md#signing-the-gnu-hello-reference).
+This checks the independent reference for the GCC 16 comparison.
+
 ### Compiling and linking without the developer tools
 
 At `da0b97d`, the [restricted shell build](PERFORMANCE.md#checking-for-developer-tool-dependencies)

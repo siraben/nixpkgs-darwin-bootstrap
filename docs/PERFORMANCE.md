@@ -118,6 +118,31 @@ compiler alone accounted for about 2,938 s between the first and last
 writes to its Make log. Building libgcc took another 31 s and libstdc++
 294 s by the same measure.
 
+With GCC 10 in place, Python 3.11.18 and CMake 4.1.6 could build
+independently. Nix started CMake at 04:05:49 EST with seven cores and
+Python three seconds later with eight. Python finished in 267.22 s and
+CMake in 605.98 s. Their combined wall time was about 606 s. Preparing
+the LLVM 21.1.8 sources had already taken 20.58 s during the GCC build.
+
+### Signing the GNU Hello reference
+
+The Nixpkgs GCC wrapper uses a response file when linking. Its linker
+wrapper expands the arguments and writes another file for `ld`. During
+configure, process samples showed the wrapper running three unsigned
+programs by their absolute store paths. [The reference recipe](../nix/scripts/darwin/reference-gcc.nix)
+now uses signed copies of `expand-response-params`, `mktemp` and `rm`.
+
+| GNU Hello 2.12.3 with signed output | Workers | Lookups during run | Peak per minute |
+| --- | ---: | ---: | ---: |
+| Original response file helpers | 3 | 293 | 97 |
+| Original helpers, repeat | 2 | 361 | 117 |
+| Signed helpers | 3 | 70 | 60 |
+| Signed helpers, repeat | 2 | 58 | 30 |
+
+All four runs produced the same signed executable. The guard counts
+system-wide `DetachedSignatures` lookups. Concurrent builds can contribute
+to the counts, and the rolling minute can include events before startup.
+
 ### Compiler and runtime checks on 30 December 2026
 
 We measured the steps separately on an M1 Pro while other builds ran.
