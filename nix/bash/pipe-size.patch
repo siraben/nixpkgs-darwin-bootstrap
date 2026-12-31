@@ -1,0 +1,14 @@
+--- builtins/Makefile.in
++++ builtins/Makefile.in
+@@ -250,7 +250,4 @@
+-pipesize.h:	psize.aux
+-	$(SHELL) $(srcdir)/psize.sh > $@
+-
+-# Technically this is wrong; the pipe size should be for the target system,
+-# not the build host.
+-psize.aux:	psize.c
+-	$(CC_FOR_BUILD) $(CCFLAGS_FOR_BUILD) ${LDFLAGS_FOR_BUILD} -o $@ $(srcdir)/psize.c
++# Use the fallback from psize.sh. Measuring how much a writer can send
++# before the reader exits makes here-document code depend on scheduling.
++pipesize.h:
++	@echo '#define PIPESIZE 512' > $@

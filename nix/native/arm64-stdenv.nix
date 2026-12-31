@@ -11,7 +11,7 @@ let
   shell = intel.stdenv.mkDerivation {
     pname = "darwin-seed-build-shell-arm64";
     version = "5.3.${toString (builtins.length source.releases)}";
-    inherit (source) src releases;
+    inherit (source) src releases pipeSize;
     allowedReferences = [ ];
     buildTriple = "x86_64-apple-darwin";
     triple = "aarch64-apple-darwin";

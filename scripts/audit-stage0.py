@@ -78,6 +78,7 @@ PACKAGE_FILES = {
     BASH: {
         "script": ("nix/bash/build.sh",),
         "converter": ("nix/bash/context.awk",),
+        "pipeSize": ("nix/bash/pipe-size.patch",),
         "grammar": ("nix/bash/byacc.patch",),
         "jobControl": ("nix/bash/job-control.c",),
         "compat": ("nix/bash/bootstrap.patch",),

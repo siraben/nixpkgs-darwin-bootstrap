@@ -27,6 +27,7 @@ derivation {
   src = archives."bash-5.3.tar.gz";
   releases = map (file: archives.${file}) releases;
   converter = ./context.awk;
+  pipeSize = ./pipe-size.patch;
   grammar = ./byacc.patch;
   jobControl = ./job-control.c;
   compat = ./bootstrap.patch;

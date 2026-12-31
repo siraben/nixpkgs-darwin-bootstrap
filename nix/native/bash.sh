@@ -2,10 +2,10 @@
 # Bootstrap the Arm build shell first. The payload gets a second Bash
 # configured on the target, where the feature checks can run.
 set -eu -o pipefail
-: "${triple:?}" "${src:?}" "${out:?}" "${releases:?}" "${version:?}" "${NIX_BUILD_CORES:?}"
+: "${triple:?}" "${src:?}" "${out:?}" "${releases:?}" "${pipeSize:?}" "${version:?}" "${NIX_BUILD_CORES:?}"
 gzip -dc "$src" | tar xf -
 cd bash-5.3
-for release in $releases; do
+for release in $releases "$pipeSize"; do
     patch --batch -p0 -s < "$release"
 done
 
@@ -25,7 +25,7 @@ buildTriple=${buildTriple:-$triple}
     --disable-net-redirections --disable-rpath --disable-threads \
     --disable-debugger --disable-help-builtin --disable-coprocesses \
     --disable-function-import
-make -j"$NIX_BUILD_CORES" SHELL="$BASH" bash
+make -j"$NIX_BUILD_CORES" localedir= SHELL="$BASH" bash
 mkdir -p "$out/bin"
 cp bash "$out/bin/"
 ln -s bash "$out/bin/sh"

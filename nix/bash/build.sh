@@ -3,7 +3,7 @@
 set -eu
 : "${src:?}" "${tools:?}" "${byacc:?}" "${coreutils:?}" "${releases:?}" "${out:?}"
 : "${ranlib:?}" "${converter:?}" "${compat:?}" "${grammar:?}" "${jobControl:?}"
-: "${files:?}"
+: "${files:?}" "${pipeSize:?}"
 export PATH="$byacc/bin:$tools/bin:$coreutils/bin:$files/bin:/usr/bin:/bin" LC_ALL=C
 mkdir -p build "$out/bin"
 gzip -dc "$src" > bash.tar
@@ -16,6 +16,7 @@ cd source
 # shellcheck disable=SC2086 # Nix store paths, one per patch.
 gawk -f "$converter" $releases > ../upstream.patch
 boot-patch -s ../upstream.patch
+boot-patch -s "$pipeSize"
 boot-patch -s "$compat"
 boot-patch -s "$grammar"
 rm y.tab.c y.tab.h
@@ -58,7 +59,10 @@ export LIBS="$PWD/job-control.o" CPPFLAGS="$CPPFLAGS -DWUNTRACED=2"
     --disable-function-import
 
 grep -q '^#define JOB_CONTROL 1$' config.h
-make -j"${NIX_BUILD_CORES:-1}" CPPFLAGS_FOR_BUILD="$CPPFLAGS -include getopt.h" \
+# With NLS disabled bindtextdomain expands to its directory argument.
+# TinyCC retains that literal. Keep the output path out of the signed
+# image so Nix can compare a rebuild without rewriting its signature.
+make -j"${NIX_BUILD_CORES:-1}" localedir= CPPFLAGS_FOR_BUILD="$CPPFLAGS -include getopt.h" \
     LIBS_FOR_BUILD="$support/getopt.o" LOCAL_LIBS="$support/regex.o" bash
 
 ./bash --noprofile --norc -ec '
@@ -73,6 +77,10 @@ make -j"${NIX_BUILD_CORES:-1}" CPPFLAGS_FOR_BUILD="$CPPFLAGS -include getopt.h" 
     [[ ${BASH_REMATCH[1]} == 42 ]]
     printf -v letter "%b" "\\x41"
     [[ $letter == A ]]
+    read -r line <<EOF
+hello $letter
+EOF
+    [[ $line == "hello A" ]]
 '
 install bash "$out/bin/bash"
 ln -s bash "$out/bin/sh"

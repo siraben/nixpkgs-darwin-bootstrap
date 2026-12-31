@@ -33,7 +33,7 @@ let
   bash = build {
     pname = "darwin-seed-bash-${darwinArch}";
     version = "5.3.${toString (builtins.length source.releases)}";
-    inherit (source) src releases;
+    inherit (source) src releases pipeSize;
     buildCommand = "source ${./bash.sh}";
   };
   allocate = build {
