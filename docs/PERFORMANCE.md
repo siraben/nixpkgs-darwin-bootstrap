@@ -92,6 +92,30 @@ Matching the plan identifies the build. The store and installed checks
 verify its outputs. Read `stages.tsv` and `workload-quality.txt` separately
 to tell which stages finished and how much other work ran alongside them.
 
+### Intel from hex0 to the first Nixpkgs compiler test
+
+On 31 December the first hex0 build started at 02:19:01 EST. The
+wrapped compiler test finished at 05:54:25, **3 h 35 min 24 s** later.
+The [build events](verification/nix-intel-stage1-2026-12-31.tsv) match
+the derivations for the seed and all 83 ordinary builds needed by
+`seed-stage1-check` at `920b1f2`. The table excludes 71 fixed downloads.
+Nix registered seven of those during the run. The elapsed time includes
+gaps between invocations and overlap with other builds. The timer
+rejected the run for benchmark comparisons.
+
+| Longest jobs on the path to Clang | Seconds | Share of wall time |
+| --- | ---: | ---: |
+| GCC 4.6 front ends | 1,102.89 | 9% |
+| GCC 10 and its runtime libraries | 3,340.78 | 26% |
+| Clang, LLD and LLVM tools | 4,252.93 | 33% |
+
+These three jobs have to run in sequence. Other work can overlap.
+For example, we prepared the LLVM source while building GCC 10.
+After Bash, we started the independent GNU packages while Coreutils
+was still building. Findutils took 532.93 s. The tools were ready
+21 min 31 s after Bash. Summing all the individual jobs would count
+some intervals more than once and give 4 h 9 min 36 s.
+
 ### From hex0 to the Nix GCC 10 on 31 December 2026
 
 The [21 stage times](verification/nix-gcc10-2026-12-31.tsv) sum to

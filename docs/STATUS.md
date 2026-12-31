@@ -86,6 +86,24 @@ re-exported it through a second library and changed the install names.
 The stripped client linked only against the public library and libSystem,
 retained its 32 MiB stack request and returned the expected result.
 
+### Handing the Intel tools to Nixpkgs
+
+At `920b1f2` all [35 Intel stages](../scripts/darwin-seed-stages.txt)
+passed, from hex0 to the first wrapped compiler test. The
+[build events](PERFORMANCE.md#intel-from-hex0-to-the-first-nixpkgs-compiler-test)
+span 3 h 35 min 24 s with other jobs running. Nix verified 84 local
+outputs from 83 recipes and 72 fixed outputs, including hex0. Rebuilding
+the unpacker, bootstrap tools, stage 1 stdenv and test with three cores
+reproduced all four outputs.
+
+The [installed check](../scripts/inspect-darwin-stdenv.py) verified 41
+signed images, including the test program, and 1,923 objects in 83
+archives. The program found the Objective-C category in the archive,
+printed 42 and recorded one call to `main`. At `d8e4e1d`, the loader
+check confirmed that the only libraries loaded from the store were
+the new libc++ and libunwind. This test still uses the seed Clang.
+Nixpkgs rebuilds the compiler in the [later stages](../nix/darwin-stdenv/README.md).
+
 ### Using the Nixpkgs wrappers
 
 At `920b1f2` the [wrapper test](../nix/macho/native-stdenv.nix) compiled
