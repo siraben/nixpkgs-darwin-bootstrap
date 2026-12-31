@@ -17,16 +17,19 @@ let
     inherit nixpkgs seed target;
     compilerRT = runtime.compiler-rt;
   };
-  runtime = import ./runtimes.nix {
-    inherit (early) stdenv;
-    inherit target;
-    sdk = seed.seed-apple-sdk;
-    llvmSource = seed.seed-llvm-source;
-    llvm = seed.seed-llvm;
-    cmake = seed.seed-cmake;
-    python = seed.seed-python;
-    uname = seed.seed-uname;
-  };
+  runtimeFor =
+    compiler:
+    import ./runtimes.nix {
+      inherit (early) stdenv;
+      inherit target;
+      sdk = seed.seed-apple-sdk;
+      llvmSource = seed.seed-llvm-source;
+      llvm = compiler;
+      cmake = seed.seed-cmake;
+      python = seed.seed-python;
+      uname = seed.seed-uname;
+    };
+  runtime = runtimeFor seed.seed-llvm;
   # LLVM builds TableGen for the new machine and runs it immediately.
   # These executables and the resulting compiler link to the arm64 libc++.
   llvm = runtime.buildWithClang {
@@ -67,4 +70,35 @@ packages
 // {
   seed-bootstrap-tools = bootstrapFiles.bootstrapTools;
   seed-bootstrap-unpack = bootstrapFiles.unpack;
+
+  # Once Clang runs on Arm, ask it to rebuild its own runtime libraries.
+  # Keep the comparison separate from the tools we pass to Nixpkgs.
+  seed-runtime-check =
+    let
+      native = runtimeFor llvm;
+    in
+    assert native.compiler-rt.drvPath != runtime.compiler-rt.drvPath;
+    assert native.runtimes.drvPath != runtime.runtimes.drvPath;
+    early.stdenv.mkDerivation {
+      name = "darwin-seed-runtime-check";
+      allowedReferences = [ ];
+      buildCommand = ''
+        for archive in libclang_rt.osx.a libclang_rt.profile_osx.a; do
+            cmp ${runtime.compiler-rt}/lib/darwin/"$archive" ${native.compiler-rt}/lib/darwin/"$archive"
+        done
+        cmp ${runtime.runtimes}/lib/libc++experimental.a ${native.runtimes}/lib/libc++experimental.a
+
+        # Each dylib names its own store directory in the load commands.
+        # Compare the sections and symbols, which are independent of that name.
+        dump() (
+            cd "$1/lib"
+            ${llvm}/bin/llvm-objdump --full-contents --syms libc++.1.dylib libunwind.1.dylib
+        )
+        dump ${runtime.runtimes} > cross
+        dump ${native.runtimes} > native
+        test "$(grep -c '^Contents of section __TEXT,__text:' native)" = 2
+        cmp cross native
+        grep 'file format mach-o arm64$' native > "$out"
+      '';
+    };
 }

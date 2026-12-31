@@ -132,6 +132,14 @@ of LLVM targets. Stage 4 uses that compiler to rebuild the remaining
 tools. See the [complete list of steps](../../scripts/darwin-stdenv-stages.txt) and the
 [verification record](../../docs/STATUS.md) for what has run.
 
+On Apple silicon, run `build_seed runtime-check` with
+`system=aarch64-darwin` to [repeat the runtime build](../native/arm64.nix).
+The first Arm libraries let us link Clang itself. Now the Arm Clang can
+build the same libraries. The check compares the archives byte for byte.
+The shared libraries record their own store paths, so it compares the
+contents of every section and the symbol tables instead. This extra
+build is independent of the Nixpkgs stages.
+
 Both [LLVM rebuilds](llvm.nix) run on the machine they target. LLVM
 installs `llvm-tblgen` in `$out/bin` and records that directory
 in `LLVMConfig.cmake`. Clang and LLD look there for the generator.
