@@ -7,9 +7,6 @@ set -eu
 
 work="$TARGET/work/gcc46-source"
 out="$TARGET/gcc46-darwin-bootstrap-src"
-# Nix links this tree into the current output. Record its stable input
-# path so a comparison build can use a different temporary directory.
-headers=$(cd "$TARGET/tcc-darwin-cc-root/include/tcc-darwin-bootstrap" && pwd -P)
 
 rm -rf "$work"
 mkdir -p "$work"
@@ -31,13 +28,6 @@ for patch in gcc46-genconditions-tcc-safe gcc46-darwin-bootstrap-host \
     gcc46-darwin-macho-driver prepare-source; do
     boot-patch -p1 < "$SOURCES/gcc46-patches/$patch.patch"
 done
-
-# Point GCC's native include path at the headers used to build it.
-{
-    printf 'NATIVE_SYSTEM_HEADER_DIR = %s\n' "$headers"
-    cat gcc/Makefile.in
-} > gcc/Makefile.new
-mv gcc/Makefile.new gcc/Makefile.in
 
 cd "$work"
 rm -rf "$out"

@@ -66,13 +66,14 @@ if ! ../src/configure \
     exit 1
 fi
 
-# Reuse the released Flex output with the build configuration header.
-{
-    echo '#include "bconfig.h"'
-    cat ../src/gcc/gengtype-lex.c
-} > gcc/gengtype-lex.c
+# The release scanner already includes bconfig.h. Copy it into the
+# build directory so Make never needs to regenerate it with Flex.
+cp ../src/gcc/gengtype-lex.c gcc/
 
 echo "== building GCC 4.6 (C and C++) =="
+# The source patch removes GCC's /usr/include default. The top-level
+# Makefile clears MAKEOVERRIDES, so pass the path through the environment.
+export NATIVE_SYSTEM_HEADER_DIR="$headers"
 # Autoconf uses ":" when no lex is available. GMP only needs a scanner
 # for its optional calculator. Keep configure away from host flex and
 # fail if a GCC rule tries to regenerate a scanner from the release.
