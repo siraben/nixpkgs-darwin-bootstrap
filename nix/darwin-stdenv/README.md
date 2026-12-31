@@ -210,9 +210,11 @@ the Mach-O signatures before the new `llvm-otool` reports architectures
 and linked libraries. The check also reads the object headers in every
 static archive.
 
-Finally, the check runs the stage 1 program again. The installed
-`llvm-profdata` must report one call to `main`. The program should
-reference only the new runtime package in the store.
+Finally, the check runs the stage 1 program with a clean environment.
+The installed `llvm-profdata` must report one call to `main`. The program
+references only the new runtime package in the store. Check
+`loadedStoreLibraries` for the two files dyld loaded from that package,
+libc++ and libunwind. Foundation also brings in Apple's system libraries.
 
 ## Leaving the bootstrap tools behind
 

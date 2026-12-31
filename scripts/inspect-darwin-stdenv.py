@@ -515,21 +515,27 @@ def inspect_archives(bundle, tools, lib, archives):
     return {"archives": len(archives), "objects": objects}
 
 
-def check_profile(tools, answer, runtimes):
-    """Read back the profile with the same LLVM release that wrote it."""
+def run_stage1(tools, answer, runtimes):
+    """Check the profile and report which store libraries dyld actually loaded."""
     references = subprocess.check_output(
         ["nix-store", "--query", "--references", answer.parent.parent], text=True
     ).splitlines()
     check(references == [runtimes], f"unexpected stage 1 references: {references}")
     with TemporaryDirectory() as directory:
         profile = Path(directory) / "answer.profraw"
-        env = {**os.environ, "LLVM_PROFILE_FILE": str(profile)}
-        check(subprocess.check_output([answer], env=env) == b"42\n", "unexpected stage 1 answer")
+        env = {"DYLD_PRINT_LIBRARIES": "1", "LLVM_PROFILE_FILE": str(profile)}
+        run = subprocess.run([answer], env=env, capture_output=True, text=True, check=True)
+        check(run.stdout == "42\n", "unexpected stage 1 answer")
         report = subprocess.check_output(
             [tools / "llvm-profdata", "show", "--function=main", "--counts", profile], text=True
         )
         lines = {line.strip() for line in report.splitlines()}
         check({"main:", "Function count: 1"} <= lines, f"unexpected stage 1 profile: {report}")
+
+    # Foundation also loads Apple's C++ libraries. Compare only store
+    # paths and resolve versioned symlinks just as dyld does.
+    loaded = {Path(p).resolve(strict=True) for p in run.stderr.split() if p.startswith(f"{STORE}/")}
+    return loaded - {answer.resolve(strict=True)}
 
 
 def installed_files(roots):
@@ -550,9 +556,11 @@ def inspect_installed(bundle, answer):
     for name in ("sigtool", "codesign", "codesign_allocate"):
         check(os.access(tools / name, os.X_OK), f"missing signing tool: {name}")
     bash = (tools / "bash").resolve(strict=True)
+    runtime_images = set()
     for name in ("libc++.1.dylib", "libunwind.1.dylib"):
         expected = Path(bundle["runtimes"]) / "lib" / name
         check((lib / name).samefile(expected), f"unexpected link to {name}")
+        runtime_images.add(expected.resolve(strict=True))
 
     roots = sorted(map(Path, requisites(bundle["out"])))
     images = [answer]
@@ -609,13 +617,15 @@ def inspect_installed(bundle, answer):
     check(client == expected, f"changed stage 1 imports: {sorted(client ^ expected)}")
     expected.add(bundle["runtimes"] + "/lib/libunwind.1.dylib")
     check(libraries == expected, f"changed libraries: {sorted(libraries ^ expected)}")
-    check_profile(tools, answer, bundle["runtimes"])
+    loaded = run_stage1(tools, answer, bundle["runtimes"])
+    check(loaded == runtime_images, f"unexpected stage 1 store libraries: {sorted(loaded)}")
     return {
         **inspect_archives(bundle, tools, lib, archives),
         "storePaths": len(roots),
         "signedImages": len(images),
         "scripts": scripts,
         "libraries": sorted(libraries),
+        "loadedStoreLibraries": sorted(map(str, loaded)),
         "stage1Program": str(answer),
     }
 
