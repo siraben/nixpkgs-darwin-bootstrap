@@ -124,6 +124,13 @@ of LLVM targets. Stage 4 uses that compiler to rebuild the remaining
 tools. See the [complete list of steps](../../scripts/darwin-stdenv-stages.txt) and the
 [verification record](../../docs/STATUS.md) for what has run.
 
+Both [LLVM rebuilds](llvm.nix) run on the machine they target. LLVM
+installs `llvm-tblgen` in `$out/bin` and records that directory
+in `LLVMConfig.cmake`. Clang and LLD look there for the generator.
+Clang builds its own generators as well. This lets the bootstrap skip
+a separate TableGen build. The final Nixpkgs package set still provides
+the full TableGen package, including `mlir-tblgen`.
+
 Run the optional `--verify-store` checks while the intermediate outputs
 are still available. The compiler can run after Nix has collected its
 build tools. Auditing its construction also needs those tools and the
@@ -337,7 +344,7 @@ test each builder.
 
 ## Keeping one LLVM source tree
 
-TableGen, LLVM, Clang and compiler-rt use different parts of the same
+LLVM, Clang, LLD and compiler-rt use different parts of the same
 release. Nixpkgs normally makes a separate store copy of each selection
 before unpacking it in another build directory. Instead, [run the same
 copy commands](llvm.nix) during each component's unpack phase. This
@@ -352,8 +359,8 @@ stages of the corresponding Nixpkgs revision.
 
 | Target | Stock derivations | With seed tools | Stock fixed outputs with the same path, hash and mode |
 | --- | ---: | ---: | ---: |
-| Intel | 505 | 658 | 142 of 153 |
-| Apple silicon | 516 | 678 | 158 of 169 |
+| Intel | 505 | 655 | 142 of 153 |
+| Apple silicon | 516 | 675 | 158 of 169 |
 
 On each target, 11 fixed outputs change. They supply the stock bootstrap
 files, SDK extractions, cpio, pbzx and patchutils. The new graph counts
