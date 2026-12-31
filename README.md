@@ -231,5 +231,5 @@ scripts/nix-bootstrap.sh --dry-run --offline --option substitute false \
 * `scripts/package-source.py --output source.tar.gz` exports the committed
   tree with its relative symlinks. Fetch the archives in the extracted
   tree. The package excludes local builds, mirrors and untracked files.
-* [Earlier reviews](docs/BOOTSTRAP-REVIEW.md), [build history](docs/STATUS.md)
+* [Earlier reviews](docs/BOOTSTRAP-REVIEW.md), [build history](docs/HISTORY.md)
   and [working notes](todos.md) record the revisions they describe.
