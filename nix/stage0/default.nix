@@ -79,7 +79,9 @@ let
 
   m2 = [
     "scripts/build-m2-tool.sh"
-    "sources/stage0-posix"
+    "sources/stage0-posix/M2-Planet"
+    "sources/stage0-posix/M2libc"
+    "sources/stage0-posix/mescc-tools"
     "nix/M2libc/amd64"
     "nix/M2libc/Darwin/bootstrap.c"
     "scripts/pad-macho.sh"
@@ -153,6 +155,13 @@ let
       ];
       steps = stepsFor "mes";
       files = m2 ++ [
+        "scripts/replay-ports.sh"
+        "nix/patches/stage0"
+        "nix/hex0/sources/hex1_AMD64_darwin.hex0"
+        "nix/hex0/sources/hex2_AMD64_darwin.hex1"
+        "nix/M2libc/aarch64/libc-core-Darwin.M1"
+        "nix/stage0/aarch64/cc.M1"
+        "nix/stage0/aarch64/runtime.M1"
         "scripts/tarball-sha256s.sh"
         "scripts/tarballs.txt"
         "sources/mes-darwin"

@@ -1,0 +1,184 @@
+Port the first C compiler to Darwin. Check carry after each
+system call and separate writable storage from code.
+
+https://github.com/oriansj/stage0-posix-amd64/tree/15535f88e25825f01a0de275b6d45f77e618bd6b
+
+--- a/stage0-posix-amd64/cc_amd64.M1
++++ b/stage0-posix-amd64/cc_amd64.M1
+@@ -15,6 +15,17 @@
+ # You should have received a copy of the GNU General Public License
+ # along with stage0.  If not, see <http://www.gnu.org/licenses/>.
+ 
++# Darwin uses LC_MAIN and reports syscall errors in the carry flag.
++# Keep the port's additional encodings together.
++DEFINE cmp_edi,3 83FF03
++DEFINE cmp_rax,1 4883F801
++DEFINE jc 0F82
++DEFINE mov_rbx,rsi 4889F3
++DEFINE mov_rdi,[rbx+8] 488B7B08
++DEFINE mov_rdi,[rbx+16] 488B7B10
++DEFINE movabs_r13, 49BD
++DEFINE HEAP 0000F00000000000
++
+ DEFINE add_al, 04
+ DEFINE add_rax, 4805
+ DEFINE add_rbx, 4881C3
+@@ -207,34 +218,28 @@
+     # TYPE => 24
+     # ARGS/DEPTH => 32
+ 
+-# Where the ELF Header is going to hit
+-# Simply jump to _start
+-# Our main function
++# Darwin enters with argc in EDI and argv in RSI.
+ :_start
+-    pop_rax                     # Get the number of arguments
+-    pop_rdi                     # Get the program name
+-    pop_rdi                     # Get the actual input name
+-    mov_rsi, %0                 # prepare read_only
+-    mov_rax, %2                 # the syscall number for open()
+-    syscall                     # Now open that damn file
+-    mov_r15,rax                 # Preserve the file pointer we were given
++    cmp_edi,3
++    jne %Exit_Failure
++    mov_rbx,rsi                 # Save argv across open
++    mov_rdi,[rbx+8]             # argv[1]
++    mov_rsi, %0                 # O_RDONLY
++    mov_rax, %0x2000005         # open
++    syscall
++    jc %Exit_Failure
++    mov_r15,rax                 # Input descriptor
+ 
+-    pop_rdi                     # Get the actual output name
+-    mov_rsi, %577               # Prepare file as O_WRONLY|O_CREAT|O_TRUNC
+-    mov_rdx, %384               # Prepare file as RW for owner only (600 in octal)
+-    mov_rax, %2                 # the syscall number for open()
+-    syscall                     # Now open that damn file
+-    cmp_rax, %0                 # Check for missing output
+-    jg %_start_out              # Have real input
+-    mov_rax, %1                 # Use stdout
++    mov_rdi,[rbx+16]            # argv[2]
++    mov_rsi, %0x601             # O_WRONLY | O_CREAT | O_TRUNC
++    mov_rdx, %384               # 0600
++    mov_rax, %0x2000005         # open
++    syscall
++    jc %Exit_Failure
++    mov_r14,rax                 # Output descriptor
+ 
+-:_start_out
+-    mov_r14,rax                 # Preserve the file pointer we were given
+-
+-    mov_rax, %12                # the Syscall # for SYS_BRK
+-    mov_rdi, %0                 # Get current brk
+-    syscall                     # Let the kernel do the work
+-    mov_r13,rax                 # Set our malloc pointer
++    # The static table begins at 0xe00000. Leave its first MiB for globals.
++    movabs_r13, HEAP
+ 
+     call %fix_types                     # Resolve relative addresses in types struct to absolute
+     mov_rax, %0                         # HEAD = NULL
+@@ -263,7 +268,7 @@
+ 
+ :Done
+     mov_rdi, %0                         # All is well
+-    mov_rax, %0x3C                      # put the exit syscall number in eax
++    mov_rax, %0x2000001          # exit
+     syscall                             # Call it a good day
+ 
+ 
+@@ -496,18 +501,10 @@
+     ret
+ 
+ 
+-# Malloc isn't actually required if the program being built fits in the initial memory
+-# However, it doesn't take much to add it.
+-# Requires R13 to be initialized and RAX to have the number of desired bytes
++# Allocate RAX bytes from the writable segment reserved by the linker.
+ :malloc
+-    mov_rdi,r13                  # Using the current pointer
+-    add_rdi,rax                  # Request the number of desired bytes
+-    mov_rax, %12                 # the Syscall # for SYS_BRK
+-    push_rcx                     # Protect rcx
+-    push_r11                     # Protect r11
+-    syscall                      # call the Kernel
+-    pop_r11                      # Restore r11
+-    pop_rcx                      # Restore rcx
++    mov_rdi,r13
++    add_rdi,rax
+     mov_rax,r13                  # Return pointer
+     mov_r13,rdi                  # Update pointer
+     ret
+@@ -741,12 +738,13 @@
+     push_rax                     # Assume bad (If nothing read, value will remain EOF)
+     lea_rsi,[rsp]                # Get stack address
+     mov_rdi,r15                  # Where are we reading from
+-    mov_rax, %0                  # the syscall number for read
++    mov_rax, %0x2000003          # read
+     push_rdx                     # Protect RDX
+     mov_rdx, %1                  # set the size of chars we want
+     push_rcx                     # Protect RCX
+     push_r11                     # Protect R11
+-    syscall                      # call the Kernel
++    syscall
++    jc %Exit_Failure
+     pop_r11                      # Restore R11
+     pop_rcx                      # Restore RCX
+ 
+@@ -839,12 +837,15 @@
+     push_rax                    # We are writing rax
+     lea_rsi,[rsp]               # Get stack address
+     mov_rdi,r14                 # Write to target file
+-    mov_rax, %1                 # the syscall number for write
++    mov_rax, %0x2000004          # write
+     push_rdx                    # Protect RDX
+     mov_rdx, %1                 # set the size of chars we want
+     push_rcx                    # Protect RCX
+     push_r11                    # Protect R11
+-    syscall                     # call the Kernel
++    syscall
++    jc %Exit_Failure
++    cmp_rax,1                    # A short write loses output
++    jne %Exit_Failure
+     pop_r11                     # Restore R11
+     pop_rcx                     # Restore RCX
+     pop_rdx                     # Restore RDX
+@@ -4943,6 +4944,12 @@
+     push_rdx                                  # Protect RDX
+     mov_rcx,rax                               # S1 in place
+     mov_rdx,rbx                               # S2 in place
++    # A missing token can leave a null pointer or a small field offset.
++    # No string starts in page zero.
++    cmp_rcx, %4096
++    jl %match_False
++    cmp_rdx, %4096
++    jl %match_False
+ :match_Loop
+     mov_al,[rcx]                              # S1[0]
+     movzx_rax,al                              # Make it useful
+@@ -5135,7 +5142,7 @@
+ # Does NOT return
+ :Exit_Failure
+     mov_rdi, %1                               # All is wrong
+-    mov_rax, %0x3C                            # put the exit syscall number in eax
++    mov_rax, %0x2000001          # exit
+     syscall                                   # Call it a bad day
+ 
+ 
+@@ -5209,7 +5216,7 @@
+     jne %debug_list_iter                      # iterate otherwise
+ 
+     mov_rdi, %666                             # All is HELL
+-    mov_rax, %0x3C                            # put the exit syscall number in rax
++    mov_rax, %0x2000001          # exit
+     syscall                                   # Call it a bad day
+ 
+ :debug_list_string0
+@@ -5385,6 +5392,8 @@
+ "_"
+ 
+ 
++# The linker moves this table and all later globals to writable memory.
++:ELF_data
+ :prim_types
+ :type_void
+     %type_int>type_void %0               # NEXT

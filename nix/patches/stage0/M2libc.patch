@@ -1,0 +1,846 @@
+Build stdlib.c and string.c together. Provide the instruction
+encodings and the startup and syscall conventions used on Darwin.
+
+https://github.com/oriansj/M2libc/tree/df9ed2cda3935524d821cd24343720a2a2e50f5f
+
+--- a/M2libc/stdlib.c
++++ b/M2libc/stdlib.c
+@@ -347,22 +347,9 @@
+ 	return new_alloc;
+ }
+ 
+-/************************************************************************
+- * Provide a POSIX standardish memset function to keep things working   *
+- ************************************************************************/
+-void* memset(void* ptr, int value, int num)
+-{
+-	char* s;
+-	/* basically walk the block 1 byte at a time and set it to any value you want */
+-	for(s = ptr; 0 < num; num = num - 1)
+-	{
+-		s[0] = value;
+-		s = s + 1;
+-	}
++/* The Darwin builds include string.c in the same translation unit. */
++void* memset(void* dest, int ch, size_t count);
+ 
+-	return ptr;
+-}
+-
+ /************************************************************************
+  * Provide a POSIX standardish calloc function to keep things working   *
+  ************************************************************************/
+--- a/M2libc/amd64/amd64_defs.M1
++++ b/M2libc/amd64/amd64_defs.M1
+@@ -28,6 +28,7 @@
+ DEFINE add_rax,rbp 4801E8
+ DEFINE add_rax,rdx 4801D0
+ DEFINE add_rax,r13 4C01E8
++DEFINE add_rax,r8 4C01C0
+ DEFINE add_rax,r14 4C01F0
+ DEFINE add_rax,r15 4C01F8
+ DEFINE add_rbx, 4881C3
+@@ -37,10 +38,12 @@
+ DEFINE add_rbx,rdx 4801D3
+ DEFINE add_rbx,rdi 4801FB
+ DEFINE add_rdx,BYTE 4883C2
++DEFINE add_rsi,rax 4801C6
+ DEFINE add_rsp,rbx 4801DC
+ DEFINE add_rsp,rdi 4801FC
+ DEFINE add_rsp,r14 4C01F4
+ DEFINE add_rsp,r15 4C01FC
++DEFINE and_rax,BYTE 4883E0
+ DEFINE and_rax,rbx 4821D8
+ DEFINE and_rbx,rcx 4821CB
+ DEFINE and_rsp, 4881E4
+@@ -49,6 +52,7 @@
+ DEFINE cmp_rax, 483D
+ DEFINE cmp_rax,BYTE 4883F8
+ DEFINE cmp_al,BYTE 3C
++DEFINE cmp_rax,r9 4C39C8
+ DEFINE cmp_rax,rcx 4839C8
+ DEFINE cmp_rax,rdx 4839D0
+ DEFINE cmp_rbx,rax 4839C3
+@@ -73,6 +77,9 @@
+ DEFINE jmp_rcx FFE1
+ DEFINE je 0F84
+ DEFINE jne 0F85
++DEFINE ja 0F87
++DEFINE jc 0F82
++DEFINE jnc 0F83
+ DEFINE jl 0F8C
+ DEFINE jge 0F8D
+ DEFINE jle 0F8E
+@@ -102,6 +109,7 @@
+ DEFINE lea_r8,[rbp+DWORD] 4C8D85
+ DEFINE lea_r8,[rsp+DWORD] 4C8D8424
+ DEFINE lea_r9,[rbp+DWORD] 4C8D8D
++DEFINE lea_r9,[rsp+DWORD] 4C8D8C24
+ DEFINE lea_r10,[rsp+DWORD] 4C8D9424
+ DEFINE lea_r12,[rip+DWORD] 4C8D25
+ DEFINE mov_cr3,rax 0F22D8
+@@ -111,6 +119,8 @@
+ DEFINE mov_rdi, 48C7C7
+ DEFINE mov_rdx, 48C7C2
+ DEFINE mov_rsi, 48C7C6
++DEFINE mov_r8, 49C7C0
++DEFINE mov_r9, 49C7C1
+ DEFINE mov_r10, 49C7C2
+ DEFINE mov_r13, 49C7C5
+ DEFINE mov_r14, 49C7C6
+@@ -125,10 +135,12 @@
+ DEFINE mov_rax,rsi 4889F0
+ DEFINE mov_rax,r10 4C89D0
+ DEFINE mov_rax,r11 4C89D8
++DEFINE mov_rax,r8 4C89C0
+ DEFINE mov_rax,r14 4C89F0
+ DEFINE mov_rax,r15 4C89F8
+ DEFINE mov_rbx,rax 4889C3
+ DEFINE mov_rbx,rcx 4889CB
++DEFINE mov_rbx,rdx 4889D3
+ DEFINE mov_rbx,rsp 4889E3
+ DEFINE mov_rbx,rdi 4889FB
+ DEFINE mov_rbx,r10 4C89D3
+@@ -137,6 +149,7 @@
+ DEFINE mov_rbp,rdi 4889FD
+ DEFINE mov_rbp,r13 4C89ED
+ DEFINE mov_rbp,rsp 4889E5
++DEFINE mov_rdi,rbp 4889EF
+ DEFINE mov_rcx,rax 4889C1
+ DEFINE mov_rcx,rbx 4889D9
+ DEFINE mov_rcx,r11 4C89D9
+@@ -155,6 +168,8 @@
+ DEFINE mov_rsp,rax 4889C4
+ DEFINE mov_rsp,rbp 4889EC
+ DEFINE mov_rsp,r13 4C89EC
++DEFINE mov_r8,rbx 4989D8
++DEFINE mov_r9,rax 4989C1
+ DEFINE mov_r8,rsp 4989E0
+ DEFINE mov_r8,rax 4989C0
+ DEFINE mov_r10,rax 4989C2
+@@ -204,6 +219,9 @@
+ DEFINE mov_rdx,rdi 4889FA
+ DEFINE mov_rsi,[rsi] 488B36
+ DEFINE mov_rax,[rsp+DWORD] 488B8424
++DEFINE mov_rdi,[rsp+DWORD] 488BBC24
++DEFINE mov_rdx,[rsp+DWORD] 488B9424
++DEFINE mov_rsi,[rsp+DWORD] 488BB424
+ DEFINE mov_rax,[rip+DWORD] 488B05
+ DEFINE mov_rbp,[rip+DWORD] 488B2D
+ DEFINE mov_rsp,[rip+DWORD] 488B25
+@@ -307,12 +325,15 @@
+ DEFINE sub_rax,r14 4C29F0
+ DEFINE sub_rax,r15 4C29F8
+ DEFINE sub_rbx,rax 4829C3
++DEFINE sub_rdx,rax 4829C2
++DEFINE sub_rdi,BYTE 4883EF
+ DEFINE sub_rdi,rdx 4829D7
+ DEFINE sub_rsp,rdi 4829FC
+ DEFINE sub_rsp,r14 4C29F4
+ DEFINE sub_rsp,r15 4C29FC
+ DEFINE syscall 0F05
+ DEFINE test_rax,rax 4885C0
++DEFINE test_edx,edx 85D2
+ DEFINE test_rbx,rbx 4885DB
+ DEFINE wrmsr 0F30
+ DEFINE xchg_rbx,rax 4893
+--- a/M2libc/amd64/libc-core.M1
++++ b/M2libc/amd64/libc-core.M1
+@@ -14,34 +14,143 @@
+ ## You should have received a copy of the GNU General Public License
+ ## along with M2-Planet.  If not, see <http://www.gnu.org/licenses/>.
+ 
++# M2 pushes arguments from left to right. The last argument is at
++# [rsp+8], immediately above the return address. Reserve r8 and r9
++# for the next free byte and the end of the zero-filled arena.
+ :_start
++	mov_rbp,rsp
++	push_rdi                    ; LC_MAIN argc
++	push_rsi                    ; argv
++	push_rdx                    ; envp
+ 
+-	mov_rbp,rsp                 ; Protect rsp
++	mov_rdi, %0
++	mov_rsi, %134217728         ; 128 MiB
++	mov_rdx, %3                 ; PROT_READ | PROT_WRITE
++	mov_r10, %4098              ; MAP_PRIVATE | MAP_ANON
++	mov_r8, %-1
++	mov_r9, %0
++	mov_rax, %0x20000C5         ; mmap
++	syscall
++	jc %io_fail
++	mov_r8,rax
++	add_rax, %134217728
++	mov_r9,rax
+ 
+-	;; Prepare argv
+-	lea_rax,[rbp+DWORD] %8      ; ARGV_address = RBP + 8
+-	push_rax                    ; Put argv on the stack
++	mov_rdi,rbp
++	call %FUNCTION_main
++	mov_rdi,rax
++	jmp %io_exit
+ 
+-	;; Prepare envp
+-	mov_rax,rbp                 ; Address we need to load from
+-	mov_rax,[rax]               ; Get ARGC
+-	add_rax, %2                 ; OFFSET = ARGC + 2
+-	sal_rax, !3                 ; OFFSET = OFFSET * WORDSIZE
+-	add_rax,rbp                 ; ENVP_address = RSP + OFFSET
+-	push_rax                    ; Put envp on the stack
++:FUNCTION_exit
++:FUNCTION__exit
++	mov_rdi,[rsp+DWORD] %8
++	jmp %io_exit
++:io_fail
++	mov_rdi, %1
++:io_exit
++	mov_rax, %0x2000001
++	syscall
+ 
+-	;; Stack offset
+-	add_rbp, %8                 ; Fix rbp
++:FUNCTION_malloc
++	mov_rax,[rsp+DWORD] %8
++	cmp_rax, %134217728
++	ja %io_fail
++	add_rax,BYTE !7
++	and_rax,BYTE !-8
++	add_rax,r8
++	cmp_rax,r9
++	ja %io_fail
++	mov_rbx,rax
++	mov_rax,r8
++	mov_r8,rbx
++	ret
+ 
+-	;; Perform the main loop
+-	call %FUNCTION_main
++# Darwin sets carry and returns a positive errno on failure. A FILE*
++# is the file descriptor plus one, with zero reserved for a failed open.
++:FUNCTION_open
++	mov_rdi,[rsp+DWORD] %24
++	mov_rsi,[rsp+DWORD] %16
++	mov_rdx,[rsp+DWORD] %8
++	mov_rax, %0x2000005
++	syscall
++	jnc %io_opened
++	mov_rax, %0
++	ret
++:io_opened
++	inc_rax
++	ret
+ 
+-	push_rax                    ; Put return value on the stack
+-	push_rax                    ; So that _exit gets it
++:FUNCTION_fclose
++	mov_rdi,[rsp+DWORD] %8
++	sub_rdi,BYTE !1
++	mov_rax, %0x2000006
++	syscall
++	jc %io_fail
++	ret
+ 
+-:FUNCTION_exit
+-:FUNCTION__exit
++# Use a stack slot for the byte. Only a zero-length read means EOF.
++:FUNCTION_fgetc
++	mov_rdi,[rsp+DWORD] %8
++	push_rax
++	lea_rsi,[rsp+DWORD] %0
++	mov_rdx, %1
++	call %io_read
+ 	pop_rbx
+-	pop_rdi
+-	mov_rax, %0x3C
++	test_rax,rax
++	je %io_eof
++	mov_rax,rbx
++	movzx_rax,al
++	ret
++:io_eof
++	mov_rax, %-1
++	ret
++
++:FUNCTION_read
++	mov_rdi,[rsp+DWORD] %24
++	mov_rsi,[rsp+DWORD] %16
++	mov_rdx,[rsp+DWORD] %8
++:io_read
++	sub_rdi,BYTE !1
++:io_read_again
++	push_rdx                    ; Darwin can return a second result in rdx
++	mov_rax, %0x2000003
+ 	syscall
++	pop_rdx
++	jnc %io_return
++	cmp_rax,BYTE !4             ; EINTR
++	je %io_read_again
++	jmp %io_fail
++
++:FUNCTION_fputc
++	mov_rdi,[rsp+DWORD] %8
++	lea_rsi,[rsp+DWORD] %16
++	mov_rdx, %1
++	jmp %io_write
++:FUNCTION_write
++	mov_rdi,[rsp+DWORD] %24
++	mov_rsi,[rsp+DWORD] %16
++	mov_rdx,[rsp+DWORD] %8
++:io_write
++	sub_rdi,BYTE !1
++	mov_rbx,rdx
++	cmp_rdx,BYTE !0
++	je %io_complete
++:io_write_again
++	push_rdx                    ; Darwin can return a second result in rdx
++	mov_rax, %0x2000004
++	syscall
++	pop_rdx
++	jnc %io_written
++	cmp_rax,BYTE !4             ; EINTR
++	je %io_write_again
++	jmp %io_fail
++:io_written
++	test_rax,rax
++	je %io_fail
++	add_rsi,rax
++	sub_rdx,rax
++	jne %io_write_again
++:io_complete
++	mov_rax,rbx
++:io_return
++	ret
+--- a/M2libc/amd64/libc-full.M1
++++ b/M2libc/amd64/libc-full.M1
+@@ -1,59 +1,32 @@
+-## Copyright (C) 2016 Jeremiah Orians
+-## This file is part of M2-Planet.
+-##
+-## M2-Planet is free software: you can redistribute it and/or modify
+-## it under the terms of the GNU General Public License as published by
+-## the Free Software Foundation, either version 3 of the License, or
+-## (at your option) any later version.
+-##
+-## M2-Planet is distributed in the hope that it will be useful,
+-## but WITHOUT ANY WARRANTY; without even the implied warranty of
+-## MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+-## GNU General Public License for more details.
+-##
+-## You should have received a copy of the GNU General Public License
+-## along with M2-Planet.  If not, see <http://www.gnu.org/licenses/>.
++## AMD64 Darwin startup for the M2libc full POSIX layer.
+ 
+ :_start
+ 
+-	mov_rbp,rsp                 ; Protect rsp
++	mov_rbp,rsp
++	push_rdi
++	push_rsi
++	push_rdx
+ 
+-	;; Prepare argv
+-	lea_rax,[rbp+DWORD] %8      ; ARGV_address = RBP + 8
+-	push_rax                    ; Put argv on the stack
++	lea_rbx,[rip+DWORD] %GLOBAL__envp
++	mov_rax,rdx
++	mov_[rbx],rax
+ 
+-	;; Prepare envp
+-	mov_rax,rbp                 ; Address we need to load from
+-	mov_rax,[rax]               ; Get ARGC
+-	add_rax, %2                 ; OFFSET = ARGC + 2
+-	sal_rax, !3                 ; OFFSET = OFFSET * WORDSIZE
+-	add_rax,rbp                 ; ENVP_address = RSP + OFFSET
+-	push_rax                    ; Put envp on the stack
+-	lea_rbx,[rip+DWORD] %GLOBAL__envp ; Get _envp global
+-	mov_[rbx],rax               ; Save environment to _envp
+-
+-	;; Stack offset
+-	add_rbp, %8                 ; Fix rbp
+-
+-	;; Setup for malloc
++	mov_rdi,rbp
+ 	call %FUNCTION___init_malloc
+ 
+-	;; Setup for FILE*
++	mov_rdi,rbp
+ 	call %FUNCTION___init_io
+ 
+-	;; Perform the main loop
++	mov_rdi,rbp
+ 	call %FUNCTION_main
+ 
+-	push_rax                    ; Put return value on the stack
+-	push_rax                    ; So that _exit gets it
++	push_rax
++	push_rax
+ 
+ :FUNCTION_exit
+ 	call %FUNCTION___kill_io
+ :FUNCTION__exit
+ 	pop_rbx
+ 	pop_rdi
+-	mov_rax, %0x3C
++	mov_rax, %0x2000001
+ 	syscall
+-
+-:GLOBAL__envp
+-	NULL
+--- a/M2libc/aarch64/libc-core.M1
++++ b/M2libc/aarch64/libc-core.M1
+@@ -14,36 +14,109 @@
+ ## You should have received a copy of the GNU General Public License
+ ## along with M2-Planet.  If not, see <http://www.gnu.org/licenses/>.
+ 
+-:_start
+-	mov_x18,sp
+-	ldr_x0,[x18]
+-	add_x1,x18,8
+-	mov_x17,x18
+-	str_x0,[x18,-8]!
+-	str_x1,[x18,-8]!
+-	mov_x1,2
+-	add_x0,x1,x0
+-	mov_x1,8
+-	mul_x0,x1,x0
+-	add_x0,x17,x0
+-	str_x0,[x18,-8]!
+-
+-	ldr_w16,8
+-	b_8
+-	&FUNCTION_main
+-	blr_x16
+-
+-	ldr_x1,[x18],8
+-	ldr_x1,[x18],8
+-	ldr_x1,[x18],8
+-	str_x0,[x18,-8]!                     ; Put return on the stack
+-	str_x0,[x18,-8]!                     ; So that _exit has it
+-	str_x0,[x18,-8]!                     ; So that _exit has it
+-
++# Bootstrap ABI. x17 is the frame pointer. Arguments are eight bytes
++# each at negative offsets. x25 descends and x26 grows in the private
++# mapping set up by runtime.M1. Darwin reports syscall errors in carry.
++:FUNCTION_malloc
++    '21825ff8'    # ldr x1, [x17, #-8]
++    '3f0000f1'    # cmp x1, #0
++    '4b010054'    # b.lt io_fail
++    '211c0091'    # add x1, x1, #7
++    '21f07d92'    # and x1, x1, #-8
++    'e0031aaa'    # mov x0, x26
++    '5a0301ab'    # adds x26, x26, x1
++    'a2000054'    # b.cs io_fail
++    # Leave space for the compiler's recursive stack.
++    '220344d1'    # sub x2, x25, #0x100000
++    '5f0302eb'    # cmp x26, x2
++    '48000054'    # b.hi io_fail
++    'c0035fd6'    # ret
++:io_fail
++    '200080d2'    # mov x0, #1
++    '02000014'    # b io_exit
+ :FUNCTION_exit
+-:FUNCTION__exit
+-	mov_x0,x17
+-	sub_x0,x0,8
+-	ldr_x0,[x0]
+-	mov_x8,93
+-	svc_0
++    '20825ff8'    # ldr x0, [x17, #-8]
++:io_exit
++    '300080d2'    # mov x16, #1
++    '011000d4'    # svc #0x80
++    '000020d4'    # brk #0
++:FUNCTION_open
++    '20825ff8'    # ldr x0, [x17, #-8]
++    '21025ff8'    # ldr x1, [x17, #-16]
++    '22825ef8'    # ldr x2, [x17, #-24]
++    'b00080d2'    # mov x16, #5
++    '011000d4'    # svc #0x80
++    'e027809a'    # csinc x0, xzr, x0, cs
++    'c0035fd6'    # ret
++:FUNCTION_fclose
++    '20825ff8'    # ldr x0, [x17, #-8]
++    '000400d1'    # sub x0, x0, #1
++    'd00080d2'    # mov x16, #6
++    '011000d4'    # svc #0x80
++    'e2fdff54'    # b.cs io_fail
++    'c0035fd6'    # ret
++:FUNCTION_fgetc
++    '20825ff8'    # ldr x0, [x17, #-8]
++    '000400d1'    # sub x0, x0, #1
++    '212300d1'    # sub x1, x25, #8
++    '220080d2'    # mov x2, #1
++    '700080d2'    # mov x16, #3
++    '011000d4'    # svc #0x80
++    '83000054'    # b.cc io_read_ok
++    '1f1000f1'    # cmp x0, #4
++    '00ffff54'    # b.eq FUNCTION_fgetc
++    'e4ffff17'    # b io_fail
++:io_read_ok
++    '600000b4'    # cbz x0, io_eof
++    '20835f38'    # ldrb w0, [x25, #-8]
++    'c0035fd6'    # ret
++:io_eof
++    '00008092'    # mov x0, #-1
++    'c0035fd6'    # ret
++:FUNCTION_fputc
++    '23025ff8'    # ldr x3, [x17, #-16]
++    '630400d1'    # sub x3, x3, #1
++    '242200d1'    # sub x4, x17, #8
++    '250080d2'    # mov x5, #1
++    '05000014'    # b io_start
++:FUNCTION_write
++    '23825ff8'    # ldr x3, [x17, #-8]
++    '630400d1'    # sub x3, x3, #1
++    '24025ff8'    # ldr x4, [x17, #-16]
++    '25825ef8'    # ldr x5, [x17, #-24]
++:io_start
++    'e60305aa'    # mov x6, x5
++    'c50100b4'    # cbz x5, io_complete
++:io_write
++    'e00303aa'    # mov x0, x3
++    'e10304aa'    # mov x1, x4
++    'e20305aa'    # mov x2, x5
++    '900080d2'    # mov x16, #4
++    '011000d4'    # svc #0x80
++    '83000054'    # b.cc io_written
++    '1f1000f1'    # cmp x0, #4
++    '20ffff54'    # b.eq io_write
++    'cbffff17'    # b io_fail
++:io_written
++    '40f9ffb4'    # cbz x0, io_fail
++    '8400008b'    # add x4, x4, x0
++    'a50000eb'    # subs x5, x5, x0
++    '81feff54'    # b.ne io_write
++:io_complete
++    'e00306aa'    # mov x0, x6
++    'c0035fd6'    # ret
++# Read into the compiler's buffer. Convert the FILE handle to a descriptor
++# and retry an interrupted syscall. fread handles short reads and EOF.
++:FUNCTION_read
++    '20825ff8'    # ldr x0, [x17, #-8]
++    '000400d1'    # sub x0, x0, #1
++    '21025ff8'    # ldr x1, [x17, #-16]
++    '22825ef8'    # ldr x2, [x17, #-24]
++    '700080d2'    # mov x16, #3
++    '011000d4'    # svc #0x80
++    '83000054'    # b.cc io_return
++    '1f1000f1'    # cmp x0, #4
++    '00ffff54'    # b.eq FUNCTION_read
++    'bbffff17'    # b io_fail
++:io_return
++    'c0035fd6'    # ret
+--- a/M2libc/bootstrap.c
++++ b/M2libc/bootstrap.c
+@@ -16,260 +16,87 @@
+  * along with M2-Planet.  If not, see <http://www.gnu.org/licenses/>.
+  */
+ 
+-enum
+-{
+-	stdin = 0,
+-	stdout = 1,
+-	stderr = 2,
+-};
++/* Darwin stage0. Descriptors are offset by one so that zero is
++ * always an invalid FILE*. The libc-core entry points use the same calling
++ * convention as the bootstrap C compiler. */
++enum { stdin = 1, stdout = 2, stderr = 3, };
++enum { EOF = 0xFFFFFFFF, NULL = 0, };
++enum { EXIT_FAILURE = 1, EXIT_SUCCESS = 0, };
++enum { TRUE = 1, FALSE = 0, };
+ 
+-enum
+-{
+-	EOF = 0xFFFFFFFF,
+-	NULL = 0,
+-};
+-
+-enum
+-{
+-	EXIT_FAILURE = 1,
+-	EXIT_SUCCESS = 0,
+-};
+-
+-enum
+-{
+-	TRUE = 1,
+-	FALSE = 0,
+-};
+-
++void exit(int status);
+ void* malloc(int size);
++int fgetc(FILE* f);
++void fputc(char c, FILE* f);
++unsigned read(FILE* f, char* bytes, unsigned count);
++unsigned write(FILE* f, char* bytes, unsigned count);
++FILE* open(char* path, int flags, int mode);
++int fclose(FILE* f);
+ 
+-
+-char* __fputc_buffer;
+-int fgetc(FILE* f)
++FILE* fopen(char* path, char* mode)
+ {
+-	/* We don't have operator & */
+-	if(__fputc_buffer == NULL) {
+-		__fputc_buffer = malloc(1);
+-	}
+-
+-	if(read(f, __fputc_buffer, 1) <= 0) {
+-		return EOF;
+-	}
+-
+-	return __fputc_buffer[0];
++	if('w' == mode[0]) return open(path, 1537, 384);
++	return open(path, 0, 0);
+ }
+ 
+-unsigned fread(char* buffer, unsigned size, unsigned count, FILE* f) {
+-	return read(f, buffer, size * count);
+-}
+-
+-void fputc(char s, FILE* f)
++int strlen(char* s)
+ {
+-	/* We don't have operator & */
+-	if(__fputc_buffer == NULL) {
+-		__fputc_buffer = malloc(1);
+-	}
+-	__fputc_buffer[0] = s;
+-
+-	write(f, __fputc_buffer, 1);
++	int n = 0;
++	while(0 != s[n]) n = n + 1;
++	return n;
+ }
+ 
+-unsigned fwrite(char* buffer, unsigned size, unsigned count, FILE* f) {
+-	if(size == 0 || count == 0) {
+-		return 0;
+-	}
+-
+-	return write(f, buffer, size * count);
+-}
+-
+-FILE* fopen(char* filename, char* mode)
++void fputs(char* text, FILE* f)
+ {
+-	FILE* f;
+-	if('w' == mode[0])
+-	{ /* 577 is O_WRONLY|O_CREAT|O_TRUNC, 384 is 600 in octal */
+-		f = open(filename, 577 , 384);
+-	}
+-	else
+-	{ /* Everything else is a read */
+-		f = open(filename, 0, 0);
+-	}
+-
+-	/* Negative numbers are error codes */
+-	if(0 > f)
+-	{
+-		return 0;
+-	}
+-	return f;
++	write(f, text, strlen(text));
+ }
+ 
+-int fclose(FILE* stream)
++/* The token reader treats a short buffer as EOF. Keep reading until
++ * the buffer is full or the kernel reports end of file. */
++unsigned fread(char* bytes, unsigned size, unsigned count, FILE* f)
+ {
+-	int error = close(stream);
+-	return error;
+-}
+-
+-long _malloc_ptr;
+-long _brk_ptr;
+-
+-void* malloc(int size)
+-{
+-	size = (size + sizeof(char*) - 1) & ~ (sizeof(char*) - 1);
+-
+-	if(NULL == _brk_ptr)
++	if(0 == size) return 0;
++	unsigned length = size * count;
++	unsigned pos = 0;
++	unsigned n;
++	while(pos < length)
+ 	{
+-		_brk_ptr = brk(0);
+-		_malloc_ptr = _brk_ptr;
++		n = read(f, bytes + pos, length - pos);
++		if(0 == n) break;
++		pos = pos + n;
+ 	}
+-
+-	if(_brk_ptr < _malloc_ptr + size)
+-	{
+-		long old_brk = _brk_ptr;
+-		_brk_ptr = brk(_malloc_ptr + size);
+-		if(-4 /* EINTR */ == _brk_ptr || _brk_ptr == old_brk || _brk_ptr < _malloc_ptr + size) return 0;
+-	}
+-
+-	long old_malloc = _malloc_ptr;
+-	_malloc_ptr = _malloc_ptr + size;
+-	return old_malloc;
++	return pos / size;
+ }
+ 
+-int strlen(char* str )
++unsigned fwrite(char* bytes, unsigned size, unsigned count, FILE* f)
+ {
+-	int i = 0;
+-	while(0 != str[i]) i = i + 1;
+-	return i;
++	if(0 == size) return 0;
++	return write(f, bytes, size * count) / size;
+ }
+ 
+-void fputs(char* s, FILE* f)
++void* memset(void* ptr, int value, int n)
+ {
+-	write(f, s, strlen(s));
+-}
+-
+-void* memset(void* ptr, int value, int num)
+-{
+-	char* s;
+-	for(s = ptr; 0 < num; num = num - 1)
++	char* s = ptr;
++	while(0 < n)
+ 	{
+-		s[0] = value;
+-		s = s + 1;
++		n = n - 1;
++		s[n] = value;
+ 	}
+ 	return ptr;
+ }
+ 
+-/* The real memcpy has void* parameters and return types, but
+- * for M2-Planet it doesn't matter and it leads to slightly better
+- * codegen if they're char* from the start. */
+-char* memcpy(char* dst, char* src, unsigned count)
++/* malloc takes fresh, zero-filled memory from the private mapping. */
++void* calloc(int count, int size)
+ {
+-	if(NULL == dst) return dst;
+-	if(NULL == src) return NULL;
+-
+-	unsigned i = 0;
+-	while(i < count)
++	if((count < 0) || (size < 0)) return NULL;
++	if(0 < size)
+ 	{
+-		dst[i] = src[i];
+-		i = i + 1;
++		if(count > 134217728 / size) return NULL;
+ 	}
+-
+-	return dst;
++	return malloc(count * size);
+ }
+ 
+-int strcmp(char* lhs, char* rhs)
++void free(void* ptr)
+ {
+-	int i = 0;
+-	while(0 != lhs[i])
+-	{
+-		if(lhs[i] != rhs[i]) return lhs[i] - rhs[i];
+-		i = i + 1;
+-	}
+-
+-	return lhs[i] - rhs[i];
+-}
+-
+-char* strchr(char* str, int ch)
+-{
+-	char* p = str;
+-	while(ch != p[0])
+-	{
+-		if(0 == p[0]) return NULL;
+-		p = p + 1;
+-	}
+-	return p;
+-}
+-
+-int isspace(int c) {
+-	return c == ' ' || c == '\n' || c == '\t' || c == '\r';
+-}
+-
+-int isdigit(int c) {
+-	return c >= '0' && c <= '9';
+-}
+-
+-int isalpha(int c) {
+-	c = c | 32; /* lowercase the char */
+-	return c >= 'a' && c <= 'z';
+-}
+-
+-int isalnum(int c) {
+-	return isalpha(c) || isdigit(c);
+-}
+-
+-int atoi(char* str)
+-{
+-	while(isspace(str[0]))
+-	{
+-		str = str + 1;
+-	}
+-
+-	int negative = 0;
+-	if (str[0] == '-') {
+-		negative = 1;
+-		str = str + 1;
+-	}
+-	if (str[0] == '+') {
+-		str = str + 1;
+-	}
+-
+-	int value = 0;
+-	while(isdigit(str[0]))
+-	{
+-		value = 10 * value - (str[0] - '0');
+-		str = str + 1;
+-	}
+-
+-	if(negative == 1)
+-	{
+-		return value;
+-	}
+-	else
+-	{
+-		return -value;
+-	}
+-}
+-
+-void* calloc(int count, int size)
+-{
+-	void* ret = malloc(count * size);
+-	if(NULL == ret) return NULL;
+-	memset(ret, 0, (count * size));
+-	return ret;
+-}
+-
+-void assert(int condition) {
+-	if(!condition) {
+-		fputs("M2libc assertion failed\n", stderr);
+-		exit(EXIT_FAILURE);
+-	}
+-}
+-
+-void free(void* l)
+-{
+ 	return;
+ }
+-
+-int abs(int n) {
+-    if (n < 0) {
+-        return -n;
+-    }
+-    return n;
+-}

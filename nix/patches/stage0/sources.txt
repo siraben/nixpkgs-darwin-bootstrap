@@ -1,0 +1,17 @@
+e52139205480424c2aad1b955a969edda15fdca540c5c73b3c7e827002134e21  M2-Planet/cc.c  sources/stage0-posix/M2-Planet/cc.c
+9ca4b663b780802979bb59acaacc35e9f0238526737dde2a3c8ca94ef753ebf5  M2-Planet/cc_globals.c  sources/stage0-posix/M2-Planet/cc_globals.c
+a074fa57b339af1b99405a712f3858f62ed87b7dc415dff81fc2cd3af237a45c  M2-Planet/cc_globals.h  sources/stage0-posix/M2-Planet/cc_globals.h
+1ad60b47b4ab05014a8781c0cd6d2d88d907911090be69671d98ec1d05c438ee  M2-Planet/cc_emit.c  sources/stage0-posix/M2-Planet/cc_emit.c
+f0f275814a8dbe60b43f1faafbd2272614a617d3d3113725bf06a6f3ee186fcf  M2libc/stdlib.c  sources/stage0-posix/M2libc/stdlib.c
+c3fdbd5c5488f6fd757d0e8a23ec4089b9b520fa0339d13634602742cf4edd03  M2libc/amd64/amd64_defs.M1  nix/M2libc/amd64/amd64_defs.M1
+4490a493143408b98bcca6dac399db915775b695551e480f41d7a40b5c9b7b64  M2libc/amd64/libc-core.M1  nix/M2libc/amd64/libc-core-Darwin.M1
+ed3a14ae7f663e3fb3af9bfe85c88d534dfc4a3f1b78ff218428e044e7229cdd  M2libc/amd64/libc-full.M1  nix/M2libc/amd64/libc-full-Darwin.M1
+3229eeb533f36147be4db70d1adbb37894e2a700de69332446a2e9bad3bec507  M2libc/aarch64/libc-core.M1  nix/M2libc/aarch64/libc-core-Darwin.M1
+c2c69c02b525e0a6f0eb471f9c8a812fc22bd348782012642894feb8aca80c17  M2libc/bootstrap.c  nix/M2libc/Darwin/bootstrap.c
+1f53a60ca14a408f1f3a1715f3103c2b819508f6362d23fca4a772d39aa323c2  stage0-posix-amd64/hex1_AMD64.hex0  nix/hex0/sources/hex1_AMD64_darwin.hex0
+d4c011ac6f56bf82fed4a42a10547c5cbf5801a024b66e987f145925484d86e8  stage0-posix-amd64/hex2_AMD64.hex1  nix/hex0/sources/hex2_AMD64_darwin.hex1
+55f659754208a897074a188f93dc4202a9e58ebdacdcbc05fd8bc391467cdc80  stage0-posix-amd64/catm_AMD64.hex2  nix/M2libc/amd64/catm_AMD64_darwin.hex2
+a9692351b88c00eb492da448ecbc237057300cf49734f766161a94bb2340b034  stage0-posix-amd64/M0_AMD64.hex2  nix/M2libc/amd64/M0_AMD64_darwin_body.hex2
+599c0c6af8da48aaad834c06138c384b9485ab80f7c178c87c0c77d29d65cedc  stage0-posix-amd64/cc_amd64.M1  nix/M2libc/amd64/cc_amd64_darwin.M1
+ecd4cf7f548168ec88b60bb529a1f30b0d851efdb8d6bcd17da51b012487cc5e  stage0-posix-aarch64/aarch64_defs.M1  nix/stage0/aarch64/runtime.M1
+fe6827cc28b43b834b592b37ce97cc0c6287a3c79ece130ac040cbefeb7ea890  stage0-posix-aarch64/cc_aarch64.M1  nix/stage0/aarch64/cc.M1

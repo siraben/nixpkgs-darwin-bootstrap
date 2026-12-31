@@ -3,6 +3,9 @@
 set -eu
 . "$ROOT/scripts/build-m2-tool.sh"
 
+# Use the sources reconstructed by our first patcher.
+/bin/sh "$ROOT/scripts/replay-ports.sh"
+export SOURCES="$TARGET/work/ports"
 planet="$SOURCES/stage0-posix/M2-Planet"
 build_m2_tool M2-Planet \
     -f "$planet/cc.h" \

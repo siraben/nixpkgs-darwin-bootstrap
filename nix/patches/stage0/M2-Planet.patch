@@ -1,0 +1,128 @@
+Add aarch64-darwin to M2-Planet. Keep x18 for the platform, x25
+for the private stack, x28 for instructions and x27 for data.
+
+https://github.com/oriansj/M2-Planet/tree/b00ce7a8111876a2fa4b20798e98557f5da5f3f9
+
+--- a/M2-Planet/cc.c
++++ b/M2-Planet/cc.c
+@@ -129,9 +129,10 @@
+ 				init_macro_env("__arm__", "1", "--architecture", env);
+ 				env = env + 1;
+ 			}
+-			else if(match("aarch64", arch))
++			else if(match("aarch64", arch) || match("aarch64-darwin", arch))
+ 			{
+ 				Architecture = AARCH64;
++				DarwinArm64 = match("aarch64-darwin", arch);
+ 				init_macro_env("__aarch64__", "1", "--architecture", env);
+ 				env = env + 1;
+ 			}
+@@ -154,7 +155,7 @@
+ 				fputs("Unknown architecture: ", stderr);
+ 				if(NULL == arch) { arch = ""; }
+ 				fputs(arch, stderr);
+-				fputs(" known values are: knight-native, knight-posix, x86, amd64, armv7l, aarch64, riscv32 and riscv64\n", stderr);
++				fputs(" expected knight-native, knight-posix, x86, amd64, armv7l, aarch64, aarch64-darwin, riscv32 or riscv64\n", stderr);
+ 				exit(EXIT_FAILURE);
+ 			}
+ 			i = i + 2;
+--- a/M2-Planet/cc_globals.c
++++ b/M2-Planet/cc_globals.c
+@@ -44,6 +44,7 @@
+ 
+ /* Our Target Architecture */
+ int Architecture;
++int DarwinArm64;
+ int register_size;
+ int stack_direction;
+ char* return_instruction;
+--- a/M2-Planet/cc_globals.h
++++ b/M2-Planet/cc_globals.h
+@@ -44,6 +44,7 @@
+ 
+ /* Our Target Architecture */
+ extern int Architecture;
++extern int DarwinArm64;
+ extern int register_size;
+ extern int stack_direction;
+ extern char* return_instruction;
+--- a/M2-Planet/cc_emit.c
++++ b/M2-Planet/cc_emit.c
+@@ -148,7 +148,12 @@
+ 		else if(reg == REGISTER_TEMP) return "x16";
+ 		else if(reg == REGISTER_BASE) return "x17";
+ 		else if(reg == REGISTER_RETURN) return "lr";
+-		else if(reg == REGISTER_STACK) return "x18";
++		else if(reg == REGISTER_STACK)
++		{
++			/* Darwin reserves x18. The bootstrap runtime uses x25. */
++			if(DarwinArm64) return "x25";
++			return "x18";
++		}
+ 	}
+ 	else if(Architecture & ARCH_FAMILY_RISCV)
+ 	{
+@@ -251,7 +256,8 @@
+ 	{
+ 		emit_out("cbnz_");
+ 		emit_out(reg_name);
+-		emit_out(",20\n");
++		if(DarwinArm64) emit_out(",24\n");
++		else emit_out(",20\n");
+ 		emit_load_named_immediate(REGISTER_TEMP, prefix, name, note);
+ 		emit_out("br_x16");
+ 	}
+@@ -312,7 +318,8 @@
+ 	{
+ 		emit_out("cbz_");
+ 		emit_out(reg_name);
+-		emit_out(",20\n");
++		if(DarwinArm64) emit_out(",24\n");
++		else emit_out(",20\n");
+ 		emit_load_named_immediate(REGISTER_TEMP, prefix, name, note);
+ 		emit_out("br_x16");
+ 	}
+@@ -449,6 +456,21 @@
+ 		emit_out("!0 ");
+ 		emit_out(reg_name);
+ 		emit_out(" LOAD32 R15 MEMORY\n~0 JUMP_ALWAYS\n&");
++		emit_out(prefix);
++		emit_out(name);
++	}
++	else if((AARCH64 == Architecture) && DarwinArm64)
++	{
++		/* Darwin maps the code read-only at a randomized address. The
++		 * runtime keeps a writable copy at the same relative offsets.
++		 * Branches use X16. A function pointer may also be a value. */
++		if((REGISTER_TEMP == reg) || match("FUNCTION_", prefix))
++		{
++			emit_out("LD_CODE_");
++		}
++		else emit_out("LD_DATA_");
++		emit_out(reg_name);
++		emit_out("\n&");
+ 		emit_out(prefix);
+ 		emit_out(name);
+ 	}
+@@ -1303,7 +1325,9 @@
+ 	{
+ 		emit_out("str_");
+ 		emit_out(reg_name);
+-		emit_out(",[x18,-8]!");
++		emit_out(",[");
++		emit_out(register_from_string(REGISTER_STACK));
++		emit_out(",-8]!");
+ 	}
+ 	else if(RISCV32 == Architecture)
+ 	{
+@@ -1354,7 +1378,9 @@
+ 	{
+ 		emit_out("ldr_");
+ 		emit_out(reg_name);
+-		emit_out(",[x18],8");
++		emit_out(",[");
++		emit_out(register_from_string(REGISTER_STACK));
++		emit_out("],8");
+ 	}
+ 	else if(RISCV32 == Architecture)
+ 	{
