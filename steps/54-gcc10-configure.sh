@@ -2,7 +2,7 @@
 # Configure the C front end of GCC 10. TinyCC builds the C support code,
 # GCC 4.6 builds the compiler in C++, and both use the bootstrap headers.
 # Skip the static analyzer and Graphite. Building C needs no ISL.
-# Step 55 builds the compiler and the arithmetic part of target libgcc.
+# Step 55 builds the compiler. Step 57 uses it to build core libgcc.
 set -eu
 
 . "$ROOT/scripts/gcc10-env.sh"
@@ -15,11 +15,18 @@ rm -rf "$GCC10_BUILD"
 mkdir -p "$GCC10_BUILD"
 cd "$GCC10_BUILD"
 
-"$GCC10_SRC/configure" \
-    --prefix="$GCC10_INSTALL" \
+# GCC saves this command in the driver and uses source names in its
+# diagnostics. Keep both relative to the build. GCC relocates a sysroot
+# under its configured prefix when it finds the directory beside gcc/.
+prefix=/darwin-bootstrap
+ln -s "$GCC10_SRC" src
+mkdir sysroot
+ln -s "$GCC10_SYS" sysroot/include
+./src/configure \
+    --prefix="$prefix" \
     --build=x86_64-apple-darwin --host=x86_64-apple-darwin --target=x86_64-apple-darwin \
-    --with-native-system-header-dir="$GCC10_SYS" \
-    --with-build-sysroot="$GCC10_SYS" \
+    --with-native-system-header-dir=/include \
+    --with-sysroot="$prefix/sysroot" \
     --disable-bootstrap --disable-shared --disable-multilib --disable-nls \
     --disable-plugin --disable-lto --disable-analyzer \
     --disable-libsanitizer --disable-libssp --disable-libquadmath --disable-libgomp \

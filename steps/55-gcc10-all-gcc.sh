@@ -6,8 +6,10 @@ set -eu
 
 test -s "$GCC10_BUILD/Makefile"
 gcc10_build_make all-gcc
-test -x "$GCC10_BUILD/gcc/cc1"
-test -x "$GCC10_BUILD/gcc/xgcc"
-"$GCC10_BUILD/gcc/xgcc" -B"$GCC10_BUILD/gcc/" --version
+# The driver must find its own headers and the bootstrap C headers
+# without an explicit sysroot or an installed SDK.
+gcc=$GCC10_BUILD/gcc
+printf '#include <stddef.h>\n#include <stdio.h>\n' |
+    "$gcc/xgcc" -B"$gcc/" -E -x c - > /dev/null
 
 echo "GCC 10 built at $GCC10_BUILD/gcc"

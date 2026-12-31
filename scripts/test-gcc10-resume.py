@@ -30,6 +30,9 @@ class ResumeTests(unittest.TestCase):
             make.chmod(0o755)
             compiler = target / "bin/tcc-darwin-cc"
             compiler.touch(mode=0o755)
+            cxx = target / "gcc46-cxx/bin/g++"
+            cxx.parent.mkdir(parents=True)
+            cxx.touch(mode=0o755)
             env = {"PATH": "/usr/bin:/bin"}
             if custom_target:
                 env["TARGET"] = str(target)
@@ -48,12 +51,13 @@ class ResumeTests(unittest.TestCase):
             actual = dict(
                 line.split("=", 1) for line in (build / "env.txt").read_text().splitlines()
             )
-            for name in ("CC", "CC_FOR_BUILD"):
-                self.assertEqual(shutil.which(actual[name], path=actual["PATH"]), str(compiler))
+            for variable, driver in (("CC", compiler), ("CXX", cxx)):
+                for name in (variable, variable + "_FOR_BUILD"):
+                    self.assertEqual(actual[name], driver.name)
+                    self.assertEqual(shutil.which(actual[name], path=actual["PATH"]), str(driver))
             for name in ("AS", "LD", "NM", "STRIP", "DSYMUTIL", "LIPO", "OTOOL"):
                 self.assertEqual(actual[name], "false")
             self.assertNotIn("-fpermissive", actual["CXXFLAGS"].split())
-            self.assertEqual(actual["CXX"], str(target / "gcc46-cxx/bin/g++"))
             self.assertEqual(actual["AR_FOR_BUILD"], str(target / "bin/boot-ar"))
             self.assertEqual(
                 actual["TCC_DARWIN_CACHE_DIR"],
@@ -64,7 +68,6 @@ class ResumeTests(unittest.TestCase):
             arguments = (build / "args.txt").read_text().splitlines()
             self.assertEqual(arguments[:3], ["all-gcc", "-j1", "MAKEINFO=true"])
             self.assertIn("CXXFLAGS=" + actual["CXXFLAGS"], arguments)
-            self.assertIn("NATIVE_SYSTEM_HEADER_DIR=" + actual["GCC10_SYS"], arguments)
             # The top makefile resets MAKEOVERRIDES. Only the actual words
             # forwarded to gcc/ can disable specs and header regeneration.
             [targets] = [arg.split("=", 1)[1] for arg in arguments if arg.startswith("TARGET-gcc=")]
