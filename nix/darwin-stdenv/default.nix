@@ -300,5 +300,7 @@ in
       inherit (experiment) stdenv;
       name = "darwin-seed-final-check";
     };
+    # At the far end of the bootstrap, use the unmodified Nixpkgs recipe.
+    seed-darwin-hello = experiment.hello;
   };
 }

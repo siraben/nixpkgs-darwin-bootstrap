@@ -8,3 +8,4 @@ seed-stage3-stdenv
 seed-stage4-stdenv
 seed-darwin-stdenv
 seed-darwin-check
+seed-darwin-hello

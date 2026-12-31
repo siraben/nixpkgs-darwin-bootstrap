@@ -114,6 +114,7 @@ build_seed stage2-check
 build_seed darwin-stdenv
 build_seed darwin-check
 scripts/inspect-darwin-stdenv.py --system "$system" --verify-store final --final
+build_seed darwin-hello
 ```
 
 Each build includes its prerequisites. Stage xclang prepares the tools
@@ -206,11 +207,14 @@ individual tools behind the bootstrap symlinks.
 
 ## Using the final package set
 
-`seed-stage1-hello` exercises the first compiler wrapper.
-`lib.darwinPackages` exposes the Nixpkgs package set at the other end
-of the seven stages. The same pins, bootstrap files and stage overrides
-produce the stdenv checked above. To see what remains to build, choose
-`aarch64-darwin` or `x86_64-darwin` and ask for an ordinary package.
+`seed-stage1-hello` exercises the first compiler wrapper. At the other
+end of the seven stages, `seed-darwin-hello` builds the unmodified
+GNU Hello package. The timer uses this name to select the same seed
+as the preceding stages, even in a fresh run.
+
+For an ordinary build, `lib.darwinPackages` exposes the whole final
+package set. To see what remains to build, choose `aarch64-darwin` or
+`x86_64-darwin` and ask for the same package.
 
 ```sh
 system=aarch64-darwin

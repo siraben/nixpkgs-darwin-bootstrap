@@ -25,7 +25,8 @@ SYSTEM=aarch64-darwin MODE=build NIX_MAX_JOBS=1 NIX_CORES=4 \
 Continue through the [Darwin stdenv](../nix/darwin-stdenv/README.md)
 with the same system and a new log directory. The stage 1 entries
 repeat here so you can tell whether the first compiler was cached.
-The Hello build tests a package before the later compiler rebuilds.
+Build GNU Hello twice. The first wrapper needs an explicit libiconv
+input. The final one should build the ordinary Nixpkgs package.
 
 ```sh
 SYSTEM=aarch64-darwin MODE=build NIX_MAX_JOBS=1 NIX_CORES=4 \
