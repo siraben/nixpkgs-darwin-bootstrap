@@ -3,9 +3,23 @@
 {
   stdenv,
   name,
+  libiconv ? null,
   libcxx ? "/usr/lib/libc++.1.dylib",
 }:
 let
+  # The fixup hook tolerates files that strip cannot read. Ask each
+  # rebuilt strip to process the previous stage's libiconv directly.
+  checkStrip =
+    if libiconv == null then
+      ""
+    else
+      ''
+        "$STRIP" -S -o stripped.dylib "${libiconv.out}/lib/libiconv.2.dylib"
+        otool -l stripped.dylib > commands
+        grep -q LC_REEXPORT_DYLIB commands
+        grep -Fq "${libiconv.out}/lib/libcharset.1.dylib" commands
+        grep -q LC_CODE_SIGNATURE commands
+      '';
   cpu =
     if stdenv.hostPlatform.isAarch64 then
       "-mcpu=generic -march=armv8-a+nolse -moutline-atomics"
@@ -73,5 +87,6 @@ stdenv.mkDerivation {
     otool -l builtins > commands
     grep -q LC_CODE_SIGNATURE commands
     ./builtins
-  '';
+  ''
+  + checkStrip;
 }

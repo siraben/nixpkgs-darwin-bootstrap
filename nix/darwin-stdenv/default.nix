@@ -291,6 +291,7 @@ in
     seed-stage2-stdenv = second.stdenv;
     seed-stage2-check = import ./check.nix {
       inherit (second) stdenv;
+      inherit (second.stdenv.__bootPackages.darwin) libiconv;
       name = "darwin-seed-stage2-check";
     };
     seed-stage3-stdenv = byName.bootstrap-stage3-stdenv-darwin.stdenv;
@@ -298,6 +299,7 @@ in
     seed-darwin-stdenv = experiment.stdenv;
     seed-darwin-check = import ./check.nix {
       inherit (experiment) stdenv;
+      inherit (experiment.darwin) libiconv;
       name = "darwin-seed-final-check";
     };
     # At the far end of the bootstrap, use the unmodified Nixpkgs recipe.

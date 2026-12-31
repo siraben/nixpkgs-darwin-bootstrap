@@ -49,7 +49,10 @@ let
     package.overrideAttrs (old: {
       src = source;
       cmakeFlags = cmakeFlagsFor name old.cmakeFlags;
-      patches = (old.patches or [ ]) ++ lib.optionals (builtins.elem name runtimes) runtimePatches;
+      patches =
+        (old.patches or [ ])
+        ++ lib.optional (name == "libllvm") ../native/reexport-dylib.patch
+        ++ lib.optionals (builtins.elem name runtimes) runtimePatches;
       unpackPhase = ''
         runHook preUnpack
         (

@@ -287,7 +287,12 @@ the private symbols needed by the final linker.
 
 Apple's libiconv re-exports libcharset. After installation, the build
 changes the library path in `LC_REEXPORT_DYLIB` and strips the file.
-Both operations go through [LLVM's Mach-O writer](../native/reexport-dylib.patch).
+The seed uses [LLVM's Mach-O writer](../native/reexport-dylib.patch)
+for both operations. After the first rebuild, cctools changes the path
+and LLVM still strips the library. The fixup hook tolerates files that
+cannot be stripped, so the [stage 2 and final checks](check.nix) ask
+each rebuilt `strip` to write a copy and verify the re-export by name.
+
 The [link test](../native/check-bin-links.sh) puts the only function
 in a second library. The first library has no code of its own, so the
 writer and signer must keep its header mapped even without sections.
