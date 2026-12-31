@@ -49,15 +49,15 @@ done
 # Both front ends share the backend, generated tables and single-thread
 # configuration. The bootstrap headers do not expose pthreads.
 #
-# Callers supply -B and -nostdinc. A fixed prefix keeps the temporary
-# output name out of the signed programs and front end checksums.
+# Callers supply -B and -nostdinc. GCC records this command in both
+# drivers. Give the headers to Make below and configure the target
+# libraries separately so the command is independent of the build path.
 echo "== configuring GCC 4.6 (C and C++) =="
 if ! ../src/configure \
     --prefix=/darwin-bootstrap \
     --build=x86_64-apple-darwin \
     --host=x86_64-apple-darwin \
     --target=x86_64-apple-darwin \
-    --with-build-sysroot="$headers" \
     --disable-bootstrap --disable-shared --disable-multilib --disable-nls \
     --disable-plugin --disable-lto \
     --enable-languages=c,c++ --disable-threads MAKEINFO=true \
