@@ -1,0 +1,164 @@
+The first interpreter runs on Intel with the deployment target set
+by the build. Read that target instead of the host OS version.
+uname -p reports i386 and sizeof(long) distinguishes x86_64.
+Look up optional tools on the build PATH to avoid host Xcode shims.
+
+--- a/configure
++++ b/configure
+@@ -2712,15 +2712,15 @@
+ uname -s = `(uname -s) 2>/dev/null || echo unknown`
+ uname -v = `(uname -v) 2>/dev/null || echo unknown`
+ 
+-/usr/bin/uname -p = `(/usr/bin/uname -p) 2>/dev/null || echo unknown`
++uname -p = `(uname -p) 2>/dev/null || echo unknown`
+ /bin/uname -X     = `(/bin/uname -X) 2>/dev/null     || echo unknown`
+ 
+ /bin/arch              = `(/bin/arch) 2>/dev/null              || echo unknown`
+-/usr/bin/arch -k       = `(/usr/bin/arch -k) 2>/dev/null       || echo unknown`
++arch -k       = `(arch -k) 2>/dev/null       || echo unknown`
+ /usr/convex/getsysinfo = `(/usr/convex/getsysinfo) 2>/dev/null || echo unknown`
+-/usr/bin/hostinfo      = `(/usr/bin/hostinfo) 2>/dev/null      || echo unknown`
++hostinfo      = `(hostinfo) 2>/dev/null      || echo unknown`
+ /bin/machine           = `(/bin/machine) 2>/dev/null           || echo unknown`
+-/usr/bin/oslevel       = `(/usr/bin/oslevel) 2>/dev/null       || echo unknown`
++oslevel       = `(oslevel) 2>/dev/null       || echo unknown`
+ /bin/universe          = `(/bin/universe) 2>/dev/null          || echo unknown`
+ 
+ _ASUNAME
+@@ -3575,7 +3575,7 @@
+ 	yes)
+ 		# Locate the best usable SDK, see Mac/README for more
+ 		# information
+-		enableval="`/usr/bin/xcodebuild -version -sdk macosx Path 2>/dev/null`"
++		enableval="`xcodebuild -version -sdk macosx Path 2>/dev/null`"
+ 		if ! ( echo $enableval | grep -E '\.sdk' 1>/dev/null )
+ 		then
+ 			enableval=/Developer/SDKs/MacOSX10.4u.sdk
+@@ -3628,7 +3628,7 @@
+ then
+ 	if test -n "${UNIVERSALSDK}"
+ 	then
+-		if test -z "`/usr/bin/file -L "${UNIVERSALSDK}/usr/lib/libSystem.dylib" | grep ppc`"
++		if test -z "`file -L "${UNIVERSALSDK}/usr/lib/libSystem.dylib" | grep ppc`"
+ 		then
+ 			UNIVERSAL_ARCHS="intel"
+ 		fi
+@@ -4108,13 +4108,13 @@
+ 
+ 		elif test -z "$found_gcc" -a -z "$found_clang"
+ 		then
+-			found_clang=`/usr/bin/xcrun -find clang 2>/dev/null`
++			found_clang=`xcrun -find clang 2>/dev/null`
+ 			if test -n "${found_clang}"
+ 			then
+ 				{ $as_echo "$as_me:${as_lineno-$LINENO}: Using clang from Xcode.app" >&5
+ $as_echo "$as_me: Using clang from Xcode.app" >&6;}
+ 				CC="${found_clang}"
+-				CXX="`/usr/bin/xcrun -find clang++`"
++				CXX="`xcrun -find clang++`"
+ 
+ 			# else: use default behaviour
+ 			fi
+@@ -7789,10 +7789,10 @@
+       if test "$ac_sys_system" = "Darwin" -a "${LLVM_AR_FOUND}" = "not-found"
+       then
+         # The Apple-supplied ar in Xcode or the Command Line Tools is apparently sufficient
+-        found_llvm_ar=`/usr/bin/xcrun -find ar 2>/dev/null`
++        found_llvm_ar=`xcrun -find ar 2>/dev/null`
+         if test -n "${found_llvm_ar}"
+         then
+-          LLVM_AR='/usr/bin/xcrun ar'
++          LLVM_AR='xcrun ar'
+           LLVM_AR_FOUND=found
+           { $as_echo "$as_me:${as_lineno-$LINENO}: llvm-ar found via xcrun: ${LLVM_AR}" >&5
+ $as_echo "$as_me: llvm-ar found via xcrun: ${LLVM_AR}" >&6;}
+@@ -7978,12 +7978,12 @@
+ fi
+ if test "$ac_sys_system" = "Darwin" -a "${LLVM_PROF_FOUND}" = "not-found"
+ then
+-  found_llvm_profdata=`/usr/bin/xcrun -find llvm-profdata 2>/dev/null`
++  found_llvm_profdata=`xcrun -find llvm-profdata 2>/dev/null`
+   if test -n "${found_llvm_profdata}"
+   then
+     # llvm-profdata isn't directly in $PATH in some cases.
+     # https://apple.stackexchange.com/questions/197053/
+-    LLVM_PROFDATA='/usr/bin/xcrun llvm-profdata'
++    LLVM_PROFDATA='xcrun llvm-profdata'
+     LLVM_PROF_FOUND=found
+     { $as_echo "$as_me:${as_lineno-$LINENO}: llvm-profdata found via xcrun: ${LLVM_PROFDATA}" >&5
+ $as_echo "$as_me: llvm-profdata found via xcrun: ${LLVM_PROFDATA}" >&6;}
+@@ -8794,7 +8794,7 @@
+             all)
+                UNIVERSAL_ARCH_FLAGS="-arch i386 -arch ppc -arch ppc64 -arch x86_64"
+                LIPO_32BIT_FLAGS="-extract ppc7400 -extract i386"
+-               ARCH_RUN_32BIT="/usr/bin/arch -i386 -ppc"
++               ARCH_RUN_32BIT="arch -i386 -ppc"
+                ;;
+             universal2)
+                UNIVERSAL_ARCH_FLAGS="-arch arm64 -arch x86_64"
+@@ -8805,7 +8805,7 @@
+             intel)
+                UNIVERSAL_ARCH_FLAGS="-arch i386 -arch x86_64"
+                LIPO_32BIT_FLAGS="-extract i386"
+-               ARCH_RUN_32BIT="/usr/bin/arch -i386"
++               ARCH_RUN_32BIT="arch -i386"
+                ;;
+             intel-32)
+                UNIVERSAL_ARCH_FLAGS="-arch i386"
+@@ -8820,7 +8820,7 @@
+             3-way)
+                UNIVERSAL_ARCH_FLAGS="-arch i386 -arch ppc -arch x86_64"
+                LIPO_32BIT_FLAGS="-extract ppc7400 -extract i386"
+-               ARCH_RUN_32BIT="/usr/bin/arch -i386 -ppc"
++               ARCH_RUN_32BIT="arch -i386 -ppc"
+                ;;
+             *)
+                as_fn_error $? "proper usage is --with-universal-arch=universal2|32-bit|64-bit|all|intel|3-way" "$LINENO" 5
+@@ -8853,9 +8853,9 @@
+ 
+         { $as_echo "$as_me:${as_lineno-$LINENO}: checking which MACOSX_DEPLOYMENT_TARGET to use" >&5
+ $as_echo_n "checking which MACOSX_DEPLOYMENT_TARGET to use... " >&6; }
+-        cur_target_major=`sw_vers -productVersion | \
++        cur_target_major=`echo "$MACOSX_DEPLOYMENT_TARGET" | \
+                 sed 's/\([0-9]*\)\.\([0-9]*\).*/\1/'`
+-        cur_target_minor=`sw_vers -productVersion | \
++        cur_target_minor=`echo "$MACOSX_DEPLOYMENT_TARGET" | \
+                 sed 's/\([0-9]*\)\.\([0-9]*\).*/\2/'`
+         cur_target="${cur_target_major}.${cur_target_minor}"
+         if test ${cur_target_major} -eq 10 && \
+@@ -8873,7 +8873,7 @@
+                     ;;
+                 esac
+             else
+-                if test `/usr/bin/arch` = "i386"
++                if test `uname -p` = "i386"
+                 then
+                     # 10.4 was the first release to support Intel archs
+                     cur_target="10.4"
+@@ -10643,7 +10643,7 @@
+     if test "${enable_universalsdk}"; then
+ 	    :
+     else
+-        LIBTOOL_CRUFT="${LIBTOOL_CRUFT} -arch_only `/usr/bin/arch`"
++        LIBTOOL_CRUFT="${LIBTOOL_CRUFT} -arch_only `uname -p`"
+     fi
+     LIBTOOL_CRUFT=$LIBTOOL_CRUFT' -install_name $(PYTHONFRAMEWORKINSTALLDIR)/Versions/$(VERSION)/$(PYTHONFRAMEWORK)'
+     LIBTOOL_CRUFT=$LIBTOOL_CRUFT' -compatibility_version $(VERSION) -current_version $(VERSION)';;
+@@ -10683,7 +10683,7 @@
+ 
+ 
+     if test "${ac_osx_32bit}" = "yes"; then
+-    	case `/usr/bin/arch` in
++    	case `uname -p` in
+     	i386)
+     		MACOSX_DEFAULT_ARCH="i386"
+     		;;
+@@ -10695,7 +10695,7 @@
+     		;;
+     	esac
+     else
+-    	case `/usr/bin/arch` in
++    	case `uname -p` in
+     	i386)
+     		MACOSX_DEFAULT_ARCH="x86_64"
+     		;;

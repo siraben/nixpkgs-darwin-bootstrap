@@ -1,0 +1,31 @@
+GCC cannot parse the block types in ApplicationServices. Building
+Unix Makefiles does not require launching an Xcode project.
+
+Before a project can request instrumentation, KWSys samples memory
+with /bin/sh and vm_stat. Skip that speculative sample and keep
+the query path for projects that request it.
+
+--- a/Source/cmGlobalXCodeGenerator.cxx
++++ b/Source/cmGlobalXCodeGenerator.cxx
+@@ -63,10 +63,6 @@
+ #  include <CoreFoundation/CFString.h>
+ #  include <CoreFoundation/CFURL.h>
+ #  include <CoreFoundation/CFUUID.h>
+-#  if !TARGET_OS_IPHONE
+-#    define HAVE_APPLICATION_SERVICES
+-#    include <ApplicationServices/ApplicationServices.h>
+-#  endif
+ #endif
+ 
+ #if !defined(CMAKE_BOOTSTRAP)
+--- a/Source/cmInstrumentation.cxx
++++ b/Source/cmInstrumentation.cxx
+@@ -481,8 +481,6 @@
+   if (this->HasQuery(
+         cmInstrumentationQuery::Query::DynamicSystemInformation)) {
+     this->InsertDynamicSystemInformation(root, "before");
+-  } else if (reloadQueriesAfterCommand == LoadQueriesAfter::Yes) {
+-    this->GetDynamicSystemInformation(preConfigureMemory, preConfigureLoad);
+   }
+ 
+   // Execute Command

@@ -5,15 +5,11 @@ set -eu -o pipefail
 : "${src:?}" "${out:?}" "${version:?}" "${NIX_BUILD_CORES:?}"
 xz -dc "$src" | tar xf -
 source_dir="$PWD/Python-$version"
+patch_source "$source_dir"
 mkdir build
 cd build
 
-# Use the requested deployment target and look up optional tools on PATH.
-# The Darwin defaults consult the host's Xcode installation. On Intel,
-# arch prints i386. Configure distinguishes x86_64 by sizeof(long).
-sed -e "s|sw_vers -productVersion|echo $MACOSX_DEPLOYMENT_TARGET|g" \
-    -e 's|/usr/bin/arch|uname -p|g' -e 's|/usr/bin/||g' "$source_dir/configure" > configure
-"$BASH" configure --srcdir="$source_dir" --prefix="$out" \
+"$BASH" "$source_dir/configure" --srcdir="$source_dir" --prefix="$out" \
     --build=x86_64-apple-darwin --disable-shared --without-static-libpython \
     --without-pkg-config --without-ensurepip --disable-test-modules \
     --without-doc-strings --without-c-locale-coercion

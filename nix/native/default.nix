@@ -29,11 +29,12 @@ let
       version,
       src,
       script,
+      patches ? [ ],
       extra ? [ ],
     }:
     stage1.stdenv.mkDerivation {
       pname = "darwin-seed-${pname}";
-      inherit version src;
+      inherit version src patches;
       buildCommand = ''
         set -eu -o pipefail
         export SHELL="$BASH" CONFIG_SHELL="$BASH" SOURCE_DATE_EPOCH=1
@@ -43,6 +44,11 @@ let
         export CFLAGS="-O1 -g0" CXXFLAGS="-O0 -g0"
         export PATH="${binPath (extra ++ tools)}:$PATH"
         export MAKE="$(type -P make)"
+        patch_source() {
+            for file in $patches; do
+                ${stage1.seed.tools}/bin/boot-patch -d "$1" -p1 "$file"
+            done
+        }
         source ${script}
       '';
     };
@@ -50,6 +56,7 @@ let
     pname = "python";
     version = "3.11.18";
     src = archives."Python-${version}.tar.xz";
+    patches = [ ./python-darwin.patch ];
     script = ./python.sh;
     extra = [ xz ];
   };
@@ -58,6 +65,7 @@ let
     pname = "cmake";
     version = "4.1.6";
     src = archives."cmake-${version}.tar.gz";
+    patches = [ ./cmake-bootstrap.patch ];
     script = ./cmake.sh;
   };
 
