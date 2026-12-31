@@ -1,5 +1,30 @@
 # Darwin bootstrap verification
 
+## 31 December 2026
+
+### Repeating the first Bash build
+
+The first Bash now unpacks its sources with the bootstrap gzip and tar.
+Its [recipe](../nix/bash/default.nix) requests five host paths, down
+from 44. Building [the archive tools](../nix/file-tools/default.nix)
+still needs the host tar. That recipe requests six paths, down from 22.
+
+Bash used to measure how much data a writer could put in a pipe before
+the reader exited. Rebuilding with zero and 65,536 bytes reproduced
+the two different executables we had seen. With [Bash's 512-byte
+fallback](../nix/bash/pipe-size.patch), Nix built the first Bash with
+four jobs and reproduced it with one at `da86489`. The signature
+verified and the shell had no store references. Here-documents of
+1, 511, 512, 513 and 65,536 bytes all gave back the original line.
+
+### Source inputs
+
+The [store audit](../scripts/inspect-darwin-stdenv.py) at `5e245e7`
+verified 188 downloads for the Intel stdenv and 190 for Arm. The two
+builds shared 139 files. Including the final GNU Hello clients brought
+the total to 254 distinct downloads. Each matched its pinned SHA-256
+and passed `nix store verify`.
+
 ## 30 December 2026
 
 ### Signing and repeating the Intel tools
