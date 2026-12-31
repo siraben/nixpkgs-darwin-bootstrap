@@ -147,7 +147,7 @@ else
 fi
 
 {
-    find "$ROOT"/steps "$ROOT"/scripts "$ROOT"/nix -type f \
+    find "$ROOT"/steps "$ROOT"/scripts "$ROOT"/nix "$ROOT"/sources -type f \
         ! -path '*/vendor/*' \
         ! -path '*/scripts/impure/*' \
         ! -path '*/scripts/stage0/legacy/*' \
@@ -164,15 +164,33 @@ fi
     printf '%s\n' "$ROOT/build.sh" "$ROOT/default.nix" "$ROOT/flake.nix"
 } | LC_ALL=C sort -u > "$OUTPUT_DIR/active-files.txt"
 
-# Search the same sorted list in two passes, including files whose
-# names would be ignored during a recursive search.
+# Record one digest per local patch. The shell tree links to several
+# Nix patches, so count regular files only and keep paths relative.
 sources=()
+patches=()
 while IFS= read -r source; do
     sources+=("$source")
+    case "$source" in
+        *.patch) patches+=("${source#"$ROOT"/}") ;;
+    esac
 done < "$OUTPUT_DIR/active-files.txt"
+if [ "${#patches[@]}" -eq 0 ]; then
+    fail "no local patches found"
+    exit 1
+fi
+(
+    cd "$ROOT"
+    shasum -a 256 "${patches[@]}"
+) > "$OUTPUT_DIR/patches.sha256"
+
+# A port can remove an invocation of a host tool. Keep those lines
+# available for review without counting them as calls in the result.
 scan=(rg --no-config --sort path -n --with-filename --no-heading)
 host_pattern='(/usr/bin/(cc|c\+\+|clang|gcc|as|ld|ar|ranlib|awk|perl|python3?|patch|sed)|(^|[^A-Za-z0-9_])(GCC_MODERN_HOST_(CC|CXX)|GCC46_BOOTSTRAP_(HOST_CC|MACHO_CC)|host_compiler|wrapper_host_(cc|cxx|ld))([^A-Za-z0-9_]|$))'
-search "${scan[@]}" "$host_pattern" "${sources[@]}" > "$OUTPUT_DIR/host-tool-candidates.txt"
+search "${scan[@]}" "$host_pattern" "${sources[@]}" > "$tmp_dir/host-tools"
+deleted='[.]patch:[0-9]+:-'
+search grep -E "$deleted" "$tmp_dir/host-tools" > "$OUTPUT_DIR/removed-host-tools.txt"
+search grep -Ev "$deleted" "$tmp_dir/host-tools" > "$OUTPUT_DIR/host-tool-candidates.txt"
 
 source_transform_pattern='(perl .*-[0-9]*p|python[0-9]* .*patch|awk .*(:ELF_data|:HEX2_data|symbol)|sed -i|patch -p|BOOT_PATCH)'
 search "${scan[@]}" "$source_transform_pattern" "${sources[@]}" > "$OUTPUT_DIR/semantic-transform-candidates.txt"
@@ -212,6 +230,7 @@ bundle=$(cd "$OUTPUT_DIR" && pwd)
 {
     echo "completed=$(date -Iseconds)"
     echo "failure_count=$failures"
+    echo "local_patch_count=${#patches[@]}"
     echo "host_candidate_count=$(wc -l < "$OUTPUT_DIR/host-tool-candidates.txt" | tr -d ' ')"
     echo "semantic_transform_candidate_count=$(wc -l < "$OUTPUT_DIR/semantic-transform-candidates.txt" | tr -d ' ')"
     echo "shell_stage_count=$(($(wc -l < "$OUTPUT_DIR/shell-stages.tsv") - 1))"

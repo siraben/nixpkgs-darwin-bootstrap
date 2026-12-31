@@ -225,7 +225,9 @@ scripts/nix-bootstrap.sh --dry-run --offline --option substitute false \
 * Run `nix develop .#checks --command scripts/check.sh` for formatting,
   lint and focused regressions. Set `TARGET` to a populated Intel build
   to exercise its tools. Run `scripts/audit-bootstrap.sh` for the
-  provenance report.
+  provenance report. Its `patches.sha256` lists local diffs once each.
+  Check them from the repository root with `shasum -c`. The audit lists
+  removed host commands separately from possible calls in the build.
 * `scripts/package-source.py --output source.tar.gz` exports the committed
   tree with its relative symlinks. Fetch the archives in the extracted
   tree. The package excludes local builds, mirrors and untracked files.
