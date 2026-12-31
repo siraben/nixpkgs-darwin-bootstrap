@@ -32,6 +32,14 @@ can pass before its last compiler has been built.
   derivation. Six source archives and the fixed hex0 output had a
   different producing derivation. Rebuilding those seven with the
   selected recipes reproduced the stored bytes.
+* **Replaying the archive tools.** A fresh seed at `e6265bc` built
+  [gzip, tar, cmp and diff](../nix/file-tools/build.sh). Nix reproduced
+  the output byte for byte. The four signed tools recovered the same
+  binary file from a USTAR archive with a 106-byte path and a PAX
+  archive with a 149-byte path. The latter also preserved a symlink
+  to that file. The [source audit](../scripts/audit-darwin-seed.py)
+  matched the GCC 10 tree against the independent bsdtar extraction
+  and verified both the raw and filtered SDK.
 * **Repeating the early builds.** The first tools from two freshly
   named seeds differed only in the link to hex0. Nix reproduced
   the assembler, linker and symbol reader. After leaving the Make
@@ -169,7 +177,7 @@ These checks ran separately while the recipes were changing.
 
 * **Intel before stdenv.** The independent graph reached GCC 4.6.4
   with C and C++. The Coreutils and noninteractive Bash builds also
-  passed. The new `file-tools` derivation still needs a clean build.
+  passed. The next day's run covered `file-tools` too.
 * **Native Apple silicon.** M2-Planet rebuilt itself twice with identical
   output. Starting from the Intel and arm64 seeds produced the same
   arm64 `expand-response-params` executable. Its SHA-256 was

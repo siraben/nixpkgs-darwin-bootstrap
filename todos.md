@@ -5,11 +5,10 @@ describe the current boundaries.
 
 - Repeat the signed shell build after the runtime and padding changes.
   Check the GCC 10 link map and compare [step timings](docs/PERFORMANCE.md).
-- Build `file-tools` from scratch and exercise the archive round trip.
-  Trace the remaining [host utilities](nix/stage0/host-tools.nix) back
+- Trace the remaining [host utilities](nix/stage0/host-tools.nix) back
   to the first step that needs each one.
-- Replace the Nixpkgs Darwin unpacker and bootstrap archive, then follow
-  the dependency graph through Clang, the linker and SDK extraction.
+- Verify both [Darwin handoffs](nix/darwin-stdenv/README.md) from hex0
+  through the final Nixpkgs compiler and the unmodified GNU Hello recipe.
 - Rebuild GCC 16 with itself. Compare both GNU Hello executables, check
   their provenance and investigate any drift from the GCC 15 baseline.
 
