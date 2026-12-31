@@ -175,10 +175,10 @@ the GNU libiconv that stage 1 already builds for gettext. Nix checks
 that the installed program can reach only itself and libiconv in
 the store. It may still call libSystem on the Mac.
 
-Stage 1 builds Perl twice. The first copy builds libxcrypt and the
-second links against it. Give the Perl modules used by help2man that
-second interpreter too. Otherwise the module set builds a third Perl
-whose Configure script still calls the host shell and cat.
+Nixpkgs normally builds Perl to build libxcrypt, then links a second
+Perl against that library. Stage 1 keeps the first interpreter for its
+build scripts, including the gettext module used by help2man. Later
+stages build the full Perl package with libxcrypt as usual.
 
 Python 3.14 requests OpenSSL 3.5 by name. The Darwin tools ask for
 the default version, which is also 3.5 on the pinned Arm revision.
@@ -364,8 +364,8 @@ stages of the corresponding Nixpkgs revision.
 
 | Target | Stock derivations | With seed tools | Stock fixed outputs with the same path, hash and mode |
 | --- | ---: | ---: | ---: |
-| Intel | 505 | 655 | 142 of 153 |
-| Apple silicon | 516 | 675 | 158 of 169 |
+| Intel | 505 | 653 | 142 of 153 |
+| Apple silicon | 516 | 673 | 158 of 169 |
 
 On each target, 11 fixed outputs change. They supply the stock bootstrap
 files, SDK extractions, cpio, pbzx and patchutils. The new graph counts

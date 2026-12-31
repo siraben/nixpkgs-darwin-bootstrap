@@ -179,10 +179,11 @@ for individual derivations.
 | GNU Hello 2.12.3 | 228.09 |
 | Three configuration helpers | 1.08 |
 
-The two Perl builds accounted for 53% of the command. The first
-uses no libxcrypt. The second supplies the rest of stage 1, including
-the gettext module that help2man uses later. Keeping the module on
-that interpreter avoids a third Perl build on both targets.
+The two Perl builds accounted for 53% of the command. Both [stage 1
+plans](../nix/darwin-stdenv/default.nix) now use the first interpreter
+for all build scripts. This removes libxcrypt and the second Perl from
+this stage. Those two jobs took 1,558.34 s in the Intel pilot and
+385.10 s in the Arm pilot. Later stages still build both packages.
 
 The Arm pilot used three cores and built several packages in the
 same command. The table gives times for individual derivations.

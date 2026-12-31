@@ -128,19 +128,25 @@ let
                     }
                   );
 
-                  # Perl generates helpers before parsing -Dsh. Give Configure
-                  # the same shell as the build, including for libxcrypt's Perl.
-                  perl = ((original.perl or super.perl).override { self = self.perl; }).overrideAttrs (old: {
-                    postPatch = (old.postPatch or "") + ''
-                      substituteInPlace Configure \
-                        --replace-fail "xxx='/bin/sh'" 'xxx="$CONFIG_SHELL"' \
-                        --replace-fail "xcat=/bin/cat" "xcat='$(type -P cat)'"
-                    '';
-                    # The strip hook starts a process for every file in lib.
-                    preFixup = (old.preFixup or "") + ''
-                      stripExclude+=('*.pm' '*.pl' '*.pod' '*.h')
-                    '';
-                  });
+                  # Stage 1 uses Perl to run build scripts. Reuse the
+                  # interpreter Nixpkgs builds before it has libxcrypt.
+                  perl =
+                    ((original.perl or super.perl).override {
+                      self = self.perl;
+                      enableCrypt = false;
+                    }).overrideAttrs
+                      (old: {
+                        # Configure creates helper scripts before parsing -Dsh.
+                        postPatch = (old.postPatch or "") + ''
+                          substituteInPlace Configure \
+                            --replace-fail "xxx='/bin/sh'" 'xxx="$CONFIG_SHELL"' \
+                            --replace-fail "xcat=/bin/cat" "xcat='$(type -P cat)'"
+                        '';
+                        # The strip hook starts a process for every file in lib.
+                        preFixup = (old.preFixup or "") + ''
+                          stripExclude+=('*.pm' '*.pl' '*.pod' '*.h')
+                        '';
+                      });
 
                   # help2man asks the module set for its interpreter. Keep
                   # Locale::gettext on the same Perl as the other tools.
