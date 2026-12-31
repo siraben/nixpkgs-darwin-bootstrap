@@ -30,6 +30,20 @@ from the pinned upstream revisions. Each file passed its SHA-256 check.
 Applying the patches again reproduced the checked-in sources byte for
 byte. The next M2-Planet was built from that result.
 
+At `920b1f2`, [the LLVM recipe](../nix/native/llvm-source.nix) selected
+11 projects from LLVM 21.1.8 and applied eight patches with `boot-patch`.
+We checked the resulting 22,172 files and three symlinks against the
+pinned archive. Applying the same patches to the upstream files with
+GNU patch 2.8.1 and zero fuzz reproduced all 11 changed files exactly.
+All other files and link targets matched the archive.
+
+For [the Nixpkgs rebuilds](../nix/darwin-stdenv/llvm.nix), we replayed
+the patch lists in order on the affected LLVM and compiler-rt files.
+All 26 applications succeeded across LLVM 21.1.8 for Intel and 23.1.7
+for Arm. The local patches applied with zero fuzz on both releases.
+Some patches inherited from Nixpkgs needed GNU patch's default allowance
+for changes in surrounding lines. This check covers patching only.
+
 ### Comparing the shell and Nix compilers
 
 With the shell at `74df275` and Nix at `bc4f80e`, all 33 entries in
