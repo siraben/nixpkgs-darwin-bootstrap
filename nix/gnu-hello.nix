@@ -92,7 +92,9 @@ let
       share="$out/share/darwin-bootstrap"
       mkdir -p "$out/bin" "$share"
       cp ./hello "$out/bin/hello"
-      cp configure.stdout configure.stderr hello.stdout version.stdout help.stdout "$share/"
+      # The configure log names the build directory and numeric user ID.
+      # Keep it for failure diagnostics above, outside the installed output.
+      cp hello.stdout version.stdout help.stdout "$share/"
       ${
         if reference then
           ''
@@ -101,7 +103,7 @@ let
         else
           ""
       }
-      sha256sum "$out/bin/hello" | tee "$share/hello.sha256"
+      (cd "$out" && sha256sum bin/hello) | tee "$share/hello.sha256"
     '';
 
   gnu-hello-gcc-latest-bootstrap = buildHello {
