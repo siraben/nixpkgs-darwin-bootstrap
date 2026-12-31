@@ -2,6 +2,23 @@
 
 ## 30 December 2026
 
+### Signing and repeating the Intel tools
+
+The [first TinyCC helper](../scripts/build-tinycc-tools.sh), `m1-split`,
+runs while the other five helpers are being built. All six run their
+tests before installation. Signing each helper immediately after linking
+preserved all 61 regular files in `tinycc-tools` byte for byte. Darwin
+verified the six signatures. The monitor recorded zero detached-signature
+lookups during the 40-second build at `344fc25`.
+
+At `3a13424`, Nix built the GCC 4.6 front ends with four jobs and
+reproduced the result with three. GCC includes its link command in a
+checksum. Using the [driver's name](../scripts/gcc-elf-tools.sh) keeps
+the temporary output directory out of that command. Keeping just the
+files needed by the later compilers and the provenance check reduced
+`gcc46-all-gcc` from 2,940 regular files to 643. The Nix archive of the
+whole stage shrank from 689,547,944 to 634,567,752 bytes.
+
 ### Two routes to the native Arm compiler
 
 The [Arm and Intel seeds](../nix/stage0/README.md#apple-silicon) produced
