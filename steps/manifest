@@ -55,7 +55,7 @@
 42-tinycc-boot3-link          tinycc           tcc-boot3
 
 # Install the Darwin compiler driver. It signs its own links from here on.
-43-tinycc-tools               cc               m1-split boot-ar select-members ctor-table macho-layout m1-to-hex2
+43-tinycc-tools               cc
 44-tinycc-darwin-cc           cc
 44b-rebuild-tools             cc
 
