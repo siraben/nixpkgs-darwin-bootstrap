@@ -202,7 +202,7 @@ def check_builders(stock, graph, chosen, system):
     return {
         "shells": sorted(builders),
         "declaredHostPaths": sorted(host_paths),
-        "localNetwork": dict(local_network),
+        "localNetwork": dict(sorted(local_network.items())),
         "directTextInputs": len(files),
     }
 
@@ -408,7 +408,7 @@ def compare(plan, stock, experiment, system="x86_64-darwin"):
         paths = re.findall(re.escape(out) + r"/([a-zA-Z0-9._+*/-]+)", command)
         if paths:
             found = {path.rstrip("/") for path in paths} - {"bin", "include"}
-            references[name] = sorted(set(references.get(name, [])) | found)
+            references.setdefault(name, set()).update(found)
 
     check(headers_seen == 5, "review the later SDK consumers")
     check(not removed & {path for path, _, _ in current}, "changed pin under an old store path")
@@ -425,7 +425,7 @@ def compare(plan, stock, experiment, system="x86_64-darwin"):
         "downstream": check_builders(stock, experiment, chosen, system),
         "unchangedFixedOutputs": len(baseline & current),
         "removedFixedOutputs": sorted(removed),
-        "nativePaths": references,
+        "nativePaths": {name: sorted(paths) for name, paths in sorted(references.items())},
         "validation": "Evaluation only. Building the stages also tests the installed tools.",
     }
 
@@ -837,7 +837,7 @@ def inspect_sdk(sdk):
             check(not link_input(data) and b"\0" not in data, f"unexpected binary in SDK: {path}")
             counts["text"] += 1
     check(counts["text"], f"no text files in SDK: {sdk}")
-    return dict(counts)
+    return dict(sorted(counts.items()))
 
 
 def check_images(tools, arch, images):
