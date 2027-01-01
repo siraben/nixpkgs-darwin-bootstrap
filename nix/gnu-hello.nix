@@ -41,7 +41,7 @@ let
     let
       make = if reference then compiler else bootstrap-gnumake;
       archive = if reference then "${darwinBuildTools.tools}/cctools" else "${cctools-ar}/bin";
-      options = if reference then { hardeningDisable = [ "fortify" ]; } else { };
+      options = if reference then { hardeningDisable = [ "fortify" ]; } else { allowedReferences = [ ]; };
     in
     runCommand "darwin-minimal-bootstrap-gnu-hello-${gnuHelloVersion}-${name}" options ''
       ${if reference then darwinBuildTools.setup else gccTools}
@@ -71,6 +71,9 @@ let
           ''
             export CXX="${compiler}/bin/g++"
             export CXXFLAGS="$CFLAGS"
+            # Hello only loads libSystem. The default Darwin runpaths
+            # would record which of the two compilers linked it.
+            export LDFLAGS=-nodefaultrpaths
           ''
       }
 

@@ -19,7 +19,11 @@ let
   writeRecipe =
     name: attrs: commands:
     let
-      vars = removeAttrs attrs [ "__impureHostDeps" ];
+      # Nix enforces these when it builds and registers an output.
+      vars = removeAttrs attrs [
+        "__impureHostDeps"
+        "allowedReferences"
+      ];
       export = key: value: "export ${key}=${lib.escapeShellArg value}";
     in
     pkgs.writeText "${name}-recipe" ''

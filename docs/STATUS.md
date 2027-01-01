@@ -178,6 +178,20 @@ three workers and reproduced the entire output with two. Both builds
 used the [signed linker helpers](PERFORMANCE.md#signing-the-gnu-hello-reference).
 This checks the independent reference for the GCC 16 comparison.
 
+### Keeping the compiler out of GNU Hello
+
+The first GCC 16.2.0 built a signed GNU Hello 2.12.3 that loaded only
+libSystem. Even so, `otool -l` showed two `LC_RPATH` entries pointing
+into GCC. Linking a single object with two copies of the same compiler
+in different directories produced different executables.
+
+With [`-nodefaultrpaths`](../nix/gnu-hello.nix), both links matched
+byte for byte. An explicit `-rpath` still worked. All 12 Mach-O sections
+of Hello kept their contents and layout. Its Nix closure fell from
+3,234,172,520 to 52,480 bytes. Both bootstrap recipes now require
+an empty reference list. Nix rejected the original binary under this
+rule and named the compiler it would have retained.
+
 ### Compiling and linking without the developer tools
 
 At `da0b97d`, the [restricted shell build](PERFORMANCE.md#checking-for-developer-tool-dependencies)
