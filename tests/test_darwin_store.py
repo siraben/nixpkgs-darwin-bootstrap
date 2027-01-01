@@ -39,6 +39,25 @@ class StoreTests(unittest.TestCase):
                 ],
             )
 
+    def test_two_fetchers_can_share_an_archive_before_curl_exists(self):
+        graph = {
+            "early": recipe({"out": "hello.tar.gz"}),
+            "later": recipe({"out": "hello.tar.gz"}, curl=["dev"]),
+            "curl": recipe({"out": "program", "dev": "headers"}),
+        }
+        for key, drv in graph.items():
+            drv["builder"] = "builtin:fetchurl" if key == "early" else "bash"
+        graph["later"]["structuredAttrs"] = {"urls": ["mirror://gnu/hello.tar.gz"]}
+        for key in ("early", "later"):
+            graph[key]["outputs"]["out"] = {"hash": "pinned", "method": "flat"}
+        downloads = audit["checkpoint_roots"](graph, {}, "downloads")
+        self.assertEqual(downloads, {"early", "later"})
+        self.assertEqual(list(audit["requested_inputs"](graph, downloads)), [("curl", "dev")])
+        self.assertEqual(
+            list(store_outputs(graph, downloads, downloads_only=True)), ["/nix/store/hello.tar.gz"]
+        )
+        self.assertIn("/nix/store/headers", store_outputs(graph, {"later"}))
+
     def test_prepared_sources_need_a_builder_and_a_fixed_hash(self):
         graph = {
             "raw": recipe({"out": "archive"}),

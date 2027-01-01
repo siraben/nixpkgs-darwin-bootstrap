@@ -260,6 +260,35 @@ The greeting must be `Hello, world!` and dyld must load the expected
 libiconv. The first stage supplies GNU libiconv explicitly. The final
 stdenv supplies Darwin's version.
 
+### Checking Hello's downloader after a cache hit
+
+Stage 1 uses Nix's built-in downloader. The final Hello recipe uses
+curl. Both ask for the same file with the same hash, so Nix can build
+Hello twice without ever building curl. The full store audit also
+checks the tools the second recipe requested.
+
+After the [timed build](../../docs/PERFORMANCE.md#measuring-the-nixpkgs-handoff),
+use its plan to build just those inputs offline. Keep this work separate
+from the time to compile Hello.
+
+```sh
+scripts/inspect-darwin-stdenv.py --system "$system" --timing "$logdir" \
+    --verify-store downloads > "$logdir/downloads.json"
+jq -r '.store.fetcherInputs[]' "$logdir/downloads.json" > "$logdir/fetcher-inputs"
+if [ -s "$logdir/fetcher-inputs" ]; then
+    scripts/guard-build.py --report "$logdir/fetcher.tsv" -- \
+        xargs scripts/nix-bootstrap.sh --offline --out-link "$logdir/fetcher" \
+        --option substitute false --option allow-import-from-derivation false \
+        < "$logdir/fetcher-inputs"
+fi
+scripts/inspect-darwin-stdenv.py --system "$system" --timing "$logdir" \
+    --verify-store seed-darwin-hello --installed --final
+```
+
+The last check verifies the tarball and the local builds. If
+`sourceBuildsToCheck` still names the Hello archive, the store records
+a different fetcher. The offline build never asked curl to fetch it.
+
 ## Leaving the bootstrap tools behind
 
 The first and second builds of Clang have the same package name.

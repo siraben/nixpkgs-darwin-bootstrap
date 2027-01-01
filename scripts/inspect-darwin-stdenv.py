@@ -370,13 +370,20 @@ def file_hash(path):
     return "sha256-" + base64.b64encode(digest.digest()).decode()
 
 
-def store_outputs(graph, roots):
-    """Follow each build input down to the requested output, such as lib or dev."""
-    wanted = {(key, "out") for key in roots}
-    for key in set().union(*(closure(graph, root) for root in roots)):
+def requested_inputs(graph, keys):
+    for key in keys:
         for dependency, request in graph[key]["inputs"]["drvs"].items():
             check(not request["dynamicOutputs"], f"unexpected dynamic input to {key}")
-            wanted.update((Path(dependency).name, name) for name in request["outputs"])
+            for name in request["outputs"]:
+                yield Path(dependency).name, name
+
+
+def store_outputs(graph, roots, *, downloads_only=False):
+    """Follow each build input down to the requested output, such as lib or dev."""
+    wanted = {(key, "out") for key in roots}
+    if not downloads_only:
+        builds = set().union(*(closure(graph, root) for root in roots))
+        wanted.update(requested_inputs(graph, builds))
 
     paths = {}
     for key, name in sorted(wanted):
@@ -396,9 +403,15 @@ def store_outputs(graph, roots):
 
 def checkpoint_roots(graph, plan, checkpoint):
     if checkpoint == "downloads":
-        # Unpacking a source can require the very compiler we are bootstrapping.
-        # Only the original downloads can be checked before the first build.
-        downloads = {key for key, drv in graph.items() if drv["builder"] == "builtin:fetchurl"}
+        # The final Hello recipe uses the ordinary Nixpkgs fetcher.
+        # Check its pinned bytes before building curl or its compiler.
+        downloads = set()
+        for key, drv in graph.items():
+            attrs = drv.get("structuredAttrs", drv["env"])
+            if drv["builder"] == "builtin:fetchurl" or (
+                "hash" in drv["outputs"].get("out", {}) and (attrs.get("url") or attrs.get("urls"))
+            ):
+                downloads.add(key)
         check(downloads, "no source downloads found")
         return downloads
     if checkpoint == "prepared":
@@ -477,7 +490,7 @@ def verify_store(graph, plan, checkpoint, *, installed=False):
         graph, roots = timed_inputs(graph, plan, checkpoint)
     else:
         roots = checkpoint_roots(graph, plan, checkpoint)
-    paths = store_outputs(graph, roots)
+    paths = store_outputs(graph, roots, downloads_only=checkpoint == "downloads")
     missing = [p for p in paths if not Path(p).exists()]
     check(not missing, f"missing build outputs ({len(missing)}): {missing[:5]}")
     info = nix("path-info", "--json", "--json-format", "1", *paths)
@@ -504,7 +517,7 @@ def verify_store(graph, plan, checkpoint, *, installed=False):
             actual = record["narHash"]
         check(actual == output["hash"], f"fixed output differs: {path}")
         fixed += 1
-        if inputs(graph[key]):
+        if checkpoint != "downloads" and inputs(graph[key]):
             # A cache hit can leave our unpacker or patch filter untested.
             prepared += 1
             requested = str(STORE / key)
@@ -528,6 +541,12 @@ def verify_store(graph, plan, checkpoint, *, installed=False):
         "preparedSources": prepared,
         "sourceBuildsToCheck": unconfirmed,
     }
+    if checkpoint == "downloads":
+        # A cached archive can satisfy two fetchers. List the exact tools
+        # the later one would use, so they can be built without refetching.
+        result["fetcherInputs"] = sorted(
+            {f"{STORE / key}^{name}" for key, name in requested_inputs(graph, roots)}
+        )
     if checkpoint == "prepared":
         # Only inspect the source outputs here. Their builders have
         # executable outputs of their own.
