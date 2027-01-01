@@ -6,6 +6,20 @@ The [archive](HISTORY.md) covers runs through November.
 
 ## 1 January 2027
 
+### Reading the prepared sources
+
+The [source inventory](../nix/darwin-stdenv/README.md#what-binary-data-comes-with-the-sources)
+covered 55 fixed outputs on Intel and 58 on Arm. The two targets
+shared 23, leaving 90 distinct outputs with 403,320 regular files.
+Nix verified each output against its declared hash.
+
+Of 741 candidates, 699 were in test directories, including the Mach-O
+inputs for LLVM, cctools and ld64. Ten were PNGs with the execute
+bit set in Meson's documentation. The remaining 32 were Windows
+launcher templates in the Python installer and setuptools sources.
+They had no execute bit. On both targets the runtime closures of
+stage 1 and stage xclang contained no `.exe` files.
+
 ### Which linker does Clang describe?
 
 On Arm the seed Clang and LLD built Clang 23.1.7 successfully. The

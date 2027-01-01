@@ -3,6 +3,7 @@
 import runpy
 import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 SCRIPT = Path(__file__).parents[1] / "scripts/inspect-darwin-stdenv.py"
@@ -21,6 +22,23 @@ def recipe(outputs, **inputs):
 
 
 class StoreTests(unittest.TestCase):
+    def test_review_executable_data_once_without_following_links(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "loop").symlink_to(root)
+            (root / "configure").write_text("#!/bin/sh\n")
+            (root / "configure").chmod(0o755)
+            for name in ("example", "launcher.exe", "object.o"):
+                (root / name).write_bytes(b"example\0")
+            (root / "example").chmod(0o755)
+            self.assertEqual(
+                list(audit["binary_candidates"](root)),
+                [
+                    {"path": str(root / "example"), "executable": True},
+                    {"path": str(root / "launcher.exe"), "executable": False},
+                ],
+            )
+
     def test_prepared_sources_need_a_builder_and_a_fixed_hash(self):
         graph = {
             "raw": recipe({"out": "archive"}),

@@ -451,6 +451,22 @@ fi
 Keep the rebuild log. A successful comparison can leave the original
 producer in the store database.
 
+### What binary data comes with the sources?
+
+The same report lists files with an execute bit or an `.exe` suffix
+and a zero byte in the first 512 bytes. Review these when changing
+a source pin. The check reads files directly, skips symbolic links
+and never runs a candidate.
+
+```sh
+jq -r '.store.binaryCandidates[] | [.executable, .path] | @tsv' "$log/sources.json"
+```
+
+For example, LLVM ships Mach-O programs for its object reader tests.
+An execute bit alone cannot tell us whether a build runs a file.
+This inventory covers the prepared fixed outputs. It does not look
+inside compressed downloads or follow later builds that unpack them.
+
 ## Keeping one LLVM source tree
 
 LLVM, Clang, LLD and compiler-rt use different parts of the same

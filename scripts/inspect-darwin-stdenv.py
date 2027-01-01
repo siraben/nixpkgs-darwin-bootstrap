@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
 from collections import Counter
@@ -446,6 +447,23 @@ def timed_inputs(graph, plan, name):
     return graph, {root}
 
 
+def binary_candidates(path):
+    """List executable data for review without launching it or following links."""
+    mode = path.lstat().st_mode
+    if stat.S_ISDIR(mode):
+        for child in sorted(path.iterdir()):
+            yield from binary_candidates(child)
+        return
+
+    # Python packaging tools also ship Windows launcher templates
+    # without the Unix execute bit.
+    executable = bool(mode & 0o111)
+    if stat.S_ISREG(mode) and (executable or path.suffix.lower() == ".exe"):
+        with path.open("rb") as f:
+            if b"\0" in f.read(512):
+                yield {"path": str(path), "executable": executable}
+
+
 def verify_store(graph, plan, checkpoint, *, installed=False):
     """Include tools that the installed stdenv no longer references."""
     if checkpoint == "downloads":
@@ -509,6 +527,13 @@ def verify_store(graph, plan, checkpoint, *, installed=False):
         "preparedSources": prepared,
         "sourceBuildsToCheck": unconfirmed,
     }
+    if checkpoint == "prepared":
+        # Only inspect the source outputs here. Their builders have
+        # executable outputs of their own.
+        sources = {Path(graph[k]["env"]["out"]) for k in roots}
+        result["binaryCandidates"] = [
+            item for source in sorted(sources) for item in binary_candidates(source)
+        ]
     if installed and checkpoint in ("seed-stage2-check", "seed-darwin-check"):
         (root,) = roots
         result["program"] = inspect_rebuilt(graph, plan["experiment"], root, paths)
