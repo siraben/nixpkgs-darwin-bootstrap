@@ -75,6 +75,14 @@ copy to a directory containing a space. Both `python` and `python3`
 found their standard library there. CMake used each installation to
 generate the same 23,232-byte `HTMLLogger.inc` for Clang.
 
+We repeated the test from hex0 at `5580db6`. With six workers and
+then three, Nix produced the same Python installation. Moving a copy
+again left the generated header unchanged. Compared with the build
+using the earlier GCC, only four store paths in Python's configuration
+file changed. The complete installation of Clang, LLD and the LLVM
+tools matched byte for byte. Its 554,405,280-byte Nix archive had hash
+`sha256-Wnq7/T0X9AxOng25RBVZcVIEVkMgq/raDjlkhjvkLrQ=`.
+
 ### Which parts of GCC enter the build?
 
 The [shell unpacker](../scripts/unpack-gcc.sh) and the
@@ -168,6 +176,18 @@ asked Nix to repeat the download from the GNU mirror. All 1,189,208
 bytes matched. Nix kept the earlier producer in the store database.
 The other 23 source recipes in the report matched the
 [earlier replay](#source-inputs).
+
+We later rebuilt 11 outputs used by the downloader. Nine reproduced
+their original archive hashes. The two Nixpkgs Perl 5.42.3 builds
+differed. Neither enters the installed compiler environment.
+
+For each Perl we kept the result of a separate `nix build --rebuild`.
+Only `perl`, `perl5.42.3` and `libperl.dylib` differed, in their
+UUIDs and signatures. The installed files passed signature checks.
+For the comparison copies, restoring the temporary installation path
+in memory made every page match its signed hash. This explains the
+failed comparison. We no longer had the first installations to
+explain the earlier change in archive hashes.
 
 A separate flake extended the [timed package set](../nix/darwin-stdenv/README.md#reusing-a-timed-compiler)
 with a C program. It used pkg-config to find zlib, checked the header
