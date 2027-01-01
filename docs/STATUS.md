@@ -61,6 +61,35 @@ use the source directory that LLVM records beside the test executable.
 All 13 passed from both directories and from an unrelated directory.
 Pointing the test at an empty directory made setup fail.
 
+### Using the full Arm compiler
+
+At `9790dfa` the stage 4 store check covered 394 outputs from 358 local
+builds and 245 fixed outputs. It checked six prepared SDKs. The 23
+sources with a different recorded builder matched the
+[earlier replay list](#source-inputs), including the requested recipes.
+
+LLVM 23.1.7 reported 77,319 tests. Of these, 74,126 passed, 187 failed
+as expected, 2,970 were unsupported and 36 were skipped. The
+[installed llvm-config](../nix/darwin-stdenv/llvm-config-installed.patch)
+listed 20 targets. All 60 static archives it requested for `core native`
+were present. A C++ client linked to LLVM Core both ways, once with
+the archives and once with the shared library. Both copies printed the
+same IR. A separate CMake project found LLVM and Clang. Its C client
+used libclang to evaluate enum constants from two inputs, giving 42 and 30.
+
+The Arm stage 2 and stage 4 compilers each compiled the same C program
+for Intel and Arm. The objects, signed executables and universal binary
+matched byte for byte across stages. Splitting the universal binary
+restored both executables. Each returned 42 for input 7 and 30 for input 5.
+
+Moving the [Python helpers](../nix/darwin-stdenv/README.md#run-one-step-at-a-time)
+let `intercept-build` start, but Make still could not find `intercept-cc`.
+With the [wrapper lookup](../nix/darwin-stdenv/scan-build-wrappers.patch)
+fixed, a build with an empty search path recorded both C and C++ commands.
+`scan-build-py` and `analyze-build` each generated a report for a division
+by zero and none after correction. Clang's compiler and library outputs
+had no runtime dependency on Python.
+
 ### Repeating the Arm compiler runtimes
 
 Two builds of compiler-rt produced different archives even though

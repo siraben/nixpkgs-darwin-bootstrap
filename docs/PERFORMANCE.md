@@ -215,6 +215,21 @@ two pins use different source versions. On Intel, configuring the
 builtins took 329 s and compiling them took 68 s. Adding compile
 workers can only help with part of that build.
 
+### Building the next SDK and the full compiler
+
+Both stage 3 builds passed the [restricted compiler check](../scripts/check-darwin-closure.sh).
+On Intel, building ncurses took 781 s. Configuration needed 376 s,
+compilation 142 s, installation 62 s and the final adjustments to the
+installed files 199 s. All 327 s of the `xcbuild` job overlapped
+with ncurses. On Arm the most expensive job was
+[gettext](#configuring-gettext) at 903 s.
+
+Stage 3 then builds the compiler that stage 4 will use. On Arm,
+LLVM 23.1.7 needed 6,190 s with four workers. Compilation took 3,474 s
+and the upstream tests took 2,584 s. The [full Clang build](STATUS.md#using-the-full-arm-compiler)
+added 1,473 s with seven workers. This time includes clangd and
+clang-tidy. Other builds shared the machine during both measurements.
+
 ### Checking the SDK links
 
 The stage xclang SDK has 5,086 links. The Nixpkgs checks call
