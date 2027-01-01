@@ -148,6 +148,14 @@ Clang builds its own generators as well. This lets the bootstrap skip
 a separate TableGen build. The final Nixpkgs package set still provides
 the full TableGen package, including `mlir-tblgen`.
 
+The full Clang build installs its analysis scripts in a separate
+`python` output. For example, `analyze-build` looks up `../lib/libscanbuild`
+relative to its own path. Keep the Python modules, the programs in
+`libexec` and the report viewer's data with those scripts. This also
+keeps Python out of the compiler's runtime dependencies. Both targets
+use the Python implementation of `scan-build` here. The Arm pin
+already omits the older Perl implementation.
+
 The optional `--verify-store` checks need the build tools and source
 archives even after the compiler can run on its own. For a
 [timed run](../../docs/PERFORMANCE.md#measuring-the-nixpkgs-handoff),

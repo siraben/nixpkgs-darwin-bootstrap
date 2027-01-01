@@ -105,6 +105,24 @@ let
           cmake --build . --target llvm-config
         '';
       }
+      // lib.optionalAttrs (!firstBuild && name == "libclang") {
+        # The analysis scripts find their modules and helper programs
+        # relative to bin. Keep them together in Clang's Python output
+        # before Nixpkgs splits the tools and removes libexec.
+        postInstall = ''
+          mkdir -p "$python"/{bin,lib,libexec,share}
+          mv "$out"/bin/{analyze-build,intercept-build,scan-build-py,hmaptool,run-clang-tidy} "$python/bin"
+          mv "$lib"/lib/{libear,libscanbuild} "$python/lib"
+          mv "$lib"/libexec/{analyze-*,intercept-*} "$python/libexec"
+          mv "$out/share/scan-view" "$python/share"
+          patchShebangs "$python/libexec"
+        ''
+        # Follow the Arm pin and omit the separate Perl implementation.
+        + lib.optionalString (!arm64) ''
+          rm "$out/bin/scan-build" "$lib/libexec/ccc-analyzer" "$lib/libexec/c++-analyzer"
+        ''
+        + old.postInstall;
+      }
     );
 in
 llvm.overrideScope (_: previous: lib.genAttrs projects (name: unpack name previous.${name}))
