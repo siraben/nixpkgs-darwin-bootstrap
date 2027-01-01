@@ -306,6 +306,14 @@ diagnostics. A deprecation warning sends its C++ library build through
 accepts that one flag silently because it already builds a single
 module. The caller can then link the shared library in one pass.
 
+On Intel, GMP's `add_nc` and `sub_nc` jump past a second entry point
+with `jrcxz`. That instruction has just one byte for the distance.
+Clang leaves the linker a one-byte branch relocation because the two
+entries can move independently. LLD expects four bytes. The [stage 1
+patch](gmp-alt-entry.patch) marks the second entry with `.alt_entry`,
+so the assembler can compute the distance itself. The next GMP build
+uses ld64, which accepts the original one-byte relocation.
+
 A static archive has no Mach-O header of its own. LLVM 21 can create
 a universal archive, but `llvm-lipo -archs` treats a single-architecture
 archive as bitcode and crashes. The [archive reader](../native/lipo-archives.patch)
