@@ -89,6 +89,11 @@
       # seed_tag to build other packages with the same compiler.
       lib.darwinPackagesWithTag = system: seedTag: (darwinFor system seedTag).pkgs;
 
+      # This comparison needs a narrower sandbox than the bootstrap itself.
+      lib.darwinHelloCheck =
+        system: seedTag:
+        import ./nix/darwin-stdenv/hello-without-sh.nix (self.lib.darwinPackagesWithTag system seedTag);
+
       packages = forAllSystems (
         system:
         let

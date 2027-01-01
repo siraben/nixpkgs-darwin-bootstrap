@@ -411,6 +411,24 @@ and run the program with an empty search path. It must print 42. Repeat
 with `seed-stage2-stdenv` to check the temporary compiler. The permitted
 store paths depend on the stage.
 
+### Can Nix build Hello without the host shell?
+
+Nixpkgs adds `/bin/sh` to Darwin builds. Nix can also grant access
+through its sandbox settings. After the last timed step, keep the
+build inputs and [repeat Hello](../../scripts/check-darwin-hello.sh)
+with both permissions removed.
+
+```sh
+scripts/guard-build.py --report "$logdir/hello-shell.tsv" -- \
+    scripts/check-darwin-hello.sh "$logdir"
+```
+
+The [probe](hello-without-sh.nix) tries to read `/bin/sh`, `/bin/bash`
+and `/usr/bin/true` before unpacking the source. If any read succeeds,
+the build stops. Otherwise Hello builds with the same inputs. The two
+installations must have identical Nix archive hashes. This tests the
+last package only. The earlier stages still have their own permissions.
+
 ## Using the final package set
 
 `seed-stage1-hello` exercises the first compiler wrapper. At the other
