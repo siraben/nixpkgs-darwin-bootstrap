@@ -65,6 +65,26 @@ in
   removeReferencesTo = signEdits prev.removeReferencesTo;
   nukeReferences = signEdits prev.nukeReferences;
 
+  # Only Ninja needs re2c. Use the one program that accepts --lang
+  # instead of compiling the same sources again for each language.
+  re2c = prev.re2c.overrideAttrs (old: {
+    configureFlags =
+      (old.configureFlags or [ ])
+      ++ map (lang: "--disable-${lang}") [
+        "dlang"
+        "golang"
+        "haskell"
+        "java"
+        "js"
+        "ocaml"
+        "python"
+        "rust"
+        "swift"
+        "vlang"
+        "zig"
+      ];
+  });
+
   # Assemble each startup object in one pass until we have
   # an ld64 that understands relocatable links.
   darwin = prev.darwin.overrideScope (
