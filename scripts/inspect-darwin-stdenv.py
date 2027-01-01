@@ -232,7 +232,7 @@ def compare_hello(plan, stock, experiment, system):
         base = closure(graph, stdenv)
         # Include inputs already built for the stdenv. The stock build
         # downloads libxcrypt earlier than the seed build does.
-        extra = graph.keys() - base
+        extra = closure(graph, root) - base
         sources = fixed_outputs({i: graph[i] for k in extra for i in inputs(graph[k])})
         builds = []
         for key in extra:
@@ -255,6 +255,22 @@ def compare_hello(plan, stock, experiment, system):
         "fixedInputs": len(downloads),
         "localNetworkIncludingStdenv": builders["localNetwork"],
     }
+
+
+def check_source_pins(graph, plan, system):
+    """The final stdenv exports sigtool even when it never runs it."""
+    keys = closure(graph, plan["experiment"][0]["drvPath"]) | closure(graph, plan["sigtool"])
+    fetched = set()
+    for key in keys:
+        drv = graph[key]
+        if drv["builder"] == "builtin:fetchurl":
+            attrs = drv.get("structuredAttrs", drv["env"])
+            fetched.add((attrs["url"], attrs["outputHash"]))
+    platform = "arm64" if system == "aarch64-darwin" else "intel"
+    for manifest in ("sources.txt", f"{platform}-sources.txt"):
+        for line in (ROOT / "nix/darwin-stdenv" / manifest).read_text().splitlines():
+            digest, _, url = line.split()
+            check((url, digest) in fetched, f"unused or changed raw input: {url}")
 
 
 def compare(plan, stock, experiment, system="x86_64-darwin"):
@@ -361,7 +377,6 @@ def compare(plan, stock, experiment, system="x86_64-darwin"):
     boot_urls = {d["env"]["url"] for d in boot_files}
     boot_hashes = {d["outputs"]["out"]["hash"] for d in boot_files}
     check(len(boot_urls) == 2, "expected two stock bootstrap downloads")
-    fetched = set()
     headers_seen = 0
     for d in experiment.values():
         name = d["name"]
@@ -385,7 +400,6 @@ def compare(plan, stock, experiment, system="x86_64-darwin"):
                 and not attrs.get("executable"),
                 f"expected a pinned source download: {name}",
             )
-            fetched.add((attrs["url"], attrs["outputHash"]))
         elif "hash" in output:
             check(not attrs.get("urls") and not attrs.get("url"), f"external fetcher for {name}")
         # A link can be created even if its target is missing. Keep the
@@ -397,11 +411,6 @@ def compare(plan, stock, experiment, system="x86_64-darwin"):
             references[name] = sorted(set(references.get(name, [])) | found)
 
     check(headers_seen == 5, "review the later SDK consumers")
-    manifests = ("sources.txt", "arm64-sources.txt" if arm else "intel-sources.txt")
-    for manifest in manifests:
-        for line in (ROOT / "nix/darwin-stdenv" / manifest).read_text().splitlines():
-            digest, _, url = line.split()
-            check((url, digest) in fetched, f"unused or changed raw input: {url}")
     check(not removed & {path for path, _, _ in current}, "changed pin under an old store path")
     return {
         "stages": {
@@ -1013,7 +1022,8 @@ if __name__ == "__main__":
     try:
         plan = seed_plan(system, args.timing)
         stock = derivations(plan["hello"]["stock"])
-        experiment = derivations(plan["hello"]["experiment"])
+        experiment = derivations(plan["hello"]["experiment"], plan["sigtool"])
+        check_source_pins(experiment, plan, system)
         hello = compare_hello(plan, stock, experiment, system)
         # Count only the environment and its prerequisites in the stage comparison.
         stock = {key: stock[key] for key in closure(stock, plan["stock"][0]["drvPath"])}

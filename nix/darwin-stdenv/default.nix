@@ -219,6 +219,11 @@ in
       stock = stock.hello.drvPath;
       experiment = experiment.hello.drvPath;
     };
+    # On Intel the final stdenv can build without forcing its stage 4
+    # signer. Downstream packages such as Node.js still request it.
+    sigtool =
+      assert experiment.darwin.sigtool.src.outPath == stock.darwin.sigtool.src.outPath;
+      experiment.darwin.sigtool.drvPath;
     experiment = describe experiment;
     selected = {
       raw = source.drvPath;

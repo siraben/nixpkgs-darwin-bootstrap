@@ -613,6 +613,13 @@ HTTPS URL where possible. For GNU config, BMake and DarwinTools, the
 UnZip recipe takes one Debian patch with its mail header intact. The
 Arm recipe removes mail headers. Both use the same source archive.
 
+The stage 4 signer is easy to miss. Apple silicon needs it to build
+the stdenv. On Intel a package such as Node.js can be the first to ask
+for `darwin.sigtool`. The [plan](default.nix) evaluates that package on
+both systems and checks that its source tree has the same store path
+as in stock Nixpkgs. The [source audit](../../scripts/inspect-darwin-stdenv.py)
+includes the signer's archive even when Hello can build without it.
+
 ### Checking the source builders
 
 Nix can reuse an unpacked tree even when a different program produced

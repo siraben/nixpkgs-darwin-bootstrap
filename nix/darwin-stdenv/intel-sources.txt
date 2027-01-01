@@ -28,3 +28,4 @@ e1391ab5a0787b767570c17b1174e304f2e9c9179dbc9ef8cf16f61f4ab162e0  tar  https://g
 fec72595437748b92ee9a86cd464936f8902488b1085edb973ec2a6c5a5cb466  tar  https://github.com/pypa/wheel/archive/refs/tags/0.46.1.tar.gz
 d89c5d795e67423282fd1c8245eb37047eafabf78231a63d4c1c13aefcee9a2b  tar  https://github.com/skvadrik/re2c/archive/4.5.1.tar.gz
 718f012175cbb480136e88deef7bbecc7590bb2e264295ee81899f469729b5be  sqlite  https://github.com/sqlite/sqlite/commit/4e4962f6b303688412746b54200ff5402c047aee.patch
+462e7daf144740910dacadab1f1cfde154b405480cf7ec45b5d648f9d293851d  tar  https://github.com/thefloweringash/sigtool/archive/v0.1.3.tar.gz
