@@ -124,6 +124,12 @@ temporary Intel Clang included 11 analysis scripts that asked
 with the rebuilt Python. Adding Clang's library directory to
 `PYTHONPATH` let all six commands display their help.
 
+Both installed environments also passed the
+[restricted build](../nix/darwin-stdenv/README.md#can-the-installed-compiler-still-build-a-program).
+Their own Bash, Clang, archiver and linker produced signed C++ programs
+that printed 42. On Arm, removing either the execution restriction or
+the store read restriction made the check fail before compilation.
+
 ### Reading the prepared sources
 
 The [source inventory](../nix/darwin-stdenv/README.md#what-binary-data-comes-with-the-sources)

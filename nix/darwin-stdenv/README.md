@@ -335,6 +335,31 @@ references. The closure must contain the final compiler wrapper and
 stay within the checked list. This also catches references to the
 individual tools behind the bootstrap symlinks.
 
+### Can the installed compiler still build a program?
+
+The [closure check](../../scripts/check-darwin-closure.sh) starts the
+installed Bash with an empty search path. Only programs in the stdenv's
+runtime closure may run during compilation. The sandbox blocks reads
+from other store paths, `/usr/bin` and Apple's developer directories.
+First check that Bash cannot run `/usr/bin/true` or read the recipe
+that built the stdenv. Then source `setup` to get the compiler and SDK.
+
+Use the path from a timed build or pass the result link of a
+`seed-darwin-stdenv` build. Keep the derivation so the check can find
+the shell before entering the sandbox.
+
+```sh
+env_path=$(awk '$2 == "seed-darwin-stdenv" && $6 == 0 {print $12}' "$logdir/stages.tsv")
+scripts/guard-build.py --report "$logdir/closure.tsv" -- \
+    scripts/check-darwin-closure.sh "$env_path"
+```
+
+Clang compiles a C function to bitcode. The C++ program catches an
+exception, then calls the function from an archive. Outside the build
+sandbox, verify the signature and run the program with an empty search
+path. It must print 42. Repeat with `seed-stage2-stdenv` to check the
+temporary compiler. The permitted store paths depend on the stage.
+
 ## Using the final package set
 
 `seed-stage1-hello` exercises the first compiler wrapper. At the other
