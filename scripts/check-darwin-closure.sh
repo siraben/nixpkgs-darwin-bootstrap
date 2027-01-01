@@ -24,9 +24,11 @@ nix-store --query --requisites "$stdenv" > paths
         printf '    (subpath "%s")\n' "$path"
     done < paths
     echo '))
+(deny network*)
 (deny process-exec (require-not installed))
 (deny file-read-data
     (require-all (subpath "/nix/store") (require-not installed))
+    (subpath "/bin")
     (subpath "/usr/bin")
     (subpath "/Library/Developer")
     (subpath "/System/Library/Developer")
@@ -36,15 +38,24 @@ nix-store --query --requisites "$stdenv" > paths
 env -i PATH= HOME="$work" TMPDIR="$work" NIX_BUILD_TOP="$work" NIX_STORE=/nix/store \
     stdenv="$stdenv" out="$work/out" LC_ALL=C \
     /usr/bin/sandbox-exec -f closure.sb "$shell" -e -s -- "$drv" << 'BUILD'
-# Check both restrictions before relying on them.
-if /usr/bin/true 2>/dev/null || { : < "$1"; } 2>/dev/null; then
-    echo "The sandbox admitted a host program or the stdenv derivation" >&2
+# Check that the builder cannot read a host shell or its own recipe.
+for file in /bin/sh /usr/bin/true "$1"; do
+    if { : < "$file"; } 2>/dev/null; then
+        echo "The sandbox allowed a read of $file" >&2
+        exit 1
+    fi
+done
+if /usr/bin/true 2>/dev/null; then
+    echo "The sandbox ran a host program" >&2
     exit 1
 fi
 
 source "$stdenv/setup"
 echo 'int square(int x) { return x * x; }' > square.c
 "$CC" -flto -c square.c
+# Darwin wraps LLVM bitcode in a header starting with 0x0B17C0DE.
+# An ordinary object would let this link pass without using LTO.
+printf '\xde\xc0\x17\x0b' | cmp -n 4 - square.o
 "$AR" rcs libsquare.a square.o
 cat > main.cc <<'CPP'
 #include <cstdio>

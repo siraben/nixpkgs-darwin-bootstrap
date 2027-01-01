@@ -345,10 +345,11 @@ individual tools behind the bootstrap symlinks.
 
 The [closure check](../../scripts/check-darwin-closure.sh) starts the
 installed Bash with an empty search path. Only programs in the stdenv's
-runtime closure may run during compilation. The sandbox blocks reads
-from other store paths, `/usr/bin` and Apple's developer directories.
-First check that Bash cannot run `/usr/bin/true` or read the recipe
-that built the stdenv. Then source `setup` to get the compiler and SDK.
+runtime closure may run during compilation. The sandbox blocks network
+access and reads from other store paths, `/bin`, `/usr/bin` and Apple's
+developer directories. First check that Bash cannot run `/usr/bin/true`
+or read `/bin/sh` or the stdenv recipe. Then source `setup` to get the
+compiler and SDK.
 
 Use the path from a timed build or pass the result link of a
 `seed-darwin-stdenv` build. Keep the derivation so the check can find
@@ -360,11 +361,13 @@ scripts/guard-build.py --report "$logdir/closure.tsv" -- \
     scripts/check-darwin-closure.sh "$env_path"
 ```
 
-Clang compiles a C function to bitcode. The C++ program catches an
-exception, then calls the function from an archive. Outside the build
-sandbox, verify the signature and run the program with an empty search
-path. It must print 42. Repeat with `seed-stage2-stdenv` to check the
-temporary compiler. The permitted store paths depend on the stage.
+Clang compiles a C function with `-flto`. Check for the bitcode header
+before archiving the object. Otherwise an ordinary object could hide
+a missing LTO library. The C++ program catches an exception, then calls
+the function from the archive. Outside the sandbox, verify the signature
+and run the program with an empty search path. It must print 42. Repeat
+with `seed-stage2-stdenv` to check the temporary compiler. The permitted
+store paths depend on the stage.
 
 ## Using the final package set
 
