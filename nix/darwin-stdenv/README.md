@@ -508,8 +508,10 @@ launch gets the new program.
 
 The compiler wrapper normally uses ld64. To check LLD too, run
 `--verify-store seed-darwin-check --installed` with the timing directory.
-The audit asks Clang to use the final `ld64.lld` directly. It checks
-the signature and architecture of a small program, then launches it.
+The audit asks Clang to use the final `ld64.lld` directly. It keeps
+`conftest` open during the link and reads the previous contents through
+that descriptor. It then opens the new program by name, checks its
+signature and architecture and launches it.
 On Apple silicon a native Python checking the Intel build also tries
 an Arm program. See `store.toolchain.lldTargets` for the targets that ran.
 

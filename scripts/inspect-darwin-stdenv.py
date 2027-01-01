@@ -763,14 +763,21 @@ def check_lld(graph, stage, clang, tools, arch):
     if arch == "X86_64" and os.uname().machine == "arm64":
         targets.append("ARM64")
     with TemporaryDirectory() as directory:
-        probe = Path(directory) / "probe"
+        probe = Path(directory) / "conftest"
         env = {"PATH": "", "TMPDIR": directory}
         link = [clang / "bin/clang", "-isysroot", sdk, f"--ld-path={lld}", "-nostdlib", "-lSystem"]
         source = Path(directory) / "main.c"
         source.write_text("int main(void) { return 0; }\n")
+        # Configure tests reuse one output name. A reader that opened it
+        # before the link must still see the previous contents.
+        probe.write_bytes(b"previous test\n")
         for target in targets:
             triple = f"{target.lower()}-apple-macos11"
-            subprocess.run([*link, "-target", triple, source, "-o", probe], env=env, check=True)
+            previous = probe.read_bytes()
+            with probe.open("rb") as reader:
+                command = [*link, "-target", triple, source, "-o", probe]
+                subprocess.run(command, env=env, check=True)
+                check(reader.read() == previous, "LLD modified an open file in place")
             check_images(tools, target, [probe])
             subprocess.run([probe], env=env, check=True)
     return targets
