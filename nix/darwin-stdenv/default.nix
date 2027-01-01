@@ -95,6 +95,11 @@ let
                           source ${../darwin-sdk/fix-links.sh}
                         '';
                       });
+                  # Share answers between gettext's configure scripts.
+                  # Later stages can inherit this flag along with gettext.
+                  gettext = previous.gettext.overrideAttrs (old: {
+                    configureFlags = upstream.lib.unique (old.configureFlags ++ [ "--config-cache" ]);
+                  });
                 }
                 // upstream.lib.optionalAttrs (stage1 || stage4) (import ./build-perl.nix self previous)
                 // upstream.lib.optionalAttrs stage1 (

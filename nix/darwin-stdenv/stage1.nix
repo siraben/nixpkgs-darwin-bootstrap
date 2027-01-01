@@ -25,12 +25,6 @@ let
     };
 in
 {
-  # The runtime, tools and libtextstyle ask many of the
-  # same configure questions. Share answers within this build.
-  gettext = prev.gettext.overrideAttrs (old: {
-    configureFlags = old.configureFlags ++ [ "--config-cache" ];
-  });
-
   # Only install the programs, headers and libraries here.
   # Python 3.14 asks for openssl_3_5 by name. Override the
   # versioned package so it shares OpenSSL with sigtool.

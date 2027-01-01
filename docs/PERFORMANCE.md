@@ -472,7 +472,7 @@ It excludes compiler construction and work on other packages.
 | Coreutils 9.12 | 329.91 |
 | GNU Hello 2.12.3 and its checks | 73.51 |
 
-### Configuring gettext in stage 1
+### Configuring gettext
 
 Gettext 1.0 runs several configure scripts in one build. On the Arm
 pilot the scripts reported 2,786 checks. Sharing a single Autoconf
@@ -484,7 +484,27 @@ We compared the main output of each build. All 31 Mach-O files had
 valid signatures and matching imports and exports. The two installations
 had the same layout and references after accounting for their own store
 paths. Both copies of `msgfmt` produced identical catalogs from the same
-translation. Later stages configure gettext independently.
+translation.
+
+On 1 January we repeated the comparison with the gettext that prepares
+the Arm stage 3 SDK. Each build used three cores alongside the Intel
+LLVM build. Of 2,793 checks, the number answered from the cache rose
+from 349 to 1,703. The cache stays in the build directory.
+
+| Arm gettext 1.0 | Separate configure runs | Shared cache |
+| --- | ---: | ---: |
+| Configure | 708 s | 419 s |
+| Compile | 429 s | 390 s |
+| Install | 71 s | 82 s |
+| Whole build | 1,217 s | 903 s |
+
+All 31 signatures verified in each build. After accounting for the
+output paths, UUIDs and signatures, all 31 Mach-O files matched byte
+for byte. Four compressed manual pages also needed decompression to
+compare the paths inside. The other files, links and store references
+matched after substituting the output paths. Both sets of tools produced
+the same plural catalog, recovered the same translations and extracted
+the same message from C source.
 
 ### Installing OpenSSL in stage 1
 
