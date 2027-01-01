@@ -1,0 +1,31 @@
+--- a/unittests/ExecutionEngine/Orc/CMakeLists.txt
++++ b/unittests/ExecutionEngine/Orc/CMakeLists.txt
+@@ -18,5 +18,5 @@
+   )
+ 
+-add_llvm_unittest(OrcJITTests
++add_llvm_unittest_with_input_files(OrcJITTests
+   CallableTraitsHelperTest.cpp
+   CallSPSViaEPCTest.cpp
+--- a/unittests/ExecutionEngine/Orc/LibraryResolverTest.cpp
++++ b/unittests/ExecutionEngine/Orc/LibraryResolverTest.cpp
+@@ -30,4 +30,6 @@
+ using namespace llvm::orc;
+ 
++extern const char *TestMainArgv0;
++
+ #if defined(__APPLE__) || defined(__linux__)
+ // TODO: Add COFF (Windows) support for these tests.
+@@ -96,10 +98,6 @@
+     }
+ 
+-    StringRef ThisFile = __FILE__;
+-    SmallVector<char, 128> InputDirPath(ThisFile.begin(), ThisFile.end());
+-    sys::path::remove_filename(InputDirPath);
+-    sys::path::append(InputDirPath, "Inputs");
+-    if (!sys::fs::exists(InputDirPath))
+-      return;
++    auto InputDirPath = unittest::getInputFileDirectory(TestMainArgv0);
++    ASSERT_TRUE(sys::fs::is_directory(InputDirPath));
+ 
+     SmallString<512> ExecPath(sys::fs::getMainExecutable(nullptr, nullptr));

@@ -74,6 +74,11 @@ let
         patches =
           (old.patches or [ ])
           ++ lib.optional (name == "libllvm") ../native/reexport-dylib.patch
+          # LLVM 23's resolver tests locate their YAML files via __FILE__.
+          # Use LLVM's test input directory after remapping source paths.
+          ++ lib.optional (
+            name == "libllvm" && !firstBuild && lib.versionAtLeast old.version "23"
+          ) ./orc-test-inputs.patch
           ++ lib.optionals (builtins.elem name runtimes) runtimePatches;
         unpackPhase = ''
           runHook preUnpack
