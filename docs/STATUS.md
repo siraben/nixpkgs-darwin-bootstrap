@@ -100,12 +100,18 @@ covered 55 fixed outputs on Intel and 58 on Arm. The two targets
 shared 23, leaving 90 distinct outputs with 403,320 regular files.
 Nix verified each output against its declared hash.
 
-Of 741 candidates, 699 were in test directories, including the Mach-O
-inputs for LLVM, cctools and ld64. Ten were PNGs with the execute
-bit set in Meson's documentation. The remaining 32 were Windows
-launcher templates in the Python installer and setuptools sources.
-They had no execute bit. On both targets the runtime closures of
-stage 1 and stage xclang contained no `.exe` files.
+Of the 741 files found by execute bit or `.exe` suffix, 699 were in
+test directories. Ten were PNGs in Meson's documentation. The remaining
+32 were Windows launcher templates in the Python installer and setuptools
+sources. They had no execute bit. On both targets the runtime closures
+of stage 1 and stage xclang contained no `.exe` files.
+
+Reading file headers found another 1,340 candidates without an execute
+bit. All were in test directories. We counted 712 Mach-O headers, 457
+bitcode files, 101 archives and 70 files with universal binary magic.
+These counts include deliberately malformed inputs such as LLVM's
+eight-byte `macho-invalid-fat-header`. All 52 symbolic links resolved
+inside their respective source trees.
 
 ### Which linker does Clang describe?
 

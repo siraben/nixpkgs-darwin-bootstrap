@@ -31,7 +31,7 @@ class StoreTests(unittest.TestCase):
             with patch.dict(inspect.__globals__, requisites=lambda path: {path}):
                 data.write_bytes(b"RMRK\0")
                 self.assertEqual(inspect(sdk), {"text": 1, ".bitstream": 1})
-                for contents in (b"!<arch>\n", audit["MH_MAGIC_64"] + b"\0"):
+                for contents in (b"!<arch>\n", audit["MH_MAGIC_64"], b"BC\xc0\xde", b"data\0"):
                     data.write_bytes(contents)
                     with self.assertRaisesRegex(ValueError, "unexpected binary in SDK"):
                         inspect(sdk)
@@ -57,22 +57,32 @@ Load command 2
             with self.assertRaisesRegex(ValueError, "unexpected LC_"):
                 inspect(changed, set())
 
-    def test_review_executable_data_once_without_following_links(self):
+    def test_source_review_includes_link_inputs_without_execute_permission(self):
         with TemporaryDirectory() as directory:
-            root = Path(directory)
+            root = Path(directory).resolve()
             (root / "loop").symlink_to(root)
             (root / "configure").write_text("#!/bin/sh\n")
             (root / "configure").chmod(0o755)
-            for name in ("example", "launcher.exe", "object.o"):
+            for name in ("example", "launcher.exe", "data"):
                 (root / name).write_bytes(b"example\0")
             (root / "example").chmod(0o755)
-            self.assertEqual(
-                list(audit["binary_candidates"](root)),
+            (root / "library").write_bytes(b"!<arch>\n")
+            (root / "object").write_bytes(audit["MH_MAGIC_64"])
+            (root / "module").write_bytes(b"BC\xc0\xde")
+            files = list(audit["binary_candidates"](root))
+            self.assertCountEqual(
+                [(Path(f["path"]).name, f["executable"], f["kind"]) for f in files],
                 [
-                    {"path": str(root / "example"), "executable": True},
-                    {"path": str(root / "launcher.exe"), "executable": False},
+                    ("example", True, "other"),
+                    ("launcher.exe", False, "other"),
+                    ("library", False, "archive"),
+                    ("object", False, "Mach-O"),
+                    ("module", False, "LLVM bitcode"),
                 ],
             )
+            (root / "outside").symlink_to(root.parent)
+            with self.assertRaisesRegex(ValueError, "outside the closure"):
+                list(audit["binary_candidates"](root))
 
     def test_two_fetchers_can_share_an_archive_before_curl_exists(self):
         graph = {

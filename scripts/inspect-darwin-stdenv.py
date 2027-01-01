@@ -7,7 +7,6 @@ import hashlib
 import json
 import os
 import re
-import stat
 import subprocess
 import sys
 from collections import Counter
@@ -514,21 +513,36 @@ def timed_inputs(graph, plan, name):
     return graph, {root}
 
 
-def binary_candidates(path):
-    """List executable data for review without launching it or following links."""
-    mode = path.lstat().st_mode
-    if stat.S_ISDIR(mode):
-        for child in sorted(path.iterdir()):
-            yield from binary_candidates(child)
-        return
+def link_input(header):
+    """A linker can read a file even when it has no execute bit."""
+    if header.startswith((b"!<arch>\n", b"!<thin>\n")):
+        return "archive"
+    if header.startswith((b"BC\xc0\xde", b"\xde\xc0\x17\x0b")):
+        return "LLVM bitcode"
+    # Mach-O files and universal binaries have 32- and 64-bit headers
+    # in either byte order. Java class files share the first fat magic.
+    for order in ("little", "big"):
+        magic = int.from_bytes(header[:4], order)
+        if magic in (0xFEEDFACE, 0xFEEDFACF):
+            return "Mach-O"
+        if magic in (0xCAFEBABE, 0xCAFEBABF):
+            return "universal or Java"
+    return None
 
-    # Python packaging tools also ship Windows launcher templates
-    # without the Unix execute bit.
-    executable = bool(mode & 0o111)
-    if stat.S_ISREG(mode) and (executable or path.suffix.lower() == ".exe"):
+
+def binary_candidates(source):
+    """Read each regular file once and check links within this source tree."""
+    for path in installed_files({source}):
         with path.open("rb") as f:
-            if b"\0" in f.read(512):
-                yield {"path": str(path), "executable": executable}
+            header = f.read(512)
+        kind = link_input(header)
+        if not kind and b"\0" not in header:
+            continue
+        # Python packaging tools also ship Windows launcher templates
+        # without the Unix execute bit.
+        executable = bool(path.stat().st_mode & 0o111)
+        if kind or executable or path.suffix.lower() == ".exe":
+            yield {"path": str(path), "executable": executable, "kind": kind or "other"}
 
 
 def verify_store(graph, plan, checkpoint, *, installed=False):
@@ -604,9 +618,10 @@ def verify_store(graph, plan, checkpoint, *, installed=False):
         # Only inspect the source outputs here. Their builders have
         # executable outputs of their own.
         sources = {Path(graph[k]["env"]["out"]) for k in roots}
-        result["binaryCandidates"] = [
-            item for source in sorted(sources) for item in binary_candidates(source)
-        ]
+        result["binaryCandidates"] = sorted(
+            (item for source in sources for item in binary_candidates(source)),
+            key=lambda item: item["path"],
+        )
     if installed:
         result["sdks"] = {
             path: inspect_sdk(Path(path))
@@ -767,8 +782,7 @@ def inspect_sdk(sdk):
         else:
             # Headers use several encodings. Even an empty ar archive
             # has a magic string, but it need not contain a zero byte.
-            archive = data.startswith((b"!<arch>\n", b"!<thin>\n"))
-            check(not archive and b"\0" not in data, f"unexpected binary in SDK: {path}")
+            check(not link_input(data) and b"\0" not in data, f"unexpected binary in SDK: {path}")
             counts["text"] += 1
     check(counts["text"], f"no text files in SDK: {sdk}")
     return dict(counts)

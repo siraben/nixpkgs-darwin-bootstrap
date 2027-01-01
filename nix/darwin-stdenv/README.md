@@ -550,19 +550,21 @@ producer in the store database.
 
 ### What binary data comes with the sources?
 
-The same report lists files with an execute bit or an `.exe` suffix
-and a zero byte in the first 512 bytes. Review these when changing
-a source pin. The check reads files directly, skips symbolic links
-and never runs a candidate.
+A linker can use an object file even if the file has no execute bit.
+The report checks the first 512 bytes of each regular file for a
+Mach-O, universal binary, archive or LLVM bitcode header. Universal
+binaries and Java classes can share the same magic number. The report
+also lists files with an execute bit or an `.exe` suffix and a zero byte
+in that prefix. It checks that links resolve within each source tree.
 
 ```sh
-jq -r '.store.binaryCandidates[] | [.executable, .path] | @tsv' "$log/sources.json"
+jq -r '.store.binaryCandidates[] | [.kind, .executable, .path] | @tsv' "$log/sources.json"
 ```
 
-For example, LLVM ships Mach-O programs for its object reader tests.
-An execute bit alone cannot tell us whether a build runs a file.
-This inventory covers the prepared fixed outputs. It does not look
-inside compressed downloads or follow later builds that unpack them.
+Review the list when changing a pin. For example, LLVM supplies
+objects and programs to test its object readers. The inventory reads
+the prepared fixed outputs without running the files. It cannot say
+which files a build uses or see inside archives unpacked later.
 
 ## Keeping one LLVM source tree
 
