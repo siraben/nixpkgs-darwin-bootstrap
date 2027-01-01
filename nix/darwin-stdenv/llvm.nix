@@ -79,6 +79,7 @@ let
           ++ lib.optional (
             name == "libllvm" && !firstBuild && lib.versionAtLeast old.version "23"
           ) ./orc-test-inputs.patch
+          ++ lib.optional (name == "libclang" && !firstBuild) ./scan-build-wrappers.patch
           ++ lib.optionals (builtins.elem name runtimes) runtimePatches;
         unpackPhase = ''
           runHook preUnpack

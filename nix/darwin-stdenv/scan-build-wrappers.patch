@@ -1,0 +1,19 @@
+Like analyze-cc, the intercept wrappers live in libexec next to bin.
+Make the build command independent of the caller's search path.
+
+--- a/tools/scan-build-py/lib/libscanbuild/intercept.py
++++ b/tools/scan-build-py/lib/libscanbuild/intercept.py
+@@ -46,10 +46,11 @@
+ RS = chr(0x1E)
+ US = chr(0x1F)
+ 
+-COMPILER_WRAPPER_CC = "intercept-cc"
+-COMPILER_WRAPPER_CXX = "intercept-c++"
++libexec = os.path.join(os.path.dirname(os.path.realpath(sys.argv[0])), "..", "libexec")
++COMPILER_WRAPPER_CC = os.path.join(libexec, "intercept-cc")
++COMPILER_WRAPPER_CXX = os.path.join(libexec, "intercept-c++")
+ TRACE_FILE_EXTENSION = ".cmd"  # same as in ear.c
+ WRAPPER_ONLY_PLATFORMS = frozenset({"win32", "cygwin"})
+ 
+ 
+ @command_entry_point

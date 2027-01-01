@@ -156,6 +156,12 @@ keeps Python out of the compiler's runtime dependencies. Both targets
 use the Python implementation of `scan-build` here. The Arm pin
 already omits the older Perl implementation.
 
+`intercept-build --override-compiler` records the commands that compile
+a project. It sets `CC` and `CXX` to two wrappers. The wrappers run
+the compilers and record their arguments in a compilation database.
+Like `scan-build-py`, [find them relative to the installed script](scan-build-wrappers.patch)
+so users can keep `libexec` off their search path.
+
 The optional `--verify-store` checks need the build tools and source
 archives even after the compiler can run on its own. For a
 [timed run](../../docs/PERFORMANCE.md#measuring-the-nixpkgs-handoff),
