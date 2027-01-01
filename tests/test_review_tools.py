@@ -154,6 +154,27 @@ benchmark_background_cpu
 
 
 class TimingSummaryTests(unittest.TestCase):
+    def test_nix_jobs_count_overlaps_once_and_exclude_idle_time(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            log = Path(directory) / "stage.log.builds.tsv"
+            write_tsv(
+                log,
+                ["started", "elapsed_seconds", "derivation"],
+                [
+                    ["2026-12-31T08:00:03-05:00", 4, "b"],
+                    ["2026-12-31T13:00:06+00:00", 2, "c"],
+                    ["2026-12-31T08:00:00-05:00", 10, "a"],
+                    ["2026-12-31T08:00:15-05:00", 4, "d"],
+                ],
+            )
+            result = run_tool("nix-build-times.py", str(log))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("14.000 s", result.stderr)
+            rows = csv.DictReader(result.stdout.splitlines(), delimiter="\t")
+            times = [(row["derivation"], float(row["alone_seconds"])) for row in rows]
+            self.assertEqual(times[:2], [("a", 5), ("d", 4)])
+            self.assertCountEqual(times[2:], [("b", 0), ("c", 0)])
+
     def test_complete_metrics_are_accepted(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

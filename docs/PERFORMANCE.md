@@ -58,6 +58,22 @@ wall time. A stopped job also has a duration. Check the stage exit
 code before interpreting the results. Leave this option off for
 benchmark comparisons to avoid timing the extra log processing.
 
+To see which packages occupied the build by themselves, give
+[the timing report](../scripts/nix-build-times.py) all the event logs
+from **one** successful run.
+
+```sh
+scripts/nix-build-times.py "$logdir"/stages/*.log.builds.tsv | sed -n '1,11p'
+```
+
+`elapsed_seconds` includes time spent alongside other jobs.
+`alone_seconds` counts only intervals when no other job in the logs
+was running. For example, in the [Arm run](#arm-from-hex0-to-the-first-nixpkgs-compiler-test)
+the Arm Clang build ran for 8,055 s and spent 5,351 s alone.
+The total on standard error counts overlapping jobs once and excludes
+idle time. These figures tell us where to look for speedups. They
+cannot tell us how a different schedule would perform.
+
 Use `MODE=fresh` to time the chain from hex0 again. The harness gives
 the same verified seed a new store name. It also renames the fixed
 output containing the libc++ headers and stubs, so the SDK reader
