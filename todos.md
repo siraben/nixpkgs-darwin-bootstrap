@@ -7,8 +7,6 @@ describe the current boundaries.
   in the next fresh build. They change the store paths from Mes onward.
 - Verify both [Darwin handoffs](nix/darwin-stdenv/README.md) from hex0
   through the final Nixpkgs compiler and the unmodified GNU Hello recipe.
-- Rebuild GCC 16 with itself. Compare both GNU Hello executables, check
-  their provenance and investigate any drift from the GCC 15 baseline.
 
 ## Historical notes
 

@@ -270,6 +270,29 @@ All four runs produced the same signed executable. The guard counts
 system-wide `DetachedSignatures` lookups. Concurrent builds can contribute
 to the counts, and the rolling minute can include events before startup.
 
+### Rebuilding GCC 16 on Intel
+
+On 31 December the two GCC 16.2.0 builds and the four intervening
+library builds took **2 h 45 min 11 s** in total. The Intel jobs used
+Rosetta on the M1 Pro, with one job and four workers. These are the
+times for successful, uncached stages at `b8f49e8`. They exclude a
+pause during the first attempt at GMP. Other builds shared the machine.
+
+| Stage | Seconds |
+| --- | ---: |
+| GCC 16.2.0 built by GCC 10.5.0 | 4,279.54 |
+| GMP 6.3.0 | 870.94 |
+| MPFR 4.2.2 | 395.66 |
+| MPC 1.4.1 | 130.41 |
+| ISL 0.28.1 | 217.19 |
+| GCC 16.2.0 built by GCC 16.2.0 | 4,016.83 |
+
+The compilers accounted for 84% of that time. Building
+[GNU Hello 2.12.3](STATUS.md#rebuilding-gcc-16-with-itself) without
+the compiler runpaths took another 473 s and 419 s respectively with
+three workers. These timings cover the Nixpkgs-backed comparison.
+The Darwin stdenv experiment goes from GCC 10 to Clang directly.
+
 ### Compiler and runtime checks on 30 December 2026
 
 We measured the steps separately on an M1 Pro while other builds ran.

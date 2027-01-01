@@ -216,6 +216,31 @@ of Hello kept their contents and layout. Its Nix closure fell from
 an empty reference list. Nix rejected the original binary under this
 rule and named the compiler it would have retained.
 
+### Rebuilding GCC 16 with itself
+
+GCC 10.5.0 built GCC 16.2.0. We used that compiler to build GMP, MPFR,
+MPC and ISL separately and then to [rebuild GCC](PERFORMANCE.md#rebuilding-gcc-16-on-intel).
+We checked the compiler and library inputs of each derivation. Nix
+verified the installed outputs. Both passes compiled and ran the
+[mixed C and C++ test](../nix/scripts/gcc-modern/bootstrap-gcc.sh),
+including 128-bit division and exception handling.
+
+At `e92fe30` the [comparison](../nix/gnu-hello.nix) passed. Both
+compilers produced the same five files. The signed Intel executable
+for GNU Hello 2.12.3 had SHA-256
+`2f13c772fd298b6a0c387ff704223070d8a6b77fec4c8f7416d015634ccc6f51`.
+Each copy ran with an empty PATH and loaded only libSystem. Neither
+contained a store path. The Nixpkgs GCC 15.3.0 reference still matched
+its own hash.
+
+The June hash covered Hello 2.12.2 and GCC 15.2.0. To isolate the effect
+of the source change, we built 2.12.2 with GCC 16, backporting the
+string header guards needed to compile it. Eight of its 12 Mach-O
+sections differed from 2.12.3. The compiler paths alone cannot explain
+the change since June. This comparison uses the Nixpkgs SDK and tools.
+The [Darwin stdenv build](../nix/darwin-stdenv/README.md) tests their
+replacement separately.
+
 ### Compiling and linking without the developer tools
 
 At `da0b97d`, the [restricted shell build](PERFORMANCE.md#checking-for-developer-tool-dependencies)
@@ -477,6 +502,5 @@ These checks ran separately while the recipes were changing.
   Clang, the SDK and the Darwin bootstrap tools. Replacing the full
   binary bundle remains open.
 * **Later GCC releases.** Individual builds reached GCC 10 and GCC 16.2.0.
-  The strict GCC 16 rebuild and [GNU Hello comparison](../nix/gnu-hello.nix)
-  remain unverified together. The retained bootstrap hash comes from the
-  older GCC 15 comparison. The Nixpkgs reference is checked separately.
+  The [self-build and GNU Hello comparison](#rebuilding-gcc-16-with-itself)
+  followed on 31 December.

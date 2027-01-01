@@ -160,13 +160,13 @@ scripts/guard-build.py --report "$log/hello.tsv" -- \
     scripts/nix-bootstrap.sh .#gnu-hello-hash-comparison -L
 ```
 
-[The comparison](nix/gnu-hello.nix) builds GNU Hello 2.12.3 with both
-passes of GCC 16. The second compiler uses separately built GMP, MPFR,
-MPC and ISL. The two executables must agree byte for byte and match the
-recorded bootstrap hash. That hash is from the GCC 15 run. The GCC 16
-comparison still needs [verification](docs/STATUS.md). The Nixpkgs
-default GCC has its own baseline because its wrapper and flags differ.
-The flake default is the second compiler, `gcc-latest-strict`.
+[The comparison](nix/gnu-hello.nix) builds GNU Hello 2.12.3 with two
+copies of GCC 16.2.0. GCC 10 builds the first compiler. That compiler
+builds GMP, MPFR, MPC and ISL separately, then rebuilds itself using
+those libraries. The two signed Hello binaries must agree byte for byte
+and match the [verified hash](docs/STATUS.md#rebuilding-gcc-16-with-itself).
+The default Nixpkgs GCC has its own baseline because its wrapper and
+flags differ. The flake default is the second compiler, `gcc-latest-strict`.
 
 ### Experiment with a seed-built stdenv
 
