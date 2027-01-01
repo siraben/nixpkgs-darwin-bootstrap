@@ -6,14 +6,11 @@ set -eu -o pipefail
 xz -dc "$src" | tar xf -
 source_dir="$PWD/Python-$version"
 patch_source "$source_dir"
-mkdir build
+mkdir -p build/Modules
 cd build
 
-"$BASH" "$source_dir/configure" --srcdir="$source_dir" --prefix="$out" \
-    --build=x86_64-apple-darwin --disable-shared --without-static-libpython \
-    --without-pkg-config --without-ensurepip --disable-test-modules \
-    --without-doc-strings --without-c-locale-coercion
-
+# Configure reads Setup.local to generate the Makefile and Modules/config.c.
+# Write it first. Make can miss changes made in the same second.
 # Reuse the release's source lists, including the multi-file modules.
 awk '
     BEGIN {print "*static*"}
@@ -22,6 +19,11 @@ awk '
         print substr($0, 2)
     }
 ' "$source_dir/Modules/Setup" > Modules/Setup.local
+
+"$BASH" "$source_dir/configure" --srcdir="$source_dir" --prefix="$out" \
+    --build=x86_64-apple-darwin --disable-shared --without-static-libpython \
+    --without-pkg-config --without-ensurepip --disable-test-modules \
+    --without-doc-strings --without-c-locale-coercion
 
 # CPython uses __FILE__ in its diagnostics. Shorten those paths for
 # the interpreter without changing the flags for extension modules.
