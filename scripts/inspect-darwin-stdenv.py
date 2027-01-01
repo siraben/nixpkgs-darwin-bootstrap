@@ -741,6 +741,32 @@ def run_answer(tools, answer, expected_references):
     return loaded
 
 
+def check_lld(graph, stage, clang, tools, arch):
+    """Launch a program linked by LLD. The compiler wrapper normally uses ld64."""
+    deps = [graph[k] for k, output in requested_inputs(graph, [stage]) if output == "out"]
+    (lld,) = (Path(d["env"]["out"]) / "bin/ld64.lld" for d in deps if d["name"].startswith("lld-"))
+    (sdk,) = (Path(d["env"]["out"]) for d in deps if d["name"] == "apple-sdk-14.4")
+    sdk /= "Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk"
+    check_images(tools, arch, [lld])
+
+    # Under Rosetta an Arm image can pass codesign and still fail at launch.
+    targets = [arch]
+    if arch == "X86_64" and os.uname().machine == "arm64":
+        targets.append("ARM64")
+    with TemporaryDirectory() as directory:
+        probe = Path(directory) / "probe"
+        env = {"PATH": "", "TMPDIR": directory}
+        link = [clang / "bin/clang", "-isysroot", sdk, f"--ld-path={lld}", "-nostdlib", "-lSystem"]
+        source = Path(directory) / "main.c"
+        source.write_text("int main(void) { return 0; }\n")
+        for target in targets:
+            triple = f"{target.lower()}-apple-macos11"
+            subprocess.run([*link, "-target", triple, source, "-o", probe], env=env, check=True)
+            check_images(tools, target, [probe])
+            subprocess.run([probe], env=env, check=True)
+    return targets
+
+
 def inspect_rebuilt(graph, stages, root, paths):
     """Read the profile with the LLVM that supplied this compiler."""
     client = graph[root]
@@ -754,9 +780,11 @@ def inspect_rebuilt(graph, stages, root, paths):
     check(llvm["env"]["out"] in paths, "LLVM tools outside the verified build")
     tools = Path(llvm["env"]["out"]) / "bin"
     answer = Path(client["env"]["out"]) / "bin/answer"
-    stdenv = graph[Path(stage["drvPath"]).name]["env"]["out"]
+    stdenv = Path(stage["drvPath"]).name
     arch = "ARM64" if client["system"] == "aarch64-darwin" else "X86_64"
-    toolchain = inspect_toolchain(stdenv, tools, arch, answer)
+    toolchain = inspect_toolchain(graph[stdenv]["env"]["out"], tools, arch, answer)
+    if stage["name"] == "stdenv-darwin":
+        toolchain["lldTargets"] = check_lld(graph, stdenv, Path(cc), tools, arch)
     # After stage 1 the Apple stub directs dyld to the system libc++.
     loaded = run_answer(tools, answer, [])
     check(not loaded, f"unexpected store libraries in {answer}: {sorted(loaded)}")
@@ -804,14 +832,18 @@ def inspect_sdk(sdk):
 
 
 def check_images(tools, arch, images):
-    # Verify the object reader and profile reader before running either.
-    for program in ("llvm-otool", "llvm-profdata"):
-        check((tools / program).resolve(strict=True) in images, f"unchecked tool: {program}")
     subprocess.run(["/usr/bin/codesign", "--verify", "--strict", *images], check=True)
     headers = subprocess.check_output([tools / "llvm-otool", "-lv", *images], text=True)
     cpus = re.findall(r"^MH_MAGIC_64\s+(\S+)", headers, re.MULTILINE)
     check(cpus == [arch] * len(images), f"expected one {arch} image per file")
     return headers
+
+
+def check_toolchain_images(tools, arch, images):
+    # Verify the object reader and profile reader before running either.
+    for program in ("llvm-otool", "llvm-profdata"):
+        check((tools / program).resolve(strict=True) in images, f"unchecked tool: {program}")
+    return check_images(tools, arch, images)
 
 
 def check_load_paths(headers, roots):
@@ -871,7 +903,7 @@ def inspect_toolchain(stdenv, tools, arch, answer):
             images.append(path)
         else:
             check(b"\0" not in header, f"unexpected binary: {path}")
-    headers = check_images(tools, arch, [answer, *images])
+    headers = check_toolchain_images(tools, arch, [answer, *images])
     return {
         "storePaths": len(roots),
         "signedImages": len(images),
@@ -912,7 +944,7 @@ def inspect_installed(bundle, answer):
             else:
                 images.append(path)
 
-    check_images(tools, bundle["arch"].upper(), images)
+    check_toolchain_images(tools, bundle["arch"].upper(), images)
 
     # Include install names as well as imports. An SDK or system copy of
     # libc++ can otherwise satisfy a reference to the wrong library.

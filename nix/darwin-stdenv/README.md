@@ -505,6 +505,13 @@ over the old one. This matters when configure tests reuse the name
 `conftest`. An open descriptor still reads the old bytes. The next
 launch gets the new program.
 
+The compiler wrapper normally uses ld64. To check LLD too, run
+`--verify-store seed-darwin-check --installed` with the timing directory.
+The audit asks Clang to use the final `ld64.lld` directly. It checks
+the signature and architecture of a small program, then launches it.
+On Apple silicon a native Python checking the Intel build also tries
+an Arm program. See `store.toolchain.lldTargets` for the targets that ran.
+
 When Nixpkgs builds ld64 it requests a 32 MiB main thread stack.
 The [first linker](../native/stack-size.patch) checks the size against
 the target page size and writes it into `LC_MAIN`. Inspect that field
