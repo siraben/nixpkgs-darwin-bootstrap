@@ -16,6 +16,7 @@ from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
 STORE = Path("/nix/store")
+MH_MAGIC_64 = (0xFEEDFACF).to_bytes(4, "little")
 
 
 def nix(*args):
@@ -536,7 +537,7 @@ def verify_store(graph, plan, checkpoint, *, installed=False):
         ]
     if installed and checkpoint in ("seed-stage2-check", "seed-darwin-check"):
         (root,) = roots
-        result["program"] = inspect_rebuilt(graph, plan["experiment"], root, paths)
+        result.update(inspect_rebuilt(graph, plan["experiment"], root, paths))
     return result
 
 
@@ -605,24 +606,66 @@ def inspect_rebuilt(graph, stages, root, paths):
     check(llvm["env"]["out"] in paths, "LLVM tools outside the verified build")
     tools = Path(llvm["env"]["out"]) / "bin"
     answer = Path(client["env"]["out"]) / "bin/answer"
-    subprocess.run(
-        ["/usr/bin/codesign", "--verify", "--strict", answer, tools / "llvm-profdata"], check=True
-    )
+    stdenv = graph[Path(stage["drvPath"]).name]["env"]["out"]
+    arch = "ARM64" if client["system"] == "aarch64-darwin" else "X86_64"
+    toolchain = inspect_toolchain(stdenv, tools, arch, answer)
     # After stage 1 the Apple stub directs dyld to the system libc++.
     loaded = run_answer(tools, answer, [])
     check(not loaded, f"unexpected store libraries in {answer}: {sorted(loaded)}")
-    return str(answer)
+    return {"program": str(answer), "toolchain": toolchain}
+
+
+def check_target(path, roots):
+    target = path.resolve(strict=True)
+    check(target in roots or not roots.isdisjoint(target.parents), f"outside the closure: {path}")
 
 
 def installed_files(roots):
     """Visit each file once, including helpers outside bin and lib."""
-    for root in roots:
-        for path in root.rglob("*"):
+    for root in sorted(roots):
+        paths = root.rglob("*") if not root.is_symlink() and root.is_dir() else (root,)
+        for path in paths:
             if path.is_symlink():
-                target = path.resolve(strict=True)
-                check(any(target.is_relative_to(r) for r in roots), f"external link: {path}")
+                check_target(path, roots)
             elif path.is_file():
                 yield path
+
+
+def check_images(tools, arch, images):
+    # Verify the object reader and profile reader before running either.
+    for program in ("llvm-otool", "llvm-profdata"):
+        check((tools / program).resolve(strict=True) in images, f"unchecked tool: {program}")
+    subprocess.run(["/usr/bin/codesign", "--verify", "--strict", *images], check=True)
+    headers = subprocess.check_output([tools / "llvm-otool", "-hv", *images], text=True)
+    cpus = re.findall(r"^MH_MAGIC_64\s+(\S+)", headers, re.MULTILINE)
+    check(cpus == [arch] * len(images), f"expected one {arch} image per file")
+
+
+def inspect_toolchain(stdenv, tools, arch, answer):
+    """Check the programs in the rebuilt stdenv, including library helpers."""
+    roots = set(map(Path, requisites(stdenv)))
+    images = []
+    host = {}
+    for path in installed_files(roots):
+        library = path.suffix in (".dylib", ".so", ".bundle") or ".so." in path.name
+        if not library and not os.access(path, os.X_OK):
+            continue
+        with path.open("rb") as f:
+            header = f.read(512)
+        if header.startswith(b"#!"):
+            command = header.splitlines()[0][2:].split()
+            check(command, f"missing interpreter: {path}")
+            interpreter = Path(command[0].decode())
+            if interpreter.is_relative_to(STORE):
+                check_target(interpreter, roots)
+            else:
+                host[str(path)] = str(interpreter)
+        elif header.startswith(MH_MAGIC_64):
+            images.append(path)
+        else:
+            check(b"\0" not in header, f"unexpected binary: {path}")
+    check_images(tools, arch, [answer, *images])
+    return {"storePaths": len(roots), "signedImages": len(images), "hostInterpreters": host}
 
 
 def inspect_installed(bundle, answer):
@@ -638,7 +681,7 @@ def inspect_installed(bundle, answer):
         check((lib / name).samefile(expected), f"unexpected link to {name}")
         runtime_images.add(expected.resolve(strict=True))
 
-    roots = sorted(map(Path, requisites(bundle["out"])))
+    roots = set(map(Path, requisites(bundle["out"])))
     images = [answer]
     archives = []
     scripts = 0
@@ -657,22 +700,15 @@ def inspect_installed(bundle, answer):
             else:
                 images.append(path)
 
-    # Check signatures before using the payload's own object reader.
-    subprocess.run(["/usr/bin/codesign", "--verify", "--strict", *images], check=True)
-
-    def otool(flag):
-        return subprocess.check_output([tools / "llvm-otool", flag, *images], text=True)
-
-    arch = bundle["arch"].upper()
-    cpus = re.findall(r"^MH_MAGIC_64\s+(\S+)", otool("-hv"), re.MULTILINE)
-    check(cpus == [arch] * len(images), f"expected one {arch} image per file")
+    check_images(tools, bundle["arch"].upper(), images)
 
     # Include install names as well as imports. An SDK or system copy of
     # libc++ can otherwise satisfy a reference to the wrong library.
     libraries = set()
     client = set()
     image = ""
-    for line in otool("-L").splitlines():
+    linked = subprocess.check_output([tools / "llvm-otool", "-L", *images], text=True)
+    for line in linked.splitlines():
         if not line.startswith("\t"):
             image = line.removesuffix(":")
             continue

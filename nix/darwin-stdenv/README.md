@@ -244,6 +244,14 @@ and load no libraries from the store. Each compiler's own
 `llvm-profdata` must report one call to `main`. Repeat with
 `seed-darwin-check` for the final compiler.
 
+For either check, `store.toolchain` describes the installed stdenv
+that compiled the program. The audit checks the signatures and
+architecture of its programs and shared libraries. It follows symlinks
+and checks that script interpreters in the store belong to the same
+closure. `hostInterpreters` lists scripts with an interpreter outside
+the store. A script can name `/bin/sh` even if a build always invokes
+it through the packaged Bash.
+
 ## Leaving the bootstrap tools behind
 
 The first and second builds of Clang have the same package name.
