@@ -126,6 +126,20 @@ stdenv and GNU Hello can build without it. The seed tools unpacked
 sigtool 0.1.3 to the same tree as Nixpkgs. All 11 timed recipes on
 both systems stayed the same.
 
+We used that signer on Intel and sigtool 0.2.3 on Arm. Each signed
+two programs and their universal binary. The three files matched
+byte for byte across signers. We verified each signature and launched
+both architectures separately. Every run returned 42.
+
+Reading the universal binary exposed a gap in the [installed
+check](../scripts/inspect-darwin-stdenv.py). With `-arch all`, LLVM
+21's `llvm-otool` showed only the host architecture. We confirmed
+both slices with `llvm-objdump` and by reading their load commands
+directly. The audit now rejects a universal file where the seed
+requires a single architecture. It also rejects a static archive
+with an unreported bitcode member. All 83 archives per seed passed,
+with 1,923 Intel objects and 2,034 Arm objects.
+
 Language runtimes and compilers can have their own bootstrap binaries.
 For example, the Nix package requests a Rust distribution on both
 targets and a Go distribution on Arm. To see those inputs alongside

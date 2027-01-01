@@ -16,6 +16,7 @@ from tempfile import TemporaryDirectory
 ROOT = Path(__file__).resolve().parents[1]
 STORE = Path("/nix/store")
 MH_MAGIC_64 = (0xFEEDFACF).to_bytes(4, "little")
+AR_MAGIC = b"!<arch>\n"
 
 
 def nix(*args):
@@ -532,7 +533,7 @@ def timed_inputs(graph, plan, checkpoint):
 
 def link_input(header):
     """A linker can read a file even when it has no execute bit."""
-    if header.startswith((b"!<arch>\n", b"!<thin>\n")):
+    if header.startswith((AR_MAGIC, b"!<thin>\n")):
         return "archive"
     if header.startswith((b"BC\xc0\xde", b"\xde\xc0\x17\x0b")):
         return "LLVM bitcode"
@@ -661,6 +662,35 @@ def verify_store(graph, plan, checkpoint, *, installed=False):
     return result
 
 
+def check_headers(paths, magic):
+    # LLVM 21's llvm-otool can show just the host slice of a universal
+    # file even with -arch all. Check the outer header ourselves.
+    for path in paths:
+        with path.open("rb") as f:
+            check(f.read(len(magic)) == magic, f"unexpected file header in {path}")
+
+
+def verify_signatures(images):
+    check_headers(images, MH_MAGIC_64)
+    subprocess.run(["/usr/bin/codesign", "--verify", "--strict", *images], check=True)
+
+
+def count_objects(file, section, arch):
+    """Match the archive directory to the Mach-O headers that follow it."""
+    listing, _, headers = section.partition("\nMach header\n")
+    name, *entries = listing.splitlines()
+    check(name == str(file), f"unexpected archive name: {name}")
+    # Darwin archives can start with a symbol index. Every other
+    # member must have a header, including members objdump might skip.
+    if entries and entries[0].endswith(" __.SYMDEF"):
+        entries.pop(0)
+    objects = [line.split() for line in headers.splitlines() if line.startswith("MH_")]
+    check(len(objects) == len(entries) > 0, f"missing object headers in {file}")
+    for row in objects:
+        check(row[:2] == ["MH_MAGIC_64", arch] and row[4:5] == ["OBJECT"], f"bad object in {file}")
+    return len(objects)
+
+
 def inspect_archives(bundle, tools, lib, archives):
     """Check the libraries selected by Clang and the Darwin wrappers."""
     (resource,) = (lib / "clang").iterdir()
@@ -672,20 +702,14 @@ def inspect_archives(bundle, tools, lib, archives):
     # Ask for all headers at once. An archive may contain both targets
     # even when the compiler itself has the expected architecture.
     check((lib / "libLLVMCore.a").resolve(strict=True) in archives, "missing LLVM archives")
-    headers = subprocess.check_output([tools / "llvm-otool", "-hv", *archives], text=True)
+    check_headers(archives, AR_MAGIC)
+    command = [tools / "llvm-objdump", "--macho", "--archive-headers", "--private-header"]
+    headers = subprocess.check_output([*command, *archives], text=True)
     arch = bundle["arch"].upper()
-    objects = 0
     sections = headers.split("Archive : ")[1:]
     check(len(sections) == len(archives), "missing archive headers")
-    for file, section in zip(archives, sections, strict=True):
-        lines = section.splitlines()
-        members = [s.split() for s in lines if s.startswith("MH_")]
-        check(lines[0] == str(file) and members, f"no objects in {file}")
-        for row in members:
-            check(
-                row[:2] == ["MH_MAGIC_64", arch] and row[4:5] == ["OBJECT"], f"bad object in {file}"
-            )
-        objects += len(members)
+    pairs = zip(archives, sections, strict=True)
+    objects = sum(count_objects(file, section, arch) for file, section in pairs)
     return {"archives": len(archives), "objects": objects}
 
 
@@ -725,7 +749,7 @@ def inspect_hello(graph, stages, root, checkpoint):
     check(requisites(out) == {out, iconv}, f"unexpected GNU Hello closure: {out}")
     program = Path(out) / "bin/hello"
     library = (Path(iconv) / "lib/libiconv.2.dylib").resolve(strict=True)
-    subprocess.run(["/usr/bin/codesign", "--verify", "--strict", program, library], check=True)
+    verify_signatures([program, library])
     loaded = run_client(program, "Hello, world!\n")
     check(library in loaded, f"GNU Hello did not load {library}")
     check(all(p.is_relative_to(iconv) for p in loaded), f"unexpected libraries: {sorted(loaded)}")
@@ -848,7 +872,7 @@ def inspect_sdk(sdk):
 
 
 def check_images(tools, arch, images):
-    subprocess.run(["/usr/bin/codesign", "--verify", "--strict", *images], check=True)
+    verify_signatures(images)
     headers = subprocess.check_output([tools / "llvm-otool", "-lv", *images], text=True)
     cpus = re.findall(r"^MH_MAGIC_64\s+(\S+)", headers, re.MULTILINE)
     check(cpus == [arch] * len(images), f"expected one {arch} image per file")
@@ -857,7 +881,7 @@ def check_images(tools, arch, images):
 
 def check_toolchain_images(tools, arch, images):
     # Verify the object reader and profile reader before running either.
-    for program in ("llvm-otool", "llvm-profdata"):
+    for program in ("llvm-objdump", "llvm-otool", "llvm-profdata"):
         check((tools / program).resolve(strict=True) in images, f"unchecked tool: {program}")
     return check_images(tools, arch, images)
 

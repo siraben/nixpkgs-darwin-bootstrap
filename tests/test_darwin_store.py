@@ -22,6 +22,22 @@ def recipe(outputs, **inputs):
 
 
 class StoreTests(unittest.TestCase):
+    def test_reject_universal_program_before_reading_its_slices(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "program"
+            path.write_bytes(bytes.fromhex("cafebabe 00000002"))
+            with self.assertRaisesRegex(ValueError, "unexpected file header"):
+                audit["check_images"](path.parent, "X86_64", [path])
+
+    def test_every_archive_member_except_the_index_needs_an_object_header(self):
+        count = audit["count_objects"]
+        archive = "lib.a\n- a.o\nMach header\nMH_MAGIC_64 ARM64 ALL 0x00 OBJECT\n"
+        self.assertEqual(count("lib.a", archive, "ARM64"), 1)
+        indexed = archive.replace("- a.o", "- __.SYMDEF\n- a.o")
+        self.assertEqual(count("lib.a", indexed, "ARM64"), 1)
+        with self.assertRaisesRegex(ValueError, "missing object headers"):
+            count("lib.a", indexed.replace("__.SYMDEF", "bitcode.o"), "ARM64")
+
     def test_sdk_metadata_requires_a_matching_header(self):
         inspect = audit["inspect_sdk"]
         with TemporaryDirectory() as directory:

@@ -242,10 +242,18 @@ The Arm pin builds Ninja from the C++ files in its release.
 The optional `--installed` check runs on the Mac after the build.
 It follows the bundle's store references to find helpers such as
 `libexec/coreutils/libstdbuf.so`. Every link must stay inside that set
-of paths. Scripts must use the packaged Bash. Apple's `codesign` verifies
-the Mach-O signatures before the new `llvm-otool` reports architectures
-and linked libraries. The check also reads the object headers in every
-static archive.
+of paths. Scripts must use the packaged Bash.
+
+The bundle has one target architecture. LLVM 21's `llvm-otool` can
+show only the host slice of a universal file even with `-arch all`.
+Read the outer header first. For programs and libraries, require a
+single Mach-O image. Verify its signature with Apple's `codesign`
+before using the new `llvm-otool` to check its architecture and imports.
+
+For a static library, require an ordinary archive. Ask `llvm-objdump`
+for both the member list and the Mach-O headers in one pass. It can
+skip a bitcode member when printing object headers. Apart from the
+symbol index, every member must have a header for the target CPU.
 
 With `--verify-store` and `--installed`, `store.sdks` lists the prepared
 SDKs used up to the selected step. The audit follows each SDK's links
