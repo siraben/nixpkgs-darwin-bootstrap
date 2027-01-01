@@ -124,8 +124,8 @@ by the recipes, nine never appeared directly. On this Mac `tar` links to
 `bsdtar`, so a call to `tar` needs permission for both paths. The remaining
 names were `comm`, `cut`, `date`, `head`, `printf`, `tail`, `test` and `xargs`.
 
-We removed those eight paths from the [permissions](host-tools.nix)
-in a separate checkout of `dd3acb1`. Nix rebuilt the 14 affected outputs
+We first removed those eight paths in a separate checkout of
+`dd3acb1`. Nix rebuilt the 14 affected outputs
 from Mes through GCC 4.6 with sandboxing on and substitutes off. All 14
 passed `nix store verify`. The signed drivers and compiler front ends,
 `libgcc.a`, `libgcov.a`, `libsupc++.a` and `libstdc++.a` matched byte for
@@ -134,8 +134,11 @@ byte.
 Changing a permission also changes the store paths of later builds.
 For example, Coreutils embeds the directory for `charset.alias` in
 `printf`. After accounting for that directory, every byte before the
-signature matched. Both signatures verified. The [full Darwin
-run](../../docs/STATUS.md) still uses the original permissions.
+signature matched. Both signatures verified.
+
+The [recipes](host-tools.nix) and [audit](../../scripts/audit-stage0.py)
+now omit all eight paths. This restricts access to programs on disk.
+The shell still has builtins such as `printf` and `test`.
 
 ## Apple silicon
 

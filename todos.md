@@ -3,8 +3,6 @@
 [Verified checkpoints](docs/STATUS.md) and [the trust policy](scripts/trust-policy.tsv)
 describe the current boundaries.
 
-- Apply the [eight tested permission removals](nix/stage0/README.md#first-calls-to-apple-utilities-on-intel)
-  in the next fresh build. They change the store paths from Mes onward.
 - Verify both [Darwin handoffs](nix/darwin-stdenv/README.md) from hex0
   through the final Nixpkgs compiler and the unmodified GNU Hello recipe.
 

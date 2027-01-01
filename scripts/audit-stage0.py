@@ -226,7 +226,7 @@ FILES = SHELL | {
 }
 CHECKS = FILES | {"/usr/bin/grep"}
 MESCC = CHECKS | {"/usr/bin/tr"}
-ARCHIVES = {"/usr/bin/bsdtar", "/usr/bin/tar", "/usr/bin/tail"}
+ARCHIVES = {"/usr/bin/bsdtar", "/usr/bin/tar"}
 OBJECTS = {"/usr/bin/od", "/usr/bin/tr"}
 DRIVER = FILES | {
     "/usr/bin/basename",
@@ -236,7 +236,6 @@ DRIVER = FILES | {
     "/usr/bin/readlink",
 }
 CONFIGURE = {
-    "/bin/date",
     "/bin/echo",
     "/bin/expr",
     "/bin/hostname",
@@ -244,21 +243,14 @@ CONFIGURE = {
     "/bin/pwd",
     "/bin/rmdir",
     "/bin/sleep",
-    "/bin/test",
-    "/usr/bin/comm",
-    "/usr/bin/cut",
     "/usr/bin/diff",
     "/usr/bin/env",
     "/usr/bin/find",
-    "/usr/bin/head",
-    "/usr/bin/printf",
     "/usr/bin/sort",
-    "/usr/bin/tail",
     "/usr/bin/touch",
     "/usr/bin/true",
     "/usr/bin/uname",
     "/usr/bin/uniq",
-    "/usr/bin/xargs",
 }
 HOST_TOOLS = {
     "darwin-stage0-tools": CHECKS,

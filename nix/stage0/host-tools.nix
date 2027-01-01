@@ -29,7 +29,6 @@ in
   archives = [
     "/usr/bin/bsdtar"
     "/usr/bin/tar"
-    "/usr/bin/tail"
   ];
   mescc = [
     "/usr/bin/tr"
@@ -49,7 +48,6 @@ in
   # These host utilities participate in GNU configure and generation of
   # makefiles and tables. Keep them out of the earlier compiler stages.
   configure = [
-    "/bin/date"
     "/bin/echo"
     "/bin/expr"
     "/bin/hostname"
@@ -57,20 +55,13 @@ in
     "/bin/pwd"
     "/bin/rmdir"
     "/bin/sleep"
-    "/bin/test"
-    "/usr/bin/comm"
-    "/usr/bin/cut"
     "/usr/bin/diff"
     "/usr/bin/env"
     "/usr/bin/find"
-    "/usr/bin/head"
-    "/usr/bin/printf"
     "/usr/bin/sort"
-    "/usr/bin/tail"
     "/usr/bin/touch"
     "/usr/bin/true"
     "/usr/bin/uname"
     "/usr/bin/uniq"
-    "/usr/bin/xargs"
   ];
 }
