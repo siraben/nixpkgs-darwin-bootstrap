@@ -333,7 +333,10 @@ The seed uses [LLVM's Mach-O writer](../native/reexport-dylib.patch)
 for both operations. After the first rebuild, cctools changes the path
 and LLVM still strips the library. The fixup hook tolerates files that
 cannot be stripped, so the [stage 2 and final checks](check.nix) ask
-each rebuilt `strip` to write a copy and verify the re-export by name.
+each rebuilt `strip` to write a copy. Check the install name and
+[load that copy](check-reexport.c) with `RTLD_FIRST`. This lets dyld
+find `locale_charset` through a re-export while excluding symbols
+from ordinary dependencies.
 
 The [link test](../native/check-bin-links.sh) puts the only function
 in a second library. The first library has no code of its own, so the

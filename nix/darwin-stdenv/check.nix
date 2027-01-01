@@ -19,6 +19,8 @@ let
         grep -q LC_REEXPORT_DYLIB commands
         grep -Fq "${libiconv.out}/lib/libcharset.1.dylib" commands
         grep -q LC_CODE_SIGNATURE commands
+        "$CC" ${./check-reexport.c} -o check-reexport
+        ./check-reexport
       '';
   cpu =
     if stdenv.hostPlatform.isAarch64 then
