@@ -446,6 +446,32 @@ build took 1,058 s and GNU patch took 1,048 s. The other two took
 under a second each. None of the four feeds the comparison. The timer
 rejected this run as a benchmark because other Nix builds were active.
 
+### Sharing hex0 with the Darwin build on 1 January 2027
+
+At `5580db6` the first Intel hex0 ran at 10:20:03 EST. The GCC
+comparison started at 11:00:25 and finished at 17:09:45, **6 h 49 min
+42 s** after hex0. We used one job with three workers under Rosetta.
+The M1 Pro was also building the Darwin stdenvs, so the timer rejected
+the run for benchmark comparisons.
+
+The [29 checkpoints](verification/nix-gcc-2027-01-01.tsv) include
+nine results shared with the Darwin build. Two source trees and the
+Nixpkgs GCC reference were already cached. Their times measure reuse.
+Nix built the other 17 results during the **6 h 9 min 20 s** comparison.
+
+| Compiler build | Seconds |
+| --- | ---: |
+| GCC 10.5.0 | 9,398.67 |
+| GCC 16.2.0 built by GCC 10 | 4,940.67 |
+| GCC 16.2.0 built by itself | 4,268.95 |
+
+These three stages accounted for 84% of the comparison. Each needs
+the previous compiler. The two builds of Hello took 449 s and 447 s
+and produced the same five files. Their signed executables matched the
+[earlier hash](STATUS.md#rebuilding-gcc-16-with-itself). All 29 results
+passed `nix store verify`. The guard recorded 903 system-wide lookups
+with a peak of 40 in a minute during the comparison.
+
 ### Compiler and runtime checks on 30 December 2026
 
 We measured the steps separately on an M1 Pro while other builds ran.
