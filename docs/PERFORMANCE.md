@@ -154,6 +154,27 @@ three cores for zlib and libiconv. GMP started within a second of M4
 finishing. The times reflect differences in architecture, concurrency
 and package versions as well as scheduling.
 
+### Preparing to rebuild Clang on Arm
+
+On 31 December, [stage xclang](../nix/darwin-stdenv/README.md)
+needed 135 more builds after stage 1 Hello. When we resumed at
+21:21:44 EST, 36 results were still in the store. The other 99
+builds took **50 min 16 s** together. Of these, 44 repeated work
+from before the pause. Their times add up to 2,514 s, some in
+parallel. Keep the inputs of unfinished stages with `NIX_KEEP_INPUTS=1`.
+
+Two jobs had five cores each. A separate four-core job built Python
+3.14.11 (421 s) and Ninja (119 s) while the first two worked through
+the test dependencies of Apple's libiconv. The last four long steps
+ran one after another.
+
+| Step | Time |
+| --- | ---: |
+| Apple libiconv 115.100.1 | 108 s |
+| CMake 4.5.1 | 927 s |
+| xcbuild | 138 s |
+| Preparing the Apple SDK | 208 s |
+
 ### From hex0 to the Nix GCC 10 on 31 December 2026
 
 The [21 stage times](verification/nix-gcc10-2026-12-31.tsv) sum to
@@ -374,13 +395,18 @@ only `configuration.h` changed. It now defines `OPENSSL_NO_DOCS`.
 Concurrent work varied between runs. The later OpenSSL build still
 installs its documentation.
 
-The Intel pilot spent 3,076 s running 4,521 tests in 356 files for
-OpenSSL 3.6.5. The default `VERBOSE=y` makes the test harness ignore
-`HARNESS_JOBS`. Stage 1 now uses the Arm pin's settings on Intel too.
-The harness can run up to `NIX_BUILD_CORES` jobs and prints details
-on failure. On 31 December it reported `HARNESS_JOBS=2`. All 4,521
-tests passed in 1,404 s. The whole derivation took 3,772 s, including
-the build and installation. Both runs shared the Mac with other jobs.
+The Intel pilot spent 3,076 s running the OpenSSL 3.6.5 tests.
+The default `VERBOSE=y` makes the test harness ignore `HARNESS_JOBS`.
+Stage 1 now uses the Arm pin's settings on Intel too. The harness
+can run up to `NIX_BUILD_CORES` jobs and prints details on failure.
+
+On 31 December we ran the same Intel derivation twice. Both runs
+passed all 4,521 tests in 356 files. Other jobs shared the Mac.
+
+| `HARNESS_JOBS` | Test suite | Whole derivation |
+| ---: | ---: | ---: |
+| 2 | 1,404 s | 3,772 s |
+| 4 | 795 s | 2,274 s |
 
 ### LLVM target selection on 30 December 2026
 

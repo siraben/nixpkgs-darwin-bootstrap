@@ -153,6 +153,30 @@ With standard output open for reading only, Hello diagnosed the write
 error and exited with status 1. With an empty `PATH`, it printed the
 444-byte greeting from `greeting-2` and a second greeting over 20 KiB.
 
+### Preparing the Arm compiler rebuild
+
+At `920b1f2`, [stage xclang](PERFORMANCE.md#preparing-to-rebuild-clang-on-arm)
+wrapped the seed compiler with the tools needed to build LLVM.
+Nix verified 251 local outputs from 234 recipes and 223 fixed outputs.
+Rebuilding the binutils wrapper, compiler wrapper and stdenv offline
+with two cores reproduced all three outputs.
+
+We checked the headers of all 12,725 regular files in the prepared
+SDK. We found no Mach-O, ELF, archive, LLVM bitcode or Metal library
+headers. The SDK still contains binary metadata, including Swift
+documentation. All 5,086 symlinks resolved. The 259 links leaving
+the SDK stayed within its Nix dependencies. For example, `xcrun`
+points to the copy built by xcbuild.
+
+All 27 libraries in Apple's libiconv 115.100.1 passed strict signature
+checks. An Arm client linked only to libiconv and libSystem. With two
+bytes of output space it converted the first character and reported
+`E2BIG`. It resumed at the next character and produced the expected
+eight UTF-16LE bytes. The [loader test](../nix/darwin-stdenv/check-reexport.c)
+also found `locale_charset` through a stripped copy of libiconv.
+On both targets the test rejected an ordinary dependency and accepted
+a re-export of the same symbol.
+
 ### Using the Nixpkgs wrappers
 
 At `920b1f2` the [wrapper test](../nix/macho/native-stdenv.nix) compiled
