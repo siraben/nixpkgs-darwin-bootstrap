@@ -62,7 +62,7 @@ let
         gnumake
         stdenv
         ;
-      inherit (versions) gnuHelloTarball gnuHelloVersion;
+      inherit (versions) gccLatestVersion gnuHelloTarball gnuHelloVersion;
       bootstrap-gnumake = input "MAKE_OUT" chain.bootstrap-gnumake;
       gcc-latest = input "GCC_PREFIX" chain.gcc-latest;
       gcc-latest-strict = input "GCC_PREFIX" chain.gcc-latest-strict;
