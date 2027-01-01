@@ -312,6 +312,13 @@ end of the seven stages, `seed-darwin-hello` builds the unmodified
 GNU Hello package. The timer uses this name to select the same seed
 as the preceding stages, even in a fresh run.
 
+The plan compares Hello's command, arguments and environment against
+stock Nixpkgs. It substitutes package and output names for store paths
+that change with the compiler. It also checks the names, requested
+outputs and direct source files of each additional build. The two
+plans must request the same fixed inputs, including those the stdenv
+already downloaded. These checks also cover the tools used by curl.
+
 For an ordinary build, `lib.darwinPackages` exposes the whole final
 package set. To see what remains to build, choose `aarch64-darwin` or
 `x86_64-darwin` and ask for the same package.
@@ -546,8 +553,9 @@ later builder must use a shell from the selected target's stages or the
 Nix builtin downloader. The comparison rejects the URLs and output
 hashes of both stock bootstrap files. It also checks files that Nix
 copies straight into the store. They have no builder to inspect.
-Each must be a regular text file. Only the two OpenSSL builds request
-local networking, as in the pinned Nixpkgs.
+Each must be a regular text file. In the stdenv only the two OpenSSL
+builds request local networking. The final Hello fetcher adds curl and
+another OpenSSL build with the same permission as in the pinned Nixpkgs.
 
 Nix checks the runtime dependencies when it installs each output.
 The [unpacker](../native/bootstrap-files.nix) can keep the file tools.

@@ -60,11 +60,21 @@ def seed_plan(system, timing):
     plan = nix("eval", "--json", "--no-write-lock-file", ".#lib.darwinSeedPlan", "--apply", select)
     for name, path in expected.items():
         check(plan["checkpoints"][name] == path, f"timing plan differs at {name}")
+    if "seed-darwin-hello" in expected:
+        check(expected["seed-darwin-hello"] == plan["hello"]["experiment"], "wrong Hello client")
     return plan
 
 
 def inputs(drv):
     return {Path(key).name for key in drv["inputs"]["drvs"]}
+
+
+def requested_inputs(graph, keys):
+    for key in keys:
+        for dependency, request in graph[key]["inputs"]["drvs"].items():
+            check(not request["dynamicOutputs"], f"unexpected dynamic input to {key}")
+            for name in request["outputs"]:
+                yield Path(dependency).name, name
 
 
 def closure(graph, root):
@@ -170,8 +180,8 @@ def check_builders(stock, graph, chosen, system):
         "/dev/urandom",
     }
     check(host_paths <= allowed, f"additional host paths: {sorted(host_paths - allowed)}")
-    # Both OpenSSL builds request local networking. Keep the same
-    # permissions for the same packages as the pinned Nixpkgs.
+    # The stdenv builds OpenSSL twice. The final Hello fetcher adds
+    # curl and its own OpenSSL. Match the pinned Nixpkgs in both cases.
     original = Counter(
         d["name"]
         for d in stock.values()
@@ -195,6 +205,56 @@ def check_builders(stock, graph, chosen, system):
         "declaredHostPaths": sorted(host_paths),
         "localNetwork": dict(local_network),
         "directTextInputs": len(files),
+    }
+
+
+def hello_recipe(graph, root):
+    """Compare the build command, flags and source files across two store layouts."""
+    drv = graph[root]
+    check(list(drv["outputs"]) == ["out"], "unexpected GNU Hello outputs")
+    # The store names of Bash, stdenv, the version hook and Hello itself
+    # depend on the seed. Keep package names and requested output names.
+    deps = list(requested_inputs(graph, [root]))
+    command = {key: value for key, value in drv.items() if key not in ("inputs", "outputs")}
+    text = json.dumps(command, sort_keys=True)
+    for key, name in [*deps, (root, "out")]:
+        package = graph[key]
+        text = text.replace(package["env"][name], f"<{package['name']}^{name}>")
+    return text
+
+
+def compare_hello(plan, stock, experiment, system):
+    """Check the extra recipes needed by the unmodified Nixpkgs client."""
+
+    def split(graph, variant):
+        root = Path(plan["hello"][variant]).name
+        stdenv = Path(plan[variant][0]["drvPath"]).name
+        check(stdenv in inputs(graph[root]), f"{variant} Hello bypasses the final stdenv")
+        base = closure(graph, stdenv)
+        # Include inputs already built for the stdenv. The stock build
+        # downloads libxcrypt earlier than the seed build does.
+        extra = graph.keys() - base
+        sources = fixed_outputs({i: graph[i] for k in extra for i in inputs(graph[k])})
+        builds = []
+        for key in extra:
+            drv = graph[key]
+            if "hash" in drv["outputs"].get("out", {}):
+                continue
+            deps = [(graph[k]["name"], name) for k, name in requested_inputs(graph, [key])]
+            builds.append((drv["name"], sorted(deps), sorted(drv["inputs"]["srcs"])))
+        return hello_recipe(graph, root), sorted(builds), sources
+
+    original, expected, sources = split(stock, "stock")
+    recipe, packages, downloads = split(experiment, "experiment")
+    check(original == recipe, "GNU Hello recipe differs from stock Nixpkgs")
+    check(packages == expected, "different build inputs for the final GNU Hello")
+    check(sources == downloads, "unexpected GNU Hello sources")
+    chosen = {key: Path(path).name for key, path in plan["selected"].items()}
+    builders = check_builders(stock, experiment, chosen, system)
+    return {
+        "additionalBuilds": len(packages),
+        "fixedInputs": len(downloads),
+        "localNetworkIncludingStdenv": builders["localNetwork"],
     }
 
 
@@ -369,14 +429,6 @@ def file_hash(path):
         for block in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(block)
     return "sha256-" + base64.b64encode(digest.digest()).decode()
-
-
-def requested_inputs(graph, keys):
-    for key in keys:
-        for dependency, request in graph[key]["inputs"]["drvs"].items():
-            check(not request["dynamicOutputs"], f"unexpected dynamic input to {key}")
-            for name in request["outputs"]:
-                yield Path(dependency).name, name
 
 
 def store_outputs(graph, roots, *, downloads_only=False):
@@ -828,9 +880,16 @@ if __name__ == "__main__":
     system = args.system
     try:
         plan = seed_plan(system, args.timing)
-        experiment = derivations(plan["experiment"][0]["drvPath"])
-        stock = derivations(plan["stock"][0]["drvPath"])
+        stock = derivations(plan["hello"]["stock"])
+        experiment = derivations(plan["hello"]["experiment"])
+        hello = compare_hello(plan, stock, experiment, system)
+        # Count only the environment and its prerequisites in the stage comparison.
+        stock = {key: stock[key] for key in closure(stock, plan["stock"][0]["drvPath"])}
+        experiment = {
+            key: experiment[key] for key in closure(experiment, plan["experiment"][0]["drvPath"])
+        }
         result = compare(plan, stock, experiment, system)
+        result["hello"] = hello
         if args.timing:
             result["timedCheckpoints"] = len(plan["checkpoints"])
             result["stage1Check"] = plan["stage1Check"]

@@ -69,6 +69,18 @@ class StoreTests(unittest.TestCase):
             graph[key]["outputs"]["out"]["hash"] = "pinned"
         self.assertEqual(audit["checkpoint_roots"](graph, {}, "prepared"), {"tree"})
 
+    def test_hello_allows_a_new_store_location_but_keeps_the_build_flags(self):
+        def build(prefix, check):
+            bash = recipe({"out": prefix + "-bash"})
+            bash["name"] = "bash"
+            hello = recipe({"out": prefix + "-hello"}, shell=["out"])
+            hello.update(name="hello", builder=bash["env"]["out"] + "/bin/bash")
+            hello["env"]["doCheck"] = check
+            return audit["hello_recipe"]({"hello": hello, "shell": bash}, "hello")
+
+        self.assertEqual(build("stock", "1"), build("seed", "1"))
+        self.assertNotEqual(build("stock", "1"), build("seed", ""))
+
     def test_timed_client_must_use_the_selected_stdenv(self):
         plan = {
             "experiment": [{"name": "stdenv-darwin", "drvPath": "final"}],

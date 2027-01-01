@@ -161,6 +161,7 @@ let
       }
       // options
     );
+  stock = packageSet { };
   experiment = packageSet {
     inherit stdenvStages;
     config.replaceBootstrapFiles = _: bootstrapFiles;
@@ -205,7 +206,11 @@ in
   pkgs = experiment;
 
   plan = {
-    stock = describe (packageSet { });
+    stock = describe stock;
+    hello = {
+      stock = stock.hello.drvPath;
+      experiment = experiment.hello.drvPath;
+    };
     experiment = describe experiment;
     selected = {
       raw = source.drvPath;
