@@ -6,6 +6,19 @@ The [archive](HISTORY.md) covers runs through November.
 
 ## 1 January 2027
 
+### Finding LLVM's test inputs
+
+LLVM 23 uses `__FILE__` to find the library resolver's YAML files.
+With the temporary build prefix removed, the path depends on where
+the test runs. In a separate Arm build of `LibraryResolverIT`, all 13
+tests passed from the directory containing `source/`. From the LLVM
+build directory, the same executable skipped all 13 and returned success.
+
+At `8856f31` the [resolver tests](../nix/darwin-stdenv/orc-test-inputs.patch)
+use the source directory that LLVM records beside the test executable.
+All 13 passed from both directories and from an unrelated directory.
+Pointing the test at an empty directory made setup fail.
+
 ### Repeating the Arm compiler runtimes
 
 Two builds of compiler-rt produced different archives even though
