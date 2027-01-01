@@ -6,6 +6,28 @@ The [archive](HISTORY.md) covers runs through November.
 
 ## 1 January 2027
 
+### Verifying all 11 Arm steps together
+
+At `5fdc4e3` the [whole-plan check](../nix/darwin-stdenv/README.md#verifying-every-timed-step)
+verified 472 outputs from 415 local builds and 263 fixed outputs.
+Following just the last Hello would have missed the three compiler
+tests and the first Hello. All five programs ran with the
+expected libraries. The final stdenv contained 74 paths and 386
+signed Mach-O files.
+
+Stage 1 had already fetched the Hello archive. We built the final
+fetcher's 15 extra dependencies, including curl 8.24.0. We then
+asked Nix to repeat the download from the GNU mirror. All 1,189,208
+bytes matched. Nix kept the earlier producer in the store database.
+The other 23 source recipes in the report matched the
+[earlier replay](#source-inputs).
+
+A separate flake extended the [timed package set](../nix/darwin-stdenv/README.md#reusing-a-timed-compiler)
+with a C program. It used pkg-config to find zlib, checked the header
+and library versions, then compressed and recovered `Hello, Darwin!`.
+With an empty search path, dyld loaded only the program and
+`libz.1.4.dylib` from the store.
+
 ### Repeating the final Arm build in a different directory
 
 At `2d112f4` Nix rejected a one-worker rebuild of GNU Hello. Its

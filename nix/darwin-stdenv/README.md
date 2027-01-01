@@ -346,6 +346,21 @@ jq '.installed.stage1Program, (.store.clients | map_values(.program)), .final' \
     "$logdir/verified.json"
 ```
 
+To test the downloader itself, ask Nix to repeat the final fetch.
+This step needs network access. Nix compares the downloaded bytes
+with the pinned hash and the existing archive. Keep the log because
+the store can still name the first fetcher after a successful replay.
+
+```sh
+fetch=$(jq -r '.store.sourceBuildsToCheck[].requested |
+    select(endswith("-hello-2.12.3.tar.gz.drv"))' "$logdir/verified.json")
+if [ -n "$fetch" ]; then
+    scripts/guard-build.py --report "$logdir/refetch.tsv" -- \
+        scripts/nix-bootstrap.sh --rebuild --no-link -L --option substitute false \
+        --option allow-import-from-derivation false "$fetch^out" > "$logdir/refetch.log" 2>&1
+fi
+```
+
 ## Leaving the bootstrap tools behind
 
 The first and second builds of Clang have the same package name.
