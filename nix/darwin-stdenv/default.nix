@@ -85,6 +85,13 @@ let
                         preInstall = (old.preInstall or "") + ''
                           source ${../darwin-sdk/remove-binaries.sh}
                         '';
+                        # Both Nixpkgs hooks start programs for each link.
+                        # Do both jobs in one pass over the SDK instead.
+                        dontCheckForBrokenSymlinks = true;
+                        dontRewriteSymlinks = true;
+                        postFixup = (old.postFixup or "") + ''
+                          source ${../darwin-sdk/fix-links.sh}
+                        '';
                       });
                 }
                 // upstream.lib.optionalAttrs stage1 (
