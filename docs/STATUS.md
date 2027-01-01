@@ -6,6 +6,52 @@ The [archive](HISTORY.md) covers runs through November.
 
 ## 1 January 2027
 
+### Repeating the Arm compiler runtimes
+
+Two builds of compiler-rt produced different archives even though
+they linked the [same test](../nix/native/check-builtins.c) to
+identical executables. We found three sources of variation.
+
+* **Archive index.** Nixpkgs sets `ZERO_AR_DATE`. Apple's ranlib still
+  put the build user's ID, group and file mode in the index. With the
+  [cctools patch](../nix/darwin-stdenv/ranlib-deterministic.patch),
+  rebuilding the index with umasks 022 and 077 produced the same bytes
+  as `ranlib -D`.
+* **Source names.** Overflow checks and sanitizer reports use
+  `__FILE__`. The [compiler flags](../nix/darwin-stdenv/llvm.nix) keep
+  names like `source/compiler-rt/lib/builtins/absvdi2.c` and remove the
+  temporary prefix. The two runtime builds had 569 such occurrences.
+* **Object names.** ld64 computes each library's UUID before strip
+  removes its debug map. Relinking the same sanitizer objects in three
+  directories of different lengths changed the UUIDs. With
+  `-oso_prefix .`, all eight signed libraries matched byte for byte
+  across those directories.
+
+At `3e2d203` two Nix build users produced identical builtins archives.
+At `5853cb8` we built compiler-rt with libc under two users and
+different output paths. All 15 archives matched. The eight
+shared libraries had matching UUIDs and identical bytes after accounting
+for their own install names and signatures. Both sets of signatures
+verified. The development output points to its corresponding libraries.
+
+The separate output paths matter here. In a `nix build --rebuild`
+comparison, Nix installed the libraries under a temporary store name and
+rewrote that name after signing. The first page of each comparison copy
+then failed signature verification. Substituting the original temporary
+name in memory reproduced the recorded page hash in all eight cases.
+
+### Inspecting the Arm stage 2 compiler
+
+At `5853cb8` the [installed check](../nix/darwin-stdenv/README.md)
+verified 268 local builds and 242 fixed outputs through
+`seed-stage2-check`. The installed stdenv contained 350 distinct signed
+Arm images across 87 store paths. The bootstrap tools are still present
+at this stage. The scripts `egrep`, `fgrep`, `config.guess` and
+`config.sub` named `/bin/sh` directly.
+
+The Objective-C++ program printed 42. The rebuilt `llvm-profdata`
+counted one call to `main` and dyld loaded no libraries from the store.
+
 ### Reading the prepared sources
 
 The [source inventory](../nix/darwin-stdenv/README.md#what-binary-data-comes-with-the-sources)
