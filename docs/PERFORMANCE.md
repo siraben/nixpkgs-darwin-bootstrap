@@ -175,6 +175,26 @@ ran one after another.
 | xcbuild | 138 s |
 | Preparing the Apple SDK | 208 s |
 
+### Generating Ninja's parsers on Intel
+
+Ninja is the only Intel bootstrap package that asks for re2c. The
+default re2c 4.5.1 build compiles 67 C++ objects for each of several
+language-specific commands. After 22 min 20 s it was compiling its
+sixth such command. We stopped that run after 375 object compilations.
+
+At `ec3b9c5` the [stage 1 recipe](../nix/darwin-stdenv/stage1.nix)
+builds the general driver alone. It compiled 67 objects for the
+driver and five more for the unit tests. All five tests and the
+upstream test script passed. The build took **9 min 46 s** including
+installation. Both runs had four workers and shared the Mac.
+
+Ninja 1.13.2 then took 293 s to build. Running the new re2c with
+Ninja's flags produced different C++ bytes from both files shipped
+in the release. The Arm pin uses the shipped files. On both targets
+we gave Ninja an input path with spaces and a second input named only
+in the dependency file. Changing that second input rebuilt the output.
+Repeating either build with unchanged inputs did no work.
+
 ### From hex0 to the Nix GCC 10 on 31 December 2026
 
 The [21 stage times](verification/nix-gcc10-2026-12-31.tsv) sum to

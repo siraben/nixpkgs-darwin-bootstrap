@@ -212,6 +212,12 @@ again and installs its documentation. Both stages run the upstream
 tests. On Intel we use the [same parallel test settings](openssl-checks.nix)
 as the Arm pin.
 
+The Intel pin asks re2c to generate Ninja's lexer and dependency file
+parser. The [general driver](../../docs/PERFORMANCE.md#generating-ninjas-parsers-on-intel)
+can select a language with `--lang`. This also lets the upstream
+test script exercise the other languages with a single executable.
+The Arm pin builds Ninja from the C++ files in its release.
+
 The optional `--installed` check runs on the Mac after the build.
 It follows the bundle's store references to find helpers such as
 `libexec/coreutils/libstdbuf.so`. Every link must stay inside that set
