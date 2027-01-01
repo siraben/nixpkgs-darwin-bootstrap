@@ -8,6 +8,7 @@
   darwinBuildTools,
   gcc,
   gcc_latest,
+  gccLatestVersion,
   gccTools,
   gcc-latest,
   gcc-latest-strict,
@@ -135,13 +136,16 @@ let
 
   gnu-hello-hash-comparison = runCommand "darwin-minimal-bootstrap-gnu-hello-hash-comparison" { } ''
     ${darwinBuildTools.setup}
-    expected_bootstrap=0854f4ab9cf255a37ddfb6251198164e6f14f3606239c963d2530f77e257f90a
+    expected_bootstrap=2f13c772fd298b6a0c387ff704223070d8a6b77fec4c8f7416d015634ccc6f51
     expected_nixpkgs=a88dc74d21cc8adce5254c21d86bbc60b7b17c96e89330ebf09f762025c77e5b
     mkdir -p "$out/share/darwin-bootstrap"
     bootstrap_hash=$(sha256sum ${gnu-hello-gcc-latest-bootstrap}/bin/hello | cut -d' ' -f1)
     strict_hash=$(sha256sum ${gnu-hello-gcc-latest-strict}/bin/hello | cut -d' ' -f1)
     nixpkgs_hash=$(sha256sum ${gnu-hello-nixpkgs-gcc}/bin/hello | cut -d' ' -f1)
     {
+      printf 'hello_version=%s\n' '${gnuHelloVersion}'
+      printf 'bootstrap_gcc_version=%s\n' '${gccLatestVersion}'
+      cat ${gnu-hello-nixpkgs-gcc}/share/darwin-bootstrap/compiler.txt
       printf 'bootstrap=%s\n' "$bootstrap_hash"
       printf 'strict=%s\n' "$strict_hash"
       printf 'nixpkgs_gcc=%s\n' "$nixpkgs_hash"
@@ -149,7 +153,6 @@ let
       printf 'strict_nixpkgs_equal=%s\n' "$([ "$strict_hash" = "$nixpkgs_hash" ] && echo yes || echo no)"
       printf 'bootstrap_baseline_match=%s\n' "$([ "$strict_hash" = "$expected_bootstrap" ] && echo yes || echo no)"
       printf 'nixpkgs_baseline_match=%s\n' "$([ "$nixpkgs_hash" = "$expected_nixpkgs" ] && echo yes || echo no)"
-      cat ${gnu-hello-nixpkgs-gcc}/share/darwin-bootstrap/compiler.txt
     } > "$out/share/darwin-bootstrap/hello-hashes.txt"
     cat "$out/share/darwin-bootstrap/hello-hashes.txt"
 
