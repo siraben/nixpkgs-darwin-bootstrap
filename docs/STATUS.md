@@ -6,6 +6,28 @@ The [archive](HISTORY.md) covers runs through November.
 
 ## 1 January 2027
 
+### Linking bitcode on both targets
+
+The first rebuilt Intel LLVM 21.1.8 and Arm LLVM 23.1.7 each optimized
+the same function, `6 * n + 6`, and emitted an object for each target.
+For a given target the objects matched byte for byte. Linking each to
+a caller with the corresponding seed Clang and LLD also produced
+identical signed programs. All four returned 42 for input 6.
+
+Both rebuilt Apple linkers linked an ordinary archive and an archive
+containing bitcode. The latter loaded the corresponding rebuilt
+`libLTO.dylib`. Both programs returned 42 on each target. For an
+executable, a library and a plug-in, the default link matched an
+explicit `-adhoc_codesign` link. With `-no_adhoc_codesign`, all three
+files had no signature. We only ran the signed programs. A relocatable
+link with `-r` produced an unsigned object.
+
+At `dd40a50` the [compiler check](../nix/darwin-stdenv/check.nix)
+passed in stage 1 on both targets and in stage 2 on Arm. In a second
+build we checked the header of each input before archiving it.
+The C object held LLVM bitcode and the Objective-C object held native
+code. Each repeat produced the same executable as the first build.
+
 ### Finding LLVM's test inputs
 
 LLVM 23 uses `__FILE__` to find the library resolver's YAML files.
