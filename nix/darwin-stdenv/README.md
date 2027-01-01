@@ -444,6 +444,18 @@ signing options still take priority. Each ld64 build checks its own
 load commands and those of a freshly linked program before the next
 stage uses it. Keep the guard enabled for the whole build.
 
+The linker writes a UUID so a debugger can find the matching debug
+symbols. It also records where `dsymutil` can find each object. A
+longer build directory makes that map larger and moves the signature.
+Even after `strip -S` removes the map, two copies of the same program
+can have different UUIDs.
+
+ld64 already leaves the debug map out of the UUID calculation. The
+[final linker](ld64-debug-map.patch) also leaves out the location and
+size of the signature and the space reserved for it. It then signs
+the image, including the new UUID. The [link test](ld64.nix) varies
+the directory length and compares the stripped programs byte for byte.
+
 Many configure tests reuse one name, `conftest`, for different programs.
 An Arm program linked under Rosetta once passed signature verification
 but failed at launch with an invalid code page. A byte-for-byte copy

@@ -1,0 +1,18 @@
+--- a/src/ld/OutputFile.cpp
++++ b/src/ld/OutputFile.cpp
+@@ -3901,6 +3901,15 @@
+ 				excludeRegions.emplace_back(std::pair<uint64_t, uint64_t>(firstStabStringFileOffset, stringPoolFileOffset + stringPoolFileSize));
+ 			else
+ 				excludeRegions.emplace_back(std::pair<uint64_t, uint64_t>(firstStabStringFileOffset, lastStabStringFileOffset));
++			// The debug map also moves the signature and can change its size.
++			// LC_CODE_SIGNATURE is the last load command. Omit it and the
++			// aligned space after the string pool from the UUID calculation.
++			// The linker signs the complete image after writing the UUID.
++			if ( _hasCodeSignature ) {
++				const uint64_t end = _headersAndLoadCommandAtom->size();
++				excludeRegions.emplace_back(end - sizeof(linkedit_data_command), end);
++				excludeRegions.emplace_back(stringPoolFileOffset + stringPoolFileSize, _fileSize);
++			}
+ 			// exclude LINKEDIT LC_SEGMENT (size field depends on stabs size)
+ 			uint64_t linkeditSegCmdOffset;
+ 			uint64_t linkeditSegCmdSize;

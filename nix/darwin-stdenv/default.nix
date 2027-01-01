@@ -122,20 +122,14 @@ let
                     '';
                   });
                 }
-                // upstream.lib.optionalAttrs (buildCompiler && intel) {
-                  # Both rebuilds of ld64 replace a linker that signs Intel
-                  # executables. Keep that default for configure probes.
-                  ld64 = previous.ld64.overrideAttrs (old: {
-                    patches = old.patches ++ [ ./ld64-sign-intel.patch ];
-                    postFixup = (old.postFixup or "") + ''
-                      otool -l "$out/bin/ld" > commands
-                      grep -q LC_CODE_SIGNATURE commands
-                      echo 'int main(void) { return 0; }' > probe.c
-                      "$CC" --ld-path="$out/bin/ld" -L"$SDKROOT/usr/lib" probe.c -o probe
-                      otool -l probe > commands
-                      grep -q LC_CODE_SIGNATURE commands
-                    '';
-                  });
+                // upstream.lib.optionalAttrs (stage3 || (xclang && intel)) {
+                  ld64 = previous.ld64.overrideAttrs (
+                    import ./ld64.nix {
+                      inherit (upstream) lib;
+                      inherit intel;
+                      final = stage3;
+                    }
+                  );
                 }
                 // upstream.lib.optionalAttrs buildCompiler {
                   # Nixpkgs exports ZERO_AR_DATE. Honor it for archive
