@@ -30,6 +30,16 @@ loaded just two libraries from the store, `libiconv.2.dylib` and
 `libcharset.1.dylib`. To repeat these checks, follow the
 [handoff instructions](../nix/darwin-stdenv/README.md#verifying-every-timed-step).
 
+We repeated both builds with [Apple's shells blocked](../nix/darwin-stdenv/README.md#can-nix-build-hello-without-the-host-shell).
+Removing `/bin/sh` from the recipe alone left it readable. With the
+global sandbox paths restricted too, both builds passed. Each complete
+installation matched its original Nix archive hash. We also replayed
+the Intel builder outside Nix with the eight scripts that name a host
+interpreter blocked. All three installed files matched. We exercised
+the [two skipped cases](#does-hello-need-a-host-shell) separately.
+Hello printed the 444-byte greeting and reported a write error on
+a read-only output descriptor.
+
 ### Using the full Intel compiler
 
 At `e075225` the stage 4 audit checked 386 outputs from 347 local
@@ -152,6 +162,21 @@ as well as the recipe paths. The 56 plans together reached 1,823
 recipes on Intel and 2,247 on Arm. The native build, host and target
 package sets all selected the same final stdenv on each system.
 
+At `d0e9bde` we repeated the [package audit](../nix/darwin-stdenv/README.md#which-bootstrap-does-a-package-use)
+with the ordinary and timed seed names. All recipe counts matched. On each
+target, 32 packages reached the final stdenv. The other 24 included
+tools and libraries built along the way, such as Clang and zlib.
+
+```sh
+table=docs/verification/darwin-packages-2027-01-01.tsv
+log=$(mktemp -d)
+for system in x86_64-darwin aarch64-darwin; do
+    tail -n +2 "$table" | cut -f1 |
+        xargs scripts/inspect-darwin-stdenv.py --system "$system" --package \
+        > "$log/$system-packages.json"
+done
+```
+
 This check caught a missing [source pin](../nix/darwin-stdenv/intel-sources.txt).
 Intel Node.js asks for the stage 4 signer even though the Intel
 stdenv and GNU Hello can build without it. The seed tools unpacked
@@ -174,15 +199,11 @@ with 1,923 Intel objects and 2,034 Arm objects.
 
 Language runtimes and compilers can have their own bootstrap binaries.
 For example, the Nix package requests a Rust distribution on both
-targets and a Go distribution on Arm. To see those inputs alongside
-the two seed packages, run
+targets and a Go distribution on Arm.
 
 ```sh
-system=aarch64-darwin
-drv=$(nix eval --offline --option allow-import-from-derivation false \
-    --raw ".#lib.darwinPackages.$system.nix.drvPath")
-nix-store --query --requisites "$drv" |
-    grep -E -- '-darwin-seed-bootstrap-(tools|unpack)\.drv$|-(go1|rust-1).*darwin.*\.tar\.gz\.drv$'
+jq -r '.packages.nix.additionalFixedOutputs[]' "$log"/*-darwin-packages.json |
+    grep -E -- '-(go1|rust-1).*darwin.*tar'
 ```
 
 ### Verifying all 11 Arm steps together
@@ -213,11 +234,21 @@ in memory made every page match its signed hash. This explains the
 failed comparison. We no longer had the first installations to
 explain the earlier change in archive hashes.
 
-A separate flake extended the [timed package set](../nix/darwin-stdenv/README.md#reusing-a-timed-compiler)
-with a C program. It used pkg-config to find zlib, checked the header
-and library versions, then compressed and recovered `Hello, Darwin!`.
-With an empty search path, dyld loaded only the program and
-`libz.1.4.dylib` from the store.
+### Linking a package from another flake
+
+We extended the [timed package set](../nix/darwin-stdenv/README.md#reusing-a-timed-compiler)
+with a C program. It checked the zlib header and library versions,
+then compressed and recovered `Hello, Darwin!`. We linked the same
+object three ways, using the archive, the shared library and the flags
+from `pkg-config --libs zlib`.
+
+On Intel, zlib 1.3.2 lists the archive directory first. On Arm, zlib
+1.4 lists only the shared library directory. The default Intel program
+matched the static build byte for byte. The Arm program matched the
+shared build. We used the same filename for all three copies because
+the signature includes it. All six signatures passed verification.
+With an empty search path, dyld loaded the corresponding store library
+only for the dynamically linked copies.
 
 ### Repeating the final Arm build in a different directory
 
