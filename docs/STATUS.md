@@ -6,6 +6,26 @@ The [archive](HISTORY.md) covers runs through November.
 
 ## 1 January 2027
 
+### Using the full Intel compiler
+
+At `e075225` the stage 4 audit checked 386 outputs from 347 local
+builds, 241 fixed outputs and six prepared SDKs. The six source
+recipes to replay matched the [earlier list](#source-inputs).
+The [restricted build](../scripts/check-darwin-closure.sh) linked
+and ran a signed C++ program that printed 42.
+
+We compiled the [same C program](#using-the-full-arm-compiler) with
+the stage 2 and stage 4 compilers on both systems. All four compilers
+produced identical objects and signed executables for each target.
+The universal binaries also matched. Their SHA-256 was
+`b62f8bb7c4cb6ff1788ce67b129d13551bd139a6ab9c9924ef0777109d740fb4`.
+
+The Intel build passed the same CMake, libclang and static analysis
+checks as Arm. We also gave both versions of `hmaptool` a header
+in a directory with spaces in its name. Each compiler rejected the
+missing include, then found the header with either a header map or
+a virtual framework. The maps matched byte for byte.
+
 ### Replacing a signed program while it is open
 
 The first full Intel LLD left Intel programs unsigned. An Arm program
@@ -19,7 +39,8 @@ With stage 2 Clang and the new LLD, we linked six replacements for
 Each descriptor still read the original bytes. Opening the name again
 gave a different inode. Both Intel and Arm programs passed signature
 verification and returned the new value. LLD also honored both
-explicit signing options. We only launched signed programs.
+explicit signing options. We repeated the test with the full Intel
+compiler. We only launched signed programs.
 
 We extended the [exception test](../nix/native/runtimes.sh) to compare
 the new LLD with ld64. Each linked a C++ library with a C function
@@ -28,8 +49,8 @@ library boundary and both destructors ran. We combined the Intel and
 Arm slices of each program and library. Both programs could load
 either library on both processors.
 
-This worked with the SDK stubs and again with the seed libraries.
-For the latter run we checked the paths reported by dyld. Each slice
+Both Intel compilers passed with the SDK stubs and again with the
+seed libraries. In the second run, dyld reported that each slice
 loaded the corresponding seed-built libc++ and libunwind.
 
 ### Repeating the first Python build

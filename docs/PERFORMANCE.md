@@ -254,7 +254,9 @@ changes LLVM itself. Rebuilding LLVM 21.1.8 with six workers took
 another 4,351 s. Of 68,745 tests, 66,086 passed, 195 failed as
 expected, 2,449 were unsupported and 15 were skipped. These counts
 matched the previous build. After LLVM, ld64 took 320 s and LLD took
-622 s. Both ran alongside the full Clang build.
+622 s. Both ran alongside the [full Intel Clang build](STATUS.md#using-the-full-intel-compiler).
+Clang took 4,993 s with six workers. The 2,256 Ninja steps accounted
+for 4,855 s.
 
 ### Checking GNU tar twice
 
