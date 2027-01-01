@@ -366,6 +366,27 @@ In another flake, an input named `bootstrap` gives you
 recipes. A package can still request other inputs, including prebuilt
 programs. The bootstrap audit covers the stdenv used to build it.
 
+### Reusing a timed compiler
+
+A [fresh run](../../docs/PERFORMANCE.md#measuring-the-nixpkgs-handoff)
+changes the store name of hex0. Even with identical seed bytes, the
+new path changes every compiler that depends on it. To use those
+compilers in another flake, take `system` and `seed_tag` from the run's
+`hardware.txt`. With the same bootstrap revision and inputs, this
+expression selects the package set that built `seed-darwin-hello`.
+
+```nix
+{ bootstrap, system, seed_tag }:
+let
+  pkgs = bootstrap.lib.darwinPackagesWithTag system seed_tag;
+in
+pkgs.callPackage ./package.nix { }
+```
+
+Compare `pkgs.hello.drvPath` with the `seed-darwin-hello` row in
+`plan.tsv`. An empty tag selects the ordinary `lib.darwinPackages`
+set for that system.
+
 ## Keeping the linkers consistent
 
 Clang records a linker version when CMake configures its driver.

@@ -85,6 +85,10 @@
       # Opt in to the final package set without changing the default bootstrap.
       lib.darwinPackages = forAllSystems (system: darwin.${system}.pkgs);
 
+      # A fresh timing run gives hex0 a different store path. Use its
+      # seed_tag to build other packages with the same compiler.
+      lib.darwinPackagesWithTag = system: seedTag: (darwinFor system seedTag).pkgs;
+
       packages = forAllSystems (
         system:
         let

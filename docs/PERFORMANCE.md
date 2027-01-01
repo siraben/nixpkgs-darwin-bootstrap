@@ -79,6 +79,8 @@ SYSTEM=aarch64-darwin MODE=build SEED_FROM="$intel" \
 recipes and rebuilds any changed or missing prerequisites. Use the
 same setting to continue through the stdenv stages or to retry a
 failed run. Give each invocation its own log directory.
+To use the compiler for a package outside the timing plan, pass the
+same [seed tag to the package set](../nix/darwin-stdenv/README.md#reusing-a-timed-compiler).
 
 To inspect a timed handoff, pass the log directory from a run that
 includes `seed-stage1-check`. The inspector reads the seed name from
