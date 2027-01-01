@@ -3,6 +3,7 @@
 # The same project can then be built twice from one checked archive.
 {
   lib,
+  ld64,
   llvm,
   firstBuild,
   arm64,
@@ -46,6 +47,11 @@ let
   cmakeFlagsFor =
     name: flags:
     builtins.filter (flag: !isExternalGenerator flag) flags
+    # The seed ld is a wrapper around ld64.lld. Ask the linker that
+    # Clang will use for its version before compiling the driver.
+    ++ lib.optional (firstBuild && name == "libclang") (
+      lib.cmakeFeature "CMAKE_LINKER" "${ld64}/bin/ld"
+    )
     ++ lib.optional (firstBuild && name == "libllvm") (
       lib.cmakeFeature "LLVM_TARGETS_TO_BUILD" "X86;AArch64"
     );

@@ -281,6 +281,14 @@ programs. The bootstrap audit covers the stdenv used to build it.
 
 ## Keeping the linkers consistent
 
+Clang records a linker version when CMake configures its driver.
+The seed uses LLD to link that driver. The driver itself will use
+ld64. Probing the seed wrapper gave Clang the version `64.` and
+the Arm compiler rejected it while building compiler-rt. Set
+[`CMAKE_LINKER`](llvm.nix) to the freshly built ld64 so Clang can
+ask it directly. The version in the package name can differ from
+the one printed by `ld -v`.
+
 Rosetta can ask the system to look up a detached signature for each
 unsigned configure probe. The [first LLD](../native/sign-intel.patch)
 and the two [ld64 builds](ld64-sign-intel.patch) in the opt-in Intel

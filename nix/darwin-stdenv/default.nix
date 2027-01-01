@@ -118,6 +118,7 @@ let
                 // upstream.lib.optionalAttrs buildCompiler {
                   ${llvmName} = import ./llvm.nix {
                     inherit (upstream) lib;
+                    inherit (self) ld64;
                     llvm = original.${llvmName} or super.${llvmName};
                     arm64 = !intel;
                     firstBuild = xclang;
