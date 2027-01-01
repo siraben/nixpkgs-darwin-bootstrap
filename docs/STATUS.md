@@ -6,6 +6,37 @@ The [archive](HISTORY.md) covers runs through November.
 
 ## 1 January 2027
 
+### Repeating the final Arm build in a different directory
+
+At `2d112f4` Nix rejected a one-worker rebuild of GNU Hello. Its
+74,208-byte executable differed in the 16-byte UUID and the signature's
+32-byte hash of the first page. A longer build directory moved the
+signature by changing the size of the debug map. Stripping the map
+left the UUID behind.
+
+With the [ld64 fix](../nix/darwin-stdenv/ld64-debug-map.patch) at
+`b8fcd92`, we built an executable, a library and a plug-in in three
+directories of different lengths. Each file had three different
+signature offsets. The stripped copies matched and every signature verified.
+`dsymutil` still found the objects, and `llvm-dwarfdump` verified the
+matching debug symbols. Changing a function from adding 6 to adding 7
+changed all three UUIDs.
+
+All 11 steps passed again. We [exported the source](../scripts/package-source.py),
+unpacked it without Git and compared the recipes and output paths for
+23 Arm steps and 44 Intel steps. Both lists matched the checkout.
+With one worker, Nix reproduced the Arm compiler test and Hello from
+the four-worker run. The [restricted build](#does-hello-need-a-host-shell)
+also matched all three installed files byte for byte. Both copies of
+`bin/hello` had SHA-256
+`e69865c5cc0c5145fac362699a9613a272c786d25be6bcfe558a7b930213d262`.
+
+The [compiler check](../scripts/inspect-darwin-stdenv.py) verified 448
+outputs from 394 local builds and 248 fixed outputs. It inspected six
+prepared SDKs in the build graph. The 23 requested recipes for cached
+sources matched the [earlier replay](#source-inputs). The final
+environment had the same number of paths and signed files as below.
+
 ### Building GNU Hello with the final Arm stdenv
 
 At `2d112f4` all 11 [handoff steps](../scripts/darwin-stdenv-stages.txt)
