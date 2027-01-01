@@ -231,7 +231,15 @@ for GNU Hello 2.12.3 had SHA-256
 `2f13c772fd298b6a0c387ff704223070d8a6b77fec4c8f7416d015634ccc6f51`.
 Each copy ran with an empty PATH and loaded only libSystem. Neither
 contained a store path. The Nixpkgs GCC 15.3.0 reference still matched
-its own hash.
+its own hash. Nix repeated both bootstrap builds with two workers
+instead of three and verified all five files each time.
+
+The [local replay](../nix/scripts/impure/build-gnu-hello.sh) initially
+produced a different executable. Without the stdenv setup hook, GCC
+targeted macOS 10.15. Linking the same objects with the Nixpkgs minimum
+of 14.0 switched the linker to chained fixups and reproduced the hash.
+The replay now reads that minimum from the pinned platform. A fresh
+configure, build and install matched all five files.
 
 The June hash covered Hello 2.12.2 and GCC 15.2.0. To isolate the effect
 of the source change, we built 2.12.2 with GCC 16, backporting the

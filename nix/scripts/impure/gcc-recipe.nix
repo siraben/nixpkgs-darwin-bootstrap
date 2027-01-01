@@ -69,6 +69,9 @@ let
       runCommand =
         name: attrs: commands:
         writeRecipe name attrs ''
+          # The stdenv setup hook normally selects the minimum macOS
+          # version. It determines which fixups ld writes into Hello.
+          export MACOSX_DEPLOYMENT_TARGET=${pkgs.stdenv.hostPlatform.darwinMinVersion}
           export PATH="${pkgs.coreutils}/bin:$PATH"
           ${commands}
         '';
