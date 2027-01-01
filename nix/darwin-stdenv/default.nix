@@ -31,7 +31,8 @@ let
           stage0 = stdenv.name == "bootstrap-stage0-stdenv-darwin";
           stage1 = stdenv.name == "bootstrap-stage1-stdenv-darwin";
           xclang = stdenv.name == "bootstrap-stage-xclang-stdenv-darwin";
-          buildCompiler = xclang || stdenv.name == "bootstrap-stage3-stdenv-darwin";
+          stage3 = stdenv.name == "bootstrap-stage3-stdenv-darwin";
+          buildCompiler = xclang || stage3;
           # Normalize source archives with the first native shell. Walk
           # back from this stage so a fetch cannot depend on a later one.
           fetch = import ./fetch.nix {
@@ -93,6 +94,12 @@ let
                     inherit (prev.darwin) signingUtils;
                   } self (super // original)
                 )
+                // upstream.lib.optionalAttrs (stage3 && intel) {
+                  # The second OpenSSL keeps its documentation.
+                  openssl_3_6 = (original.openssl_3_6 or super.openssl_3_6).overrideAttrs (
+                    import ./openssl-checks.nix
+                  );
+                }
                 // upstream.lib.optionalAttrs (buildCompiler && intel) {
                   # Both rebuilds of ld64 replace a linker that signs Intel
                   # executables. Keep that default for configure probes.

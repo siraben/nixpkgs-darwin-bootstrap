@@ -207,8 +207,10 @@ stages build the full Perl package with libxcrypt as usual.
 Python 3.14 requests OpenSSL 3.5 by name. The Darwin tools ask for
 the default version, which is also 3.5 on the pinned Arm revision.
 Set [`no-docs`](../../docs/PERFORMANCE.md#installing-openssl-in-stage-1)
-on that version so both use the same build. Both OpenSSL builds
-in the bootstrap still run their upstream tests.
+on that version so both use the same build. Stage 3 builds OpenSSL
+again and installs its documentation. Both stages run the upstream
+tests. On Intel we use the [same parallel test settings](openssl-checks.nix)
+as the Arm pin.
 
 The optional `--installed` check runs on the Mac after the build.
 It follows the bundle's store references to find helpers such as

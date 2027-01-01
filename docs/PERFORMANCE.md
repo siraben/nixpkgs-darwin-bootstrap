@@ -397,10 +397,11 @@ installs its documentation.
 
 The Intel pilot spent 3,076 s running the OpenSSL 3.6.5 tests.
 The default `VERBOSE=y` makes the test harness ignore `HARNESS_JOBS`.
-Stage 1 now uses the Arm pin's settings on Intel too. The harness
-can run up to `NIX_BUILD_CORES` jobs and prints details on failure.
+Both Intel builds now use the [Arm pin's settings](../nix/darwin-stdenv/openssl-checks.nix).
+The harness can run up to `NIX_BUILD_CORES` jobs and prints details
+on failure.
 
-On 31 December we ran the same Intel derivation twice. Both runs
+On 31 December we ran the same stage 1 Intel derivation twice. Both runs
 passed all 4,521 tests in 356 files. Other jobs shared the Mac.
 
 | `HARNESS_JOBS` | Test suite | Whole derivation |

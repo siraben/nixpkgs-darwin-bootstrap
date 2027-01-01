@@ -46,15 +46,7 @@ in
       configureFlags = old.configureFlags ++ [ "no-docs" ];
       outputs = lib.subtractLists [ "man" "doc" ] old.outputs;
     }
-    // lib.optionalAttrs intel {
-      # The Arm pin already passes these settings. OpenSSL's
-      # test harness ignores HARNESS_JOBS with VERBOSE=y.
-      checkTarget = "test";
-      checkFlags = [ "VERBOSE_FAILURE_PROGRESS=1" ];
-      preCheck = old.preCheck + ''
-        export HARNESS_JOBS=''${enableParallelChecking:+$NIX_BUILD_CORES}
-      '';
-    }
+    // lib.optionalAttrs intel (import ./openssl-checks.nix old)
   );
 
   perl = buildPerl.overrideAttrs (old: {
