@@ -36,8 +36,19 @@ normally starts by running Bash from `unpack.nar.xz` to extract
    Of 1,685 files, three differ. A [small patch](libcxx-27.patch)
    restores the two constraints on comparator types and the version
    numbers in both stubs. Nix checks each subset against the recursive
-   hash of the original files. The stubs describe symbols for the
-   linker. The library implementation comes from the LLVM sources.
+   hash of the original files.
+
+## When to use the C++ stubs
+
+Stage 1 links programs to [the libc++ built from LLVM sources](../native/runtimes.sh).
+Keep that library on the search path while using the seed linker.
+LLD 21 can read the SDK 26.4 C++ stub. It rejects `arm64e.x1` in the
+27.0 stub even when the requested target is ordinary arm64.
+
+From stage 2, the Apple silicon build can use the 27.0 stub with
+ld64. The stub describes symbols for the linker. At run time dyld
+loads the system libc++. We [checked both linkers](../../docs/STATUS.md#linking-with-the-seed-runtimes)
+with the same C++ objects.
 
 ## What the SDK contains
 

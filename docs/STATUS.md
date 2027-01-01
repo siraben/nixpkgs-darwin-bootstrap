@@ -54,6 +54,12 @@ produced identical objects and signed executables for each target.
 The universal binaries also matched. Their SHA-256 was
 `b62f8bb7c4cb6ff1788ce67b129d13551bd139a6ab9c9924ef0777109d740fb4`.
 
+The two seed Clangs produced the same objects as these later compilers.
+We used the seed LLD instead of ld64 to link them. Both architectures
+and both seed runs produced the same signed universal binary, with SHA-256
+`e8e868bb8be2f27a44b6c7cca703c78fb1277e88e19f92fba90057e71462ea46`.
+Each slice returned 42 for the argument 7 and 30 for the argument 5.
+
 The Intel build passed the same CMake, libclang and static analysis
 checks as Arm. We also gave both versions of `hmaptool` a header
 in a directory with spaces in its name. Each compiler rejected the
@@ -83,9 +89,21 @@ library boundary and both destructors ran. We combined the Intel and
 Arm slices of each program and library. Both programs could load
 either library on both processors.
 
-Both Intel compilers passed with the SDK stubs and again with the
-seed libraries. In the second run, dyld reported that each slice
-loaded the corresponding seed-built libc++ and libunwind.
+### Linking with the seed runtimes
+
+We repeated the exception test with both seed Clangs and both seed
+linkers. The C bitcode archives and C++ objects matched across the two
+compilers and two fresh seed names. Each universal program could load
+either universal library. For both slices, dyld reported the matching
+seed-built libc++ and libunwind.
+
+To test the [C++ stubs](../nix/darwin-sdk/README.md#when-to-use-the-c-stubs)
+separately, we kept the objects and changed only the link inputs.
+Both copies of LLD 21 linked against the SDK 26.4 stub. Both rejected
+the `arm64e.x1` entry in SDK 27.0 before resolving the exception
+symbols. On Arm, the stage 2 and stage 4 copies of ld64 957.1 accepted
+that stub and produced identical programs and libraries for each
+architecture. LLD 23.1.7 also linked both targets successfully.
 
 ### Repeating the first Python build
 
