@@ -230,6 +230,32 @@ and the upstream tests took 2,584 s. The [full Clang build](STATUS.md#using-the-
 added 1,473 s with seven workers. This time includes clangd and
 clang-tidy. Other builds shared the machine during both measurements.
 
+### Checking GNU tar twice
+
+The [stage 4 build](../nix/darwin-stdenv/default.nix) checks GNU tar
+before installation and again after stripping the executable.
+`sparse05` creates a 19.5 GiB test file to check how tar lists a large
+sparse file. On this Mac the test skipped itself after creating the
+file in both runs. Free space on the store volume fell to 11 GiB during
+the second run and returned to 31 GiB when the file was removed.
+
+Exclude just that keyword and pass the build's worker count to Autotest.
+On Arm with two workers, all 205 previously passing tests still passed
+in both runs, including `sparse03` with its file larger than 8 GiB.
+The same 38 other tests skipped. The public GNU tar package keeps the
+upstream settings.
+
+| GNU tar 1.35 | Original | Two test workers without `sparse05` |
+| --- | ---: | ---: |
+| Build tree tests | 359 s | 163 s |
+| Installed tests | 337 s | 157 s |
+| Whole build | 1,001 s | 686 s |
+
+Both builds shared the machine with other jobs. The signed programs
+matched after accounting for their output paths, UUIDs and signatures.
+Both created the same ustar archive byte for byte and recovered its
+contents.
+
 ### Checking the SDK links
 
 The stage xclang SDK has 5,086 links. The Nixpkgs checks call

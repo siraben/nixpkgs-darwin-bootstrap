@@ -113,6 +113,15 @@ let
                   # The second OpenSSL keeps its documentation.
                   openssl_3_6 = previous.openssl_3_6.overrideAttrs (import ./openssl-checks.nix);
                 }
+                // upstream.lib.optionalAttrs stage4 {
+                  # sparse05 creates a 19.5 GiB file before it can check
+                  # for holes. Keep the other large-file tests.
+                  gnutar = previous.gnutar.overrideAttrs (old: {
+                    preCheck = (old.preCheck or "") + ''
+                      export TESTSUITEFLAGS="--keywords=!sparse05 --jobs=$NIX_BUILD_CORES"
+                    '';
+                  });
+                }
                 // upstream.lib.optionalAttrs (buildCompiler && intel) {
                   # Both rebuilds of ld64 replace a linker that signs Intel
                   # executables. Keep that default for configure probes.
