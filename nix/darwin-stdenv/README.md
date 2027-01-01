@@ -127,9 +127,10 @@ build_seed darwin-hello
 
 Each build includes its prerequisites. Stage xclang prepares the tools
 for the first rebuild of Clang. The temporary compiler used in stage 2
-needs only the X86 and AArch64 backends. Stage 3 restores the full set
-of LLVM targets. Stage 4 uses that compiler to rebuild the remaining
-tools. See the [complete list of steps](../../scripts/darwin-stdenv-stages.txt) and the
+needs only the X86 and AArch64 backends. Stage 3 builds the full set
+of LLVM targets and the extra Clang tools, including clangd and
+clang-tidy. Stage 4 uses that compiler to rebuild the remaining tools.
+See the [complete list of steps](../../scripts/darwin-stdenv-stages.txt) and the
 [verification record](../../docs/STATUS.md) for what has run.
 
 On Apple silicon, run `build_seed runtime-check` with

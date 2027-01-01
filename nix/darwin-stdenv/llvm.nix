@@ -22,7 +22,7 @@ let
   runtimePatches = [ ./compiler-rt-types.patch ] ++ lib.optional arm64 ../native/arm64-atomics.patch;
 
   # Both rebuilds are native. LLVM installs llvm-tblgen where Clang
-  # and LLD look for it. Clang builds the other two generators itself.
+  # and LLD look for it. Clang builds its own generators.
   # Drop the paths to the extra copies used for cross-compilation.
   isExternalGenerator =
     flag:
@@ -33,7 +33,16 @@ let
       "CLANG_TIDY_CONFUSABLE_CHARS_GEN"
     ];
 
-  # Only the temporary LLVM needs a smaller set of backends.
+  # The temporary compiler builds Darwin programs for the two hosts.
+  # Wait until the second build for clangd, clang-tidy and the other
+  # tools in clang-tools-extra.
+  component =
+    name: package:
+    if firstBuild && name == "libclang" then
+      package.override { enableClangToolsExtra = false; }
+    else
+      package;
+
   cmakeFlagsFor =
     name: flags:
     builtins.filter (flag: !isExternalGenerator flag) flags
@@ -46,7 +55,7 @@ let
   copy = builtins.replaceStrings [ "cp -r " ] [ "cp -r --preserve=timestamps " ];
   unpack =
     name: package:
-    package.overrideAttrs (old: {
+    (component name package).overrideAttrs (old: {
       src = source;
       cmakeFlags = cmakeFlagsFor name old.cmakeFlags;
       patches =
