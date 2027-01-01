@@ -607,6 +607,12 @@ def verify_store(graph, plan, checkpoint, *, installed=False):
         result["binaryCandidates"] = [
             item for source in sorted(sources) for item in binary_candidates(source)
         ]
+    if installed:
+        result["sdks"] = {
+            path: inspect_sdk(Path(path))
+            for path, (key, _) in paths.items()
+            if graph[key]["name"] in ("darwin-seed-apple-sdk-14.4", "apple-sdk-14.4")
+        }
     if installed and checkpoint in ("seed-stage2-check", "seed-darwin-check"):
         (root,) = roots
         result.update(inspect_rebuilt(graph, plan["experiment"], root, paths))
@@ -732,15 +738,40 @@ def check_target(path, roots):
     check(target in roots or not roots.isdisjoint(target.parents), f"outside the closure: {path}")
 
 
-def installed_files(roots):
+def installed_files(roots, *, inside=None):
     """Visit each file once, including helpers outside bin and lib."""
-    for root in sorted(roots):
+    trees = sorted(roots) if inside is None else [inside]
+    for root in trees:
         paths = root.rglob("*") if not root.is_symlink() and root.is_dir() else (root,)
         for path in paths:
             if path.is_symlink():
                 check_target(path, roots)
             elif path.is_file():
                 yield path
+
+
+def inspect_sdk(sdk):
+    """Check the prepared SDK separately from the tools it links to."""
+    roots = set(map(Path, requisites(sdk)))
+    metadata = {
+        ".swiftdoc": b"\xe2\x9c\xa8\x07",
+        ".bitstream": b"RMRK",
+        ".plist": b"bplist00",
+    }
+    counts = Counter()
+    for path in installed_files(roots, inside=sdk):
+        data = path.read_bytes()
+        marker = metadata.get(path.suffix)
+        if marker and data.startswith(marker):
+            counts[path.suffix] += 1
+        else:
+            # Headers use several encodings. Even an empty ar archive
+            # has a magic string, but it need not contain a zero byte.
+            archive = data.startswith((b"!<arch>\n", b"!<thin>\n"))
+            check(not archive and b"\0" not in data, f"unexpected binary in SDK: {path}")
+            counts["text"] += 1
+    check(counts["text"], f"no text files in SDK: {sdk}")
+    return dict(counts)
 
 
 def check_images(tools, arch, images):

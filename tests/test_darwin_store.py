@@ -22,6 +22,20 @@ def recipe(outputs, **inputs):
 
 
 class StoreTests(unittest.TestCase):
+    def test_sdk_metadata_requires_a_matching_header(self):
+        inspect = audit["inspect_sdk"]
+        with TemporaryDirectory() as directory:
+            sdk = Path(directory).resolve()
+            (sdk / "stdio.h").write_bytes(b"/* header */\n")
+            data = sdk / "notes.bitstream"
+            with patch.dict(inspect.__globals__, requisites=lambda path: {path}):
+                data.write_bytes(b"RMRK\0")
+                self.assertEqual(inspect(sdk), {"text": 1, ".bitstream": 1})
+                for contents in (b"!<arch>\n", audit["MH_MAGIC_64"] + b"\0"):
+                    data.write_bytes(contents)
+                    with self.assertRaisesRegex(ValueError, "unexpected binary in SDK"):
+                        inspect(sdk)
+
     def test_distinguish_install_names_from_imports_and_search_paths(self):
         headers = """Load command 0
           cmd LC_ID_DYLIB

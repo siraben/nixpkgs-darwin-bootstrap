@@ -233,6 +233,15 @@ the Mach-O signatures before the new `llvm-otool` reports architectures
 and linked libraries. The check also reads the object headers in every
 static archive.
 
+With `--verify-store` and `--installed`, `store.sdks` lists the prepared
+SDKs used up to the selected step. The audit follows each SDK's links
+within its own closure and reads every regular file, including files
+without execute permission. It rejects static archives. Files with a
+zero byte must have both the suffix and the header of Swift documentation,
+an optimization record or a binary property list. This check covers
+the [prepared trees](../darwin-sdk/README.md), after the build has
+removed compiled code from the Apple distribution.
+
 The audit runs the stage 1 program in a clean environment. Check
 `loadedStoreLibraries` for the two files dyld loaded from the store,
 libc++ and libunwind. Foundation also brings in Apple's system libraries.
