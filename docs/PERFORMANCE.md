@@ -175,6 +175,48 @@ ran one after another.
 | xcbuild | 138 s |
 | Preparing the Apple SDK | 208 s |
 
+### Preparing to rebuild Clang on Intel
+
+The Intel run resumed on 31 December with 43 of the 135 builds
+available. The other 92 took **3 h 4 min 44 s** through stage xclang.
+Of those builds, 36 repeated earlier work. The longest sequence of
+dependencies took 2 h 53 min. Three jobs account for most of it.
+
+| Job | Seconds |
+| --- | ---: |
+| OpenSSL 3.6.5 | 2,274 |
+| Python 3.13.18 | 969 |
+| CMake 4.1.6 | 4,813 |
+
+CMake alone took 43% of the elapsed time. The six workers building
+xcbuild then needed 625 s. Preparing the SDK took another 602 s.
+These builds ran under Rosetta alongside the Arm bootstrap.
+
+### Checking the SDK links
+
+The stage xclang SDK has 5,086 links. The Nixpkgs checks call
+`dirname` and `readlink` for each link, then `realpath` for a relative
+target. A second pass starts a shell and reads each link again to
+make absolute links inside the output relative. On Intel the two
+passes ran during a 556 s fixup phase.
+
+At `884da26` [one traversal](../nix/darwin-sdk/fix-links.sh) reads
+the paths and targets together. Only 77 targets contain a parent
+directory. Checking an installed SDK took about 1 s on Arm and 2 s
+under Rosetta. The table gives times for the **whole SDK build**.
+
+| Target | Original hooks | Batched checks only | Both operations together |
+| --- | ---: | ---: | ---: |
+| Intel | 601.90 s | 201.97 s | 99.65 s |
+| Arm | 208.06 s | 75.21 s | 87.52 s |
+
+Other jobs ran during these builds. On Arm the two faster versions
+finished in the opposite order from Intel. We chose the single pass
+because it avoids a shell per link on both machines. Both toolchains
+rejected test links with missing targets, cycles or destinations
+outside the store. On each architecture the only changed file in the
+SDK was the setup hook, which names its own output.
+
 ### Generating Ninja's parsers on Intel
 
 Ninja is the only Intel bootstrap package that asks for re2c. The

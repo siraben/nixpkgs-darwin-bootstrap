@@ -61,6 +61,13 @@ bytes, executable bits and link targets match.
 The [audit](../../scripts/audit-darwin-seed.py) checks this smaller tree,
 the normalized hook and the complete raw SDK against separate hashes.
 
+Later SDKs include links to other packages. For example, `usr/bin/xcrun`
+points to the program built from xcbuild. [Check the links](fix-links.sh)
+after installation. A target inside the SDK can use a relative path.
+A target elsewhere in the store must keep its package reference. Check
+the whole chain so a missing `Versions/Current` breaks the build.
+Reading each name and target together [saves thousands of processes](../../docs/PERFORMANCE.md#checking-the-sdk-links).
+
 ## Check the graph
 
 From a checkout with the locked Nixpkgs sources available, run
