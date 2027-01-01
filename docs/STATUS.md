@@ -4,6 +4,28 @@ Start with the [shell timings](PERFORMANCE.md#signed-builds-on-31-december-2026)
 or follow the [Darwin build order](../nix/darwin-stdenv/README.md).
 The [archive](HISTORY.md) covers runs through November.
 
+## 1 January 2027
+
+### Which linker does Clang describe?
+
+On Arm the seed Clang and LLD built Clang 23.1.7 successfully. The
+new driver then failed to compile the Arm builtins for compiler-rt.
+Clang records a linker version at configure time and uses it by
+default, even with `-c`. The build log showed `Host linker version: 64.`
+and the driver rejected `-mlinker-version=64.`.
+
+At `51d9115` the [temporary Clang](../nix/darwin-stdenv/llvm.nix)
+asks the newly built Apple linker for its version. The seed linker
+still links Clang. The new driver and its Nixpkgs wrapper compiled
+with their defaults. We compared the new driver with the earlier
+one given the linker's reported version, `-mlinker-version=956.6`.
+
+We compiled a C program for Intel and Arm, linked the two objects
+with ld64 and combined the signed programs with `llvm-lipo`. Both
+slices returned 42 for input 7 and 30 for input 5. Splitting the
+file recovered the original bytes. The objects, executables and
+universal binary matched the build with the explicit version.
+
 ## 31 December 2026
 
 ### Moving the shell compiler
