@@ -1,10 +1,9 @@
-# Darwin bootstrap work remaining
+# Darwin bootstrap notes
 
-[Verified checkpoints](docs/STATUS.md) and [the trust policy](scripts/trust-policy.tsv)
-describe the current boundaries.
-
-- Verify both [Darwin handoffs](nix/darwin-stdenv/README.md) from hex0
-  through the final Nixpkgs compiler and the unmodified GNU Hello recipe.
+Both [Darwin handoffs](docs/STATUS.md#gnu-hello-with-both-final-compilers)
+reached the final Nixpkgs compiler and the unmodified GNU Hello recipe.
+See [what remains trusted](README.md#what-remains-trusted) and
+[how to reproduce the build](nix/darwin-stdenv/README.md).
 
 ## Historical notes
 

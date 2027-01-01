@@ -6,6 +6,30 @@ The [archive](HISTORY.md) covers runs through November.
 
 ## 1 January 2027
 
+### GNU Hello with both final compilers
+
+Both targets passed all 11 [Darwin steps](../scripts/darwin-stdenv-stages.txt)
+on an M1 Pro. We started with the same Intel hex0, used Rosetta for
+Intel executables and reused completed steps between runs. Nixpkgs
+used the [unpacker and tools](../nix/native/bootstrap-files.nix)
+from the seed. Neither remains in the final stdenv.
+
+| Target | Revision | Final Clang | Store paths in stdenv | Signed programs and libraries |
+| --- | --- | --- | ---: | ---: |
+| Intel | `e075225` | 21.1.8 | 72 | 377 |
+| Arm | `b8fcd92` | 23.1.7 | 74 | 386 |
+
+Each stdenv built a [C++ program](../scripts/check-darwin-closure.sh)
+with host executables blocked. It linked a C bitcode archive, caught
+an exception and printed 42. Each [Objective-C++ test](../nix/darwin-stdenv/check.nix)
+loaded Foundation and recorded one call to `main`.
+
+The final compilers built the unmodified GNU Hello 2.12.3 recipe.
+Both programs printed `Hello, world!` with an empty search path. Each
+loaded just two libraries from the store, `libiconv.2.dylib` and
+`libcharset.1.dylib`. To repeat these checks, follow the
+[handoff instructions](../nix/darwin-stdenv/README.md#verifying-every-timed-step).
+
 ### Using the full Intel compiler
 
 At `e075225` the stage 4 audit checked 386 outputs from 347 local

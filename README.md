@@ -6,16 +6,21 @@ reproduces itself. Give it the listing for hex1 and the next assembler
 can use labels. Each step adds enough machinery to build the next.
 
 This repository follows [live-bootstrap](https://github.com/fosslinux/live-bootstrap)
-and Nixpkgs' minimal bootstrap on macOS. The Intel build works on Apple
-silicon under Rosetta. A separate native arm64 build reaches a self-hosted
-M2-Planet and a tool used by Nixpkgs' compiler wrapper.
+and Nixpkgs' minimal bootstrap on macOS. Starting from a 4,096-byte
+Intel hex0, we built the unpacker and tools that Nixpkgs uses to
+start its Darwin build. The resulting Intel and Arm compilers built the
+[ordinary GNU Hello package](docs/STATUS.md#gnu-hello-with-both-final-compilers).
+
+On Apple silicon, Rosetta runs the early Intel programs. The first
+Clang generates Arm code to build a native compiler and tools.
+A separate path starts with an Arm hex0 and reaches M2-Planet.
 
 | Build | Starting point | Endpoint |
 | --- | --- | --- |
 | [Shell](build.sh) | 4,096-byte Intel hex0 | GCC 10.5.0 C compiler and core libgcc |
 | [Nix before stdenv](nix/stage0) | The same Intel seed | GCC 4.6.4 C and C++, Make, Bash, Coreutils, text and archive tools |
 | [Nix with Nixpkgs](nix/packages.nix) | The Intel stages above | GCC 10, GCC 16.2.0, a rebuild with GCC 16 and a GNU Hello comparison |
-| [Darwin stdenv](nix/darwin-stdenv) | The independent Intel stages and Apple SDK inputs | Intel and Arm Clang payloads for the pinned Nixpkgs stages |
+| [Darwin stdenv](nix/darwin-stdenv) | The independent Intel stages and Apple SDK inputs | Final Nixpkgs compilers and GNU Hello for Intel and Arm |
 | [Native Apple silicon](nix/stage0/aarch64) | 34,656-byte arm64 hex0 | M2-Planet and `expand-response-params` |
 
 See the [verification log](docs/STATUS.md) for the revisions that passed
@@ -170,11 +175,10 @@ and match the [verified hash](docs/STATUS.md#rebuilding-gcc-16-with-itself).
 The default Nixpkgs GCC has its own baseline because its wrapper and
 flags differ. The flake default is the second compiler, `gcc-latest-strict`.
 
-### Experiment with a seed-built stdenv
+### Build a Nixpkgs package with the seed-built stdenv
 
-[The Darwin experiment](nix/darwin-stdenv/README.md) supplies both
-bootstrap files to Nixpkgs. First TinyCC builds an assembler and linker
-for the assembly emitted by GCC. GCC then builds the C++ tools needed
+[The Darwin build](nix/darwin-stdenv/README.md) uses TinyCC to build
+an assembler and linker for GCC's output. GCC builds the C++ tools needed
 to compile Clang and LLD. This first Clang can generate either Intel
 or Arm code. For Apple silicon it builds a native Clang, LLD, Bash and
 GNU tools. Each payload has its own compiler-rt, libc++ and libunwind.
@@ -188,18 +192,30 @@ scripts/inspect-darwin-stdenv.py
 scripts/inspect-darwin-stdenv.py --system aarch64-darwin
 ```
 
-The flake also exposes the [final package set](nix/darwin-stdenv/README.md#using-the-final-package-set)
-as `lib.darwinPackages`. For example, inspect the plan for GNU Hello
-on Apple silicon with the replacement bootstrap.
+Opt in with [`lib.darwinPackages`](nix/darwin-stdenv/README.md#using-the-final-package-set).
+Choose `aarch64-darwin` for Apple silicon or `x86_64-darwin` for Intel.
+To see how much work remains, ask Nix for a dry run.
 
 ```sh
+system=aarch64-darwin
 scripts/nix-bootstrap.sh --dry-run --offline --option substitute false \
-    .#lib.darwinPackages.aarch64-darwin.hello
+    --option allow-import-from-derivation false ".#lib.darwinPackages.$system.hello"
+```
+
+The first build includes several compilers. See the
+[timings](docs/PERFORMANCE.md) before starting.
+
+```sh
+log=$(mktemp -d)
+scripts/guard-build.py --report "$log/guard.tsv" -- \
+    scripts/nix-bootstrap.sh --out-link "$log/hello" --option substitute false \
+    --option allow-import-from-derivation false ".#lib.darwinPackages.$system.hello"
+"$log/hello/bin/hello"
 ```
 
 ## What remains trusted
 
-* Both paths depend on the machine, macOS kernel, dyld and system
+* All paths depend on the machine, macOS kernel, dyld and system
   libraries. Intel programs need Rosetta on Apple silicon.
 * The shell build and independent Intel Nix graph use Apple's shell
   and [selected utilities](nix/stage0/host-tools.nix). Archive extraction,
@@ -208,8 +224,10 @@ scripts/nix-bootstrap.sh --dry-run --offline --option substitute false \
 * The default Nixpkgs build uses its stdenv, SDK and binary utilities.
   The [wrapper experiment](nix/darwin-stage0.nix) exercises seed-built
   inputs in Nixpkgs' first compiler environment. Clang still compiles
-  its test program. The separate Darwin stdenv experiment keeps Apple
-  headers and link stubs, including the SDK's target ABI declarations.
+  its test program. The seed-built Darwin stdenv keeps Apple headers
+  and link stubs, including the SDK's target ABI declarations.
+  [Individual packages](docs/STATUS.md#which-packages-use-the-new-bootstrap)
+  can still request their own binary inputs.
 * The [review policy](scripts/trust-policy.tsv) separates source
   translation from platform services. [The static audit](scripts/audit-bootstrap.sh)
   checks inputs and derivations. It cannot establish which program
