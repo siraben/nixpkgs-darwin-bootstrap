@@ -202,10 +202,17 @@ stop_progress() {
 # A plain .drv path keeps a recipe alive. The ^* below requests its
 # outputs only when their turn comes.
 roots=$(mktemp -d "$LOGDIR/roots.XXXXXXXX")
+active_drv=
 cleanup() {
     stop_progress
     benchmark_stop_monitor
-    if [ "$NIX_KEEP_INPUTS" = 0 ]; then rm -r "$roots"; fi
+    if [ "$NIX_KEEP_INPUTS" = 0 ]; then
+        rm -r "$roots"
+    elif [ -n "$active_drv" ]; then
+        # A failed or interrupted stage can leave hours of completed
+        # prerequisites. Keep only the outputs Nix has registered.
+        keep_inputs "inputs-$index" "$active_drv"
+    fi
 }
 trap cleanup EXIT
 trap 'exit 130' HUP INT TERM
@@ -300,6 +307,7 @@ while read -r stage drv; do
     fi
     report_progress &
     reporter=$!
+    active_drv=$drv
     rc=0
     start_ns="$(date +%s%N)"
     "$@" >> "$log" 2>&1 || rc=$?
@@ -353,6 +361,7 @@ EOF
         tail -n 80 "$log" >&2 || true
         exit "$rc"
     fi
+    active_drv=
     if [ "$NIX_KEEP_INPUTS" = 1 ]; then keep_inputs "inputs-$index" "$drv"; fi
 done < "$LOGDIR/plan.tsv"
 

@@ -44,8 +44,10 @@ blocks with `du`. It can change even for identical contents.
 For a store audit, set `NIX_KEEP_INPUTS=1`. Keeping a recipe alone can
 still let Nix collect a tool used only at build time. For example, GCC
 can run after yacc has gone. The timer keeps available inputs at startup
-and adds new outputs after each successful stage, outside its individual
-timing. This takes extra disk space. Remove the directory named by
+and adds new outputs after each stage, outside its individual timing.
+If a stage fails or you interrupt the timer, it keeps the prerequisites
+Nix finished building. A retry can reuse those packages. This takes
+extra disk space. Remove the directory named by
 `input_roots` in `hardware.txt` after the audit. By default the timer
 removes its links on exit.
 
