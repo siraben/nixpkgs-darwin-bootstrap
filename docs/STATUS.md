@@ -65,6 +65,12 @@ at this stage. The scripts `egrep`, `fgrep`, `config.guess` and
 The Objective-C++ program printed 42. The rebuilt `llvm-profdata`
 counted one call to `main` and dyld loaded no libraries from the store.
 
+In the same closure we counted 51 distinct imports, including weak
+imports and reexports. The Objective-C++ test added Foundation. All
+42 store libraries resolved inside the closure. The other ten were
+system libraries. Reading the Mach-O load commands directly gave the
+same imports and two search paths as `llvm-otool -lv`.
+
 ### Reading the prepared sources
 
 The [source inventory](../nix/darwin-stdenv/README.md#what-binary-data-comes-with-the-sources)

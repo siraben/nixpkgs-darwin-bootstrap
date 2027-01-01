@@ -748,9 +748,44 @@ def check_images(tools, arch, images):
     for program in ("llvm-otool", "llvm-profdata"):
         check((tools / program).resolve(strict=True) in images, f"unchecked tool: {program}")
     subprocess.run(["/usr/bin/codesign", "--verify", "--strict", *images], check=True)
-    headers = subprocess.check_output([tools / "llvm-otool", "-hv", *images], text=True)
+    headers = subprocess.check_output([tools / "llvm-otool", "-lv", *images], text=True)
     cpus = re.findall(r"^MH_MAGIC_64\s+(\S+)", headers, re.MULTILINE)
     check(cpus == [arch] * len(images), f"expected one {arch} image per file")
+    return headers
+
+
+def check_load_paths(headers, roots):
+    """Check the paths dyld can follow, including weak imports and reexports."""
+    libraries = set()
+    run_paths = set()
+    for block in re.split(r"^Load command \d+\n", headers, flags=re.MULTILINE)[1:]:
+        command = block.partition("\n")[0].strip().removeprefix("cmd ")
+        check(command != "LC_DYLD_ENVIRONMENT", "embedded dyld environment")
+        # LC_ID_DYLIB gives a library its own name. A plug-in can have
+        # a short name like "tee" without importing a relative path.
+        library = command.endswith("_DYLIB") and command != "LC_ID_DYLIB"
+        if not library and command not in ("LC_RPATH", "LC_LOAD_DYLINKER"):
+            continue
+        match = re.search(r"^\s*(?:name|path) (.+) \(offset \d+\)$", block, re.MULTILINE)
+        check(match, f"cannot read path in {command}")
+        name = match[1]
+        if command == "LC_LOAD_DYLINKER":
+            check(name == "/usr/lib/dyld", f"unexpected dynamic linker: {name}")
+            continue
+        if library:
+            libraries.add(name)
+            if name.startswith(("/usr/lib/", "/System/Library/Frameworks/")):
+                check(".." not in Path(name).parts, f"invalid system library: {name}")
+                continue
+        else:
+            run_paths.add(name)
+            if name == "@executable_path/../lib":
+                continue
+        path = Path(name)
+        check(path.is_relative_to(STORE), f"unexpected {command}: {name}")
+        check_target(path, roots)
+    check(libraries, "no library imports found")
+    return {"libraries": sorted(libraries), "runPaths": sorted(run_paths)}
 
 
 def inspect_toolchain(stdenv, tools, arch, answer):
@@ -776,8 +811,13 @@ def inspect_toolchain(stdenv, tools, arch, answer):
             images.append(path)
         else:
             check(b"\0" not in header, f"unexpected binary: {path}")
-    check_images(tools, arch, [answer, *images])
-    return {"storePaths": len(roots), "signedImages": len(images), "hostInterpreters": host}
+    headers = check_images(tools, arch, [answer, *images])
+    return {
+        "storePaths": len(roots),
+        "signedImages": len(images),
+        "hostInterpreters": host,
+        **check_load_paths(headers, roots),
+    }
 
 
 def inspect_installed(bundle, answer):

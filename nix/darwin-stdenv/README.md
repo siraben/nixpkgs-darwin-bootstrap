@@ -254,6 +254,15 @@ closure. `hostInterpreters` lists scripts with an interpreter outside
 the store. A script can name `/bin/sh` even if a build always invokes
 it through the packaged Bash.
 
+Read `libraries` and `runPaths` for the names recorded in the Mach-O
+load commands, including those of the test program. The audit follows
+ordinary, weak and reexported imports. Each must name a library in the
+closure, in `/usr/lib` or in a system framework. A library's own install
+name can be relative. The only relative search path accepted here is
+`@executable_path/../lib`. The audit also rejects an embedded dyld
+environment or a dynamic linker other than `/usr/lib/dyld`. Running
+the test program separately checks what dyld actually loads.
+
 To check GNU Hello itself, select `seed-stage1-hello` or
 `seed-darwin-hello` with the same options. The audit finds libiconv
 in the build plan, checks that the installed closure contains just

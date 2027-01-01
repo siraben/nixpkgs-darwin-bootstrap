@@ -22,6 +22,27 @@ def recipe(outputs, **inputs):
 
 
 class StoreTests(unittest.TestCase):
+    def test_distinguish_install_names_from_imports_and_search_paths(self):
+        headers = """Load command 0
+          cmd LC_ID_DYLIB
+         name tee (offset 24)
+Load command 1
+          cmd LC_LOAD_WEAK_DYLIB
+         name /usr/lib/libc++.1.dylib (offset 24)
+Load command 2
+          cmd LC_RPATH
+         path @executable_path/../lib (offset 12)
+"""
+        inspect = audit["check_load_paths"]
+        self.assertEqual(inspect(headers, set())["libraries"], ["/usr/lib/libc++.1.dylib"])
+        for changed in (
+            headers.replace("LC_ID_DYLIB", "LC_REEXPORT_DYLIB"),
+            headers.replace("/usr/lib/", "/usr/local/lib/"),
+            headers.replace("@executable_path/../lib", "/opt/lib"),
+        ):
+            with self.assertRaisesRegex(ValueError, "unexpected LC_"):
+                inspect(changed, set())
+
     def test_review_executable_data_once_without_following_links(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)
