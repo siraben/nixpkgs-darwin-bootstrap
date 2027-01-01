@@ -6,6 +6,47 @@ The [archive](HISTORY.md) covers runs through November.
 
 ## 1 January 2027
 
+### Building GNU Hello with the final Arm stdenv
+
+At `2d112f4` all 11 [handoff steps](../scripts/darwin-stdenv-stages.txt)
+passed on Apple silicon. Nixpkgs took both bootstrap files from the
+Intel hex0 chain. Its final stdenv had 74 store paths. None led back
+to the bootstrap tools. All 386 Mach-O programs and libraries had
+valid signatures. Reading their load commands directly confirmed
+the 44 store libraries, nine system imports and two search paths
+reported by the rebuilt `llvm-otool`.
+
+The [restricted compiler check](../scripts/check-darwin-closure.sh)
+linked a C bitcode archive with a C++ program that caught an exception
+and printed 42. The [Objective-C++ client](../nix/darwin-stdenv/check.nix)
+loaded Foundation and recorded one call to `main`. A separate flake
+used the [same package set](../nix/darwin-stdenv/README.md#reusing-a-timed-compiler)
+to build a signed C++17 program with no store references.
+
+The ordinary GNU Hello 2.12.3 recipe passed its build and installation
+checks. With an empty search path it printed `Hello, world!`. Its only
+other store path supplied Darwin's `libiconv.2.dylib` and
+`libcharset.1.dylib`. The [change to the tar tests](PERFORMANCE.md#checking-gnu-tar-twice)
+changed the stdenv path. Both the compiler test and Hello kept the same
+Nix archive hashes.
+
+#### Does Hello need a host shell?
+
+Of the installed scripts, 22 in gettext, xz and bzip2 named `/bin/sh`.
+Gettext's `spit` asked `/usr/bin/env` for Python. We replayed Hello's
+builder in a temporary directory outside Nix. We denied reads of all
+23 scripts, `/bin` and `/usr/bin`, and checked the denials before unpacking.
+Only programs from the stdenv or the working directory could run.
+The other readable store inputs were the tarball, the version check
+hook and two Nixpkgs builder scripts.
+
+Five tests passed in each build. We exercised the [two skipped cases](#building-gnu-hello-with-both-seed-compilers)
+separately. Both programs printed the 444-byte greeting and failed
+with a write error on a read-only output descriptor. The two signed
+executables differed only in the UUID and the hash of the first page
+that contains it. This checks which tools Hello needs. Other packages
+can still use the host shell permitted by Nixpkgs.
+
 ### Building GCC with Apple's developer tools blocked
 
 With the Command Line Tools installed, we checked read and execute
@@ -702,8 +743,8 @@ These checks ran separately while the recipes were changing.
   `cdc332b1788d699f22bdd8a54637c3ceb7285682d40ea152424a40d5400c38a8`.
 * **Nixpkgs.** Both [compiler wrapper tests](../nix/darwin-stage0.nix)
   passed with the seed-built response-file helper. Nixpkgs supplied
-  Clang, the SDK and the Darwin bootstrap tools. Replacing the full
-  binary bundle remains open.
+  Clang, the SDK and the Darwin bootstrap tools. See the later
+  [build with both files replaced](#building-gnu-hello-with-the-final-arm-stdenv).
 * **Later GCC releases.** Individual builds reached GCC 10 and GCC 16.2.0.
   The [self-build and GNU Hello comparison](#rebuilding-gcc-16-with-itself)
   followed on 31 December.
