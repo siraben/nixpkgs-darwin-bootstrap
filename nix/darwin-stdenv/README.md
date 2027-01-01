@@ -319,13 +319,32 @@ if [ -s "$logdir/fetcher-inputs" ]; then
         --option substitute false --option allow-import-from-derivation false \
         < "$logdir/fetcher-inputs"
 fi
-scripts/inspect-darwin-stdenv.py --system "$system" --timing "$logdir" \
-    --verify-store seed-darwin-hello --installed --final
+scripts/guard-build.py --report "$logdir/plan-guard.tsv" -- \
+    scripts/inspect-darwin-stdenv.py --system "$system" --timing "$logdir" \
+    --verify-store plan --installed --final > "$logdir/verified.json"
 ```
 
-The last check verifies the tarball and the local builds. If
-`sourceBuildsToCheck` still names the Hello archive, the store records
-a different fetcher. The offline build never asked curl to fetch it.
+### Verifying every timed step
+
+The last command follows all the steps in `plan.tsv`. For example,
+the final compiler can build Hello without using the Hello built in
+stage 1. Selecting just `seed-darwin-hello` would miss that first program.
+`--verify-store plan` checks each shared store path once and keeps the
+curl recipe for the shared archive. If `sourceBuildsToCheck` still
+names that archive, Nix recorded a different fetcher. Building curl
+offline does not fetch the file again.
+
+With the [11-step plan](../../scripts/darwin-stdenv-stages.txt),
+`--installed` runs three compiler tests and two copies of Hello. The
+stage 1 test uses the tools in the original payload. Read its result
+under `installed` and the other four under `store.clients`. Use
+`stages.tsv` to see which builds completed during this run and
+`cache.tsv` to see which outputs were already present at the start.
+
+```sh
+jq '.installed.stage1Program, (.store.clients | map_values(.program)), .final' \
+    "$logdir/verified.json"
+```
 
 ## Leaving the bootstrap tools behind
 

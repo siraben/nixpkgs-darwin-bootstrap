@@ -102,6 +102,10 @@ Load command 2
             list(store_outputs(graph, downloads, downloads_only=True)), ["/nix/store/hello.tar.gz"]
         )
         self.assertIn("/nix/store/headers", store_outputs(graph, {"later"}))
+        # The recipe that needs curl must survive either store hash order.
+        graph["other"] = graph.pop("early")
+        paths = store_outputs(graph, {"later", "other"})
+        self.assertEqual(paths["/nix/store/hello.tar.gz"][0], "later")
 
     def test_prepared_sources_need_a_builder_and_a_fixed_hash(self):
         graph = {
@@ -126,21 +130,35 @@ Load command 2
         self.assertEqual(build("stock", "1"), build("seed", "1"))
         self.assertNotEqual(build("stock", "1"), build("seed", ""))
 
-    def test_timed_client_must_use_the_selected_stdenv(self):
-        plan = {
-            "experiment": [{"name": "stdenv-darwin", "drvPath": "final"}],
-            "selected": {},
-            "checkpoints": {"seed-darwin-hello": "hello", "other": "unrelated"},
-        }
+    def test_each_timed_client_must_use_the_selected_stdenv(self):
         timed = audit["timed_inputs"]
-        client = {"hello": recipe({"out": "hello"}, final=["out"])}
-        with patch.dict(timed.__globals__, derivations=lambda root: client):
-            self.assertEqual(timed({}, plan, "seed-darwin-hello"), (client, {"hello"}))
-            client["hello"] = recipe({"out": "hello"}, stock=["out"])
-            with self.assertRaisesRegex(ValueError, "bypasses"):
-                timed({}, plan, "seed-darwin-hello")
+        with self.assertRaisesRegex(ValueError, "--timing"):
+            timed({}, {"checkpoints": {}}, "plan")
+        plan = {
+            "selected": {},
+            "experiment": [{"name": "stdenv-darwin", "drvPath": "final"}],
+            "checkpoints": {
+                "seed-darwin-stdenv": "final",
+                "seed-darwin-check": "test",
+                "seed-darwin-hello": "hello",
+            },
+        }
+        env = {"final": recipe({"out": "cc", "dev": "headers"})}
+        clients = {name: recipe({"out": name}, final=["out"]) for name in ("test", "hello")}
+        with patch.dict(timed.__globals__, derivations=lambda *args: {k: clients[k] for k in args}):
+            _, roots = timed(env, plan, "seed-darwin-hello")
+            self.assertEqual(roots, {"hello"})
+            graph, roots = timed(env, plan, "plan")
+            self.assertEqual(roots, {"final", "test", "hello"})
+            paths = store_outputs(graph, roots)
+            self.assertEqual({Path(p).name for p in paths}, {"cc", "headers", "test", "hello"})
+            clients["test"] = recipe({"out": "test"}, stock=["out"])
+            for choice in ("seed-darwin-check", "plan"):
+                with self.assertRaisesRegex(ValueError, "seed-darwin-check bypasses"):
+                    timed(env, plan, choice)
+        plan["checkpoints"]["other"] = "unrelated"
         with self.assertRaisesRegex(ValueError, "outside"):
-            timed({}, plan, "other")
+            timed(env, plan, "other")
 
     def test_follow_only_requested_outputs(self):
         graph = {

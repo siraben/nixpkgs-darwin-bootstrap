@@ -95,6 +95,8 @@ scripts/inspect-darwin-stdenv.py --system "$system" --timing "$logdir" \
 Matching the plan identifies the build. The store and installed checks
 verify its outputs. Read `stages.tsv` and `workload-quality.txt` separately
 to tell which stages finished and how much other work ran alongside them.
+After all 11 steps, [build the inputs to Hello's downloader](../nix/darwin-stdenv/README.md#checking-hellos-downloader-after-a-cache-hit)
+and use `--verify-store plan` to check the whole run.
 
 ### Intel from hex0 to the first Nixpkgs compiler test
 

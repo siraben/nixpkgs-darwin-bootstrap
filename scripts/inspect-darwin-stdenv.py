@@ -432,7 +432,8 @@ def file_hash(path):
 
 def store_outputs(graph, roots, *, downloads_only=False):
     """Follow each build input down to the requested output, such as lib or dev."""
-    wanted = {(key, "out") for key in roots}
+    # The timer builds every output of each selected step with drv^*.
+    wanted = {(key, name) for key in roots for name in graph[key]["outputs"]}
     if not downloads_only:
         builds = set().union(*(closure(graph, root) for root in roots))
         wanted.update(requested_inputs(graph, builds))
@@ -445,10 +446,13 @@ def store_outputs(graph, roots, *, downloads_only=False):
         if "hash" not in output:
             check(str(STORE / output["path"]) == path, f"unexpected output path for {key}^{name}")
         if path in paths:
-            # Different stages can unpack the same fixed source with different tools.
             check(
                 "hash" in output and paths[path][1] == output, f"conflicting producers for {path}"
             )
+            # Both Hello recipes fetch the same archive. Keep the recipe
+            # that needs curl so a cache hit cannot hide an untested fetcher.
+            if not inputs(drv):
+                continue
         paths[path] = key, output
     return paths
 
@@ -491,12 +495,13 @@ def checkpoint_roots(graph, plan, checkpoint):
     raise ValueError(f"unknown checkpoint {checkpoint!r}. Use --timing for a named build step")
 
 
-def timed_inputs(graph, plan, name):
+def timed_inputs(graph, plan, checkpoint):
     """The timing plan has already been matched against the flake."""
-    drv = plan["checkpoints"][name]
-    root = Path(drv).name
+    steps = plan["checkpoints"]
+    names = steps if checkpoint == "plan" else [checkpoint]
+    check(names, "use --timing with --verify-store plan")
+    roots = {name: Path(steps[name]).name for name in names}
     # Test programs consume a stdenv. They are absent from its inputs.
-    # Check the edge to the right compiler before following their own graph.
     clients = {
         "seed-stage1-check": "stage1",
         "seed-stage1-hello": "stage1",
@@ -504,13 +509,16 @@ def timed_inputs(graph, plan, name):
         "seed-darwin-check": "final",
         "seed-darwin-hello": "final",
     }
-    if name in clients:
+    for name, root in roots.items():
+        if name not in clients:
+            check(root in graph, f"{name} is outside the Darwin bootstrap")
+    tests = [name for name in names if name in clients]
+    if tests:
+        graph = graph | derivations(*(steps[name] for name in tests))
+    for name in tests:
         expected = checkpoint_roots(graph, plan, clients[name])
-        graph = derivations(drv)
-        check(expected <= inputs(graph[root]), f"{name} bypasses its Darwin stdenv")
-    else:
-        check(root in graph, f"{name} is outside the Darwin bootstrap")
-    return graph, {root}
+        check(expected <= inputs(graph[roots[name]]), f"{name} bypasses its Darwin stdenv")
+    return graph, set(roots.values())
 
 
 def link_input(header):
@@ -553,7 +561,7 @@ def verify_store(graph, plan, checkpoint, *, installed=False):
         clients = [p for p in plan.get("checkpoints", {}).values() if Path(p).name not in graph]
         if clients:
             graph = graph | derivations(*clients)
-    if checkpoint in plan.get("checkpoints", {}):
+    if checkpoint == "plan" or checkpoint in plan.get("checkpoints", {}):
         graph, roots = timed_inputs(graph, plan, checkpoint)
     else:
         roots = checkpoint_roots(graph, plan, checkpoint)
@@ -628,12 +636,19 @@ def verify_store(graph, plan, checkpoint, *, installed=False):
             for path, (key, _) in paths.items()
             if graph[key]["name"] in ("darwin-seed-apple-sdk-14.4", "apple-sdk-14.4")
         }
-    if installed and checkpoint in ("seed-stage2-check", "seed-darwin-check"):
-        (root,) = roots
-        result.update(inspect_rebuilt(graph, plan["experiment"], root, paths))
-    if installed and checkpoint in ("seed-stage1-hello", "seed-darwin-hello"):
-        (root,) = roots
-        result.update(inspect_hello(graph, plan["experiment"], root, checkpoint))
+        clients = {}
+        for name, drv in plan["checkpoints"].items():
+            if checkpoint not in ("plan", name):
+                continue
+            root = Path(drv).name
+            if name in ("seed-stage2-check", "seed-darwin-check"):
+                clients[name] = inspect_rebuilt(graph, plan["experiment"], root, paths)
+            elif name in ("seed-stage1-hello", "seed-darwin-hello"):
+                clients[name] = inspect_hello(graph, plan["experiment"], root, name)
+        if checkpoint == "plan":
+            result["clients"] = clients
+        else:
+            result.update(clients.get(checkpoint, {}))
     return result
 
 
@@ -951,7 +966,7 @@ if __name__ == "__main__":
         "--verify-store",
         metavar="STEP",
         help="verify inputs for downloads, prepared, llvm, bundle, stage1, stage-xclang, "
-        "stage2, stage3, stage4, final or a step from --timing",
+        "stage2, stage3, stage4, final, one step from --timing or 'plan' for all timed steps",
     )
     parser.add_argument(
         "--installed",
