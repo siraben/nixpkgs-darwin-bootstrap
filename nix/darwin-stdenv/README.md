@@ -176,13 +176,17 @@ remain in the installed stdenv. That smaller set must exclude the
 bootstrap tools.
 
 The [same program](check.nix) exercises the stage 1, stage 2 and
-final compilers. An archive holds two objects. A C function uses
-CoreFoundation to return 40. An Objective-C category gives Foundation's
-`NSNumber` a method that adds two. Only the first object has
-a symbol the client requests. The linker needs `-ObjC` to find the
-category. An Objective-C++ block calls its method and the client
-prints 42 through `std::cout`. Stage 1 uses the seed libc++. Stage 2
-and the final environment use the system libc++ named by the Apple stub.
+final compilers. Clang compiles a C function to LLVM bitcode with
+`-flto`. The function calls CoreFoundation to return 40. A native
+Objective-C object defines a category on Foundation's `NSNumber`.
+Its method adds two. Both objects go into one archive.
+
+The client requests the C function by name, so the linker must turn
+its bitcode into machine code. No symbol requests the category.
+The linker needs `-ObjC` to find it. An Objective-C++ block calls
+the method and the client prints 42 through `std::cout`. Stage 1 uses
+the seed libc++. Stage 2 and the final environment use the system
+libc++ named by the Apple stub.
 
 Darwin records the provider of each imported symbol. The runtime test
 uses `llvm-nm -m` to check that libc++ calls `__Unwind_RaiseException`

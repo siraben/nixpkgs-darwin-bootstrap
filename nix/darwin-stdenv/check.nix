@@ -35,7 +35,9 @@ stdenv.mkDerivation {
     #include <CoreFoundation/CoreFoundation.h>
     int initial_value(void) { return CFBooleanGetValue(kCFBooleanTrue) ? 40 : 0; }
     EOF_C
-    printf '%s\n' '-c "framework call.c" -o answer.o' > args
+    # Put LLVM bitcode and a native Objective-C object in one archive.
+    # The archiver must index both and the linker must compile the bitcode.
+    printf '%s\n' '-flto -c "framework call.c" -o answer.o' > args
     "$CC" @args
     # No undefined symbol asks the linker to load a category. -ObjC
     # must find it in the archive and keep it through dead stripping.
