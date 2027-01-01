@@ -354,6 +354,13 @@ jq '.installed.stage1Program, (.store.clients | map_values(.program)), .final' \
     "$logdir/verified.json"
 ```
 
+Signing covers programs and shared libraries. Static libraries need
+a different check. For each archive, compare the member list with
+the Mach-O object headers. Only the symbol index may lack a header.
+The report counts archive members in `objects` and standalone files
+such as `crt1.o` in `looseObjects`. It also lists
+[gettext's Java probe](../../docs/STATUS.md#what-else-can-the-linker-read).
+
 To test the downloader itself, ask Nix to repeat the final fetch.
 This step needs network access. Nix compares the downloaded bytes
 with the pinned hash and the existing archive. Keep the log because

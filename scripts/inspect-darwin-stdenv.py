@@ -17,6 +17,8 @@ ROOT = Path(__file__).resolve().parents[1]
 STORE = Path("/nix/store")
 MH_MAGIC_64 = (0xFEEDFACF).to_bytes(4, "little")
 AR_MAGIC = b"!<arch>\n"
+# gettext-1.0/gettext-tools/gnulib-lib/javaversion.class
+GETTEXT_JAVA_VERSION = "sha256-K+4msLdhpSpBimSI2Uvor4JKMKP4f1DLjTX0t6VKE6Y="
 
 
 def nix(*args):
@@ -725,6 +727,14 @@ def verify_signatures(images):
     subprocess.run(["/usr/bin/codesign", "--verify", "--strict", *images], check=True)
 
 
+def check_objects(file, headers, arch, count):
+    objects = [line.split() for line in headers.splitlines() if line.startswith("MH_")]
+    check(len(objects) == count > 0, f"missing object headers in {file}")
+    for row in objects:
+        check(row[:2] == ["MH_MAGIC_64", arch] and row[4:5] == ["OBJECT"], f"bad object in {file}")
+    return count
+
+
 def count_objects(file, section, arch):
     """Match the archive directory to the Mach-O headers that follow it."""
     listing, _, headers = section.partition("\nMach header\n")
@@ -732,16 +742,12 @@ def count_objects(file, section, arch):
     check(name == str(file), f"unexpected archive name: {name}")
     # Darwin archives can start with a symbol index. Every other
     # member must have a header, including members objdump might skip.
-    if entries and entries[0].endswith(" __.SYMDEF"):
+    if entries and entries[0].endswith((" __.SYMDEF", " __.SYMDEF SORTED")):
         entries.pop(0)
-    objects = [line.split() for line in headers.splitlines() if line.startswith("MH_")]
-    check(len(objects) == len(entries) > 0, f"missing object headers in {file}")
-    for row in objects:
-        check(row[:2] == ["MH_MAGIC_64", arch] and row[4:5] == ["OBJECT"], f"bad object in {file}")
-    return len(objects)
+    return check_objects(file, headers, arch, len(entries))
 
 
-def inspect_archives(bundle, tools, lib, archives):
+def inspect_seed_archives(bundle, tools, lib, archives):
     """Check the libraries selected by Clang and the Darwin wrappers."""
     (resource,) = (lib / "clang").iterdir()
     builtins = Path(bundle["compilerRT"]) / "lib/darwin"
@@ -749,13 +755,17 @@ def inspect_archives(bundle, tools, lib, archives):
         for directory in (lib, lib / "darwin", resource / "lib/darwin"):
             check((directory / name).samefile(builtins / name), f"unexpected {name} in {directory}")
 
+    check((lib / "libLLVMCore.a").resolve(strict=True) in archives, "missing LLVM archives")
+    return check_archives(tools, bundle["arch"].upper(), archives)
+
+
+def check_archives(tools, arch, archives):
     # Ask for all headers at once. An archive may contain both targets
     # even when the compiler itself has the expected architecture.
-    check((lib / "libLLVMCore.a").resolve(strict=True) in archives, "missing LLVM archives")
+    check(archives, "no static libraries found")
     check_headers(archives, AR_MAGIC)
     command = [tools / "llvm-objdump", "--macho", "--archive-headers", "--private-header"]
     headers = subprocess.check_output([*command, *archives], text=True)
-    arch = bundle["arch"].upper()
     sections = headers.split("Archive : ")[1:]
     check(len(sections) == len(archives), "missing archive headers")
     pairs = zip(archives, sections, strict=True)
@@ -971,16 +981,38 @@ def check_load_paths(headers, roots):
 
 
 def inspect_toolchain(stdenv, tools, arch, answer):
-    """Check the programs in the rebuilt stdenv, including library helpers."""
+    """Check programs, libraries and other link inputs in the rebuilt stdenv."""
     roots = set(map(Path, requisites(stdenv)))
     images = []
+    archives = []
+    objects = []
+    classes = []
     host = {}
     for path in installed_files(roots):
-        library = path.suffix in (".dylib", ".so", ".bundle") or ".so." in path.name
-        if not library and not os.access(path, os.X_OK):
+        if path.suffix == ".a":
+            archives.append(path)
+            continue
+        if path.suffix == ".o":
+            objects.append(path)
+            continue
+        # A Java class starts with the same magic as a universal
+        # binary. Gettext installs one Java version probe as data.
+        executable = os.access(path, os.X_OK)
+        if path.suffix == ".class":
+            check(
+                not executable
+                and path.match("share/gettext/javaversion.class")
+                and file_hash(path) == GETTEXT_JAVA_VERSION,
+                f"unexpected Java class: {path}",
+            )
+            classes.append(str(path))
             continue
         with path.open("rb") as f:
             header = f.read(512)
+        library = path.suffix in (".dylib", ".so", ".bundle") or ".so." in path.name
+        if not library and not executable:
+            check(not link_input(header), f"unexpected link input: {path}")
+            continue
         if header.startswith(b"#!"):
             command = header.splitlines()[0][2:].split()
             check(command, f"missing interpreter: {path}")
@@ -994,10 +1026,18 @@ def inspect_toolchain(stdenv, tools, arch, answer):
         else:
             check(b"\0" not in header, f"unexpected binary: {path}")
     headers = check_toolchain_images(tools, arch, [answer, *images])
+    # Intel also has loose startup objects such as crt1.o.
+    if objects:
+        check_headers(objects, MH_MAGIC_64)
+        command = [tools / "llvm-objdump", "--macho", "--private-header", *objects]
+        check_objects(stdenv, subprocess.check_output(command, text=True), arch, len(objects))
     return {
         "storePaths": len(roots),
         "signedImages": len(images),
         "hostInterpreters": host,
+        "javaClasses": sorted(classes),
+        "looseObjects": len(objects),
+        **check_archives(tools, arch, archives),
         **check_load_paths(headers, roots),
     }
 
@@ -1066,7 +1106,7 @@ def inspect_installed(bundle, answer):
     loaded = run_answer(tools, answer, [bundle["runtimes"]])
     check(loaded == runtime_images, f"unexpected stage 1 store libraries: {sorted(loaded)}")
     return {
-        **inspect_archives(bundle, tools, lib, archives),
+        **inspect_seed_archives(bundle, tools, lib, archives),
         "storePaths": len(roots),
         "signedImages": len(images),
         "scripts": scripts,

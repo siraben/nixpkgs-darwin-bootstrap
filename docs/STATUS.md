@@ -40,6 +40,30 @@ the [two skipped cases](#does-hello-need-a-host-shell) separately.
 Hello printed the 444-byte greeting and reported a write error on
 a read-only output descriptor.
 
+### What else can the linker read?
+
+The [installed check](../scripts/inspect-darwin-stdenv.py) read the
+static libraries in both compiler environments. Each member after
+the optional symbol index was a Mach-O object for the target. The
+Intel environments also supplied eight startup objects outside the
+archives. The counts include libraries shared between stages.
+
+| Environment | Archives | Objects in archives |
+| --- | ---: | ---: |
+| Intel stage 2 | 254 | 5,504 |
+| Intel final | 309 | 5,038 |
+| Arm stage 2 | 269 | 6,033 |
+| Arm final | 324 | 5,541 |
+
+Looking for universal binaries by their first four bytes also found
+`share/gettext/javaversion.class` in both final environments. GNU
+gettext 1.0 installs these 510 bytes from its release archive. We
+read the two methods. The constructor calls the parent constructor
+and `main` prints `java.specification.version`, as in the adjacent
+`javaversion.java`. Both configure logs reported no Java virtual
+machine. The check records the class under `javaClasses` and requires
+the same path suffix, hash and absence of execute permission.
+
 ### Using the full Intel compiler
 
 At `e075225` the stage 4 audit checked 386 outputs from 347 local

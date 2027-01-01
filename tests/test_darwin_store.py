@@ -39,12 +39,21 @@ class StoreTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "stock bootstrap hash"):
             audit["reject_stock_downloads"](stock, {"other": renamed})
 
-    def test_reject_universal_program_before_reading_its_slices(self):
+    def test_universal_binary_cannot_pass_as_a_program_or_a_java_class(self):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "program"
             path.write_bytes(bytes.fromhex("cafebabe 00000002"))
             with self.assertRaisesRegex(ValueError, "unexpected file header"):
                 audit["check_images"](path.parent, "X86_64", [path])
+            inspect = audit["inspect_toolchain"]
+            with patch.dict(inspect.__globals__, requisites=lambda root: {root}):
+                with self.assertRaisesRegex(ValueError, "unexpected link input"):
+                    inspect(directory, None, "X86_64", None)
+                probe = path.parent / "share/gettext/javaversion.class"
+                probe.parent.mkdir(parents=True)
+                path.rename(probe)
+                with self.assertRaisesRegex(ValueError, "unexpected Java class"):
+                    inspect(directory, None, "X86_64", None)
 
     def test_every_archive_member_except_the_index_needs_an_object_header(self):
         count = audit["count_objects"]
@@ -52,6 +61,10 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(count("lib.a", archive, "ARM64"), 1)
         indexed = archive.replace("- a.o", "- __.SYMDEF\n- a.o")
         self.assertEqual(count("lib.a", indexed, "ARM64"), 1)
+        sorted_index = indexed.replace("__.SYMDEF", "__.SYMDEF SORTED")
+        self.assertEqual(count("lib.a", sorted_index, "ARM64"), 1)
+        with self.assertRaisesRegex(ValueError, "bad object"):
+            count("lib.a", sorted_index, "X86_64")
         with self.assertRaisesRegex(ValueError, "missing object headers"):
             count("lib.a", indexed.replace("__.SYMDEF", "bitcode.o"), "ARM64")
 
