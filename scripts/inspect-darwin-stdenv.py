@@ -446,7 +446,7 @@ def timed_inputs(graph, plan, name):
     return graph, {root}
 
 
-def verify_store(graph, plan, checkpoint):
+def verify_store(graph, plan, checkpoint, *, installed=False):
     """Include tools that the installed stdenv no longer references."""
     if checkpoint == "downloads":
         # Include the clients' direct downloads. Keep "prepared" scoped
@@ -501,7 +501,7 @@ def verify_store(graph, plan, checkpoint):
         ["nix", "store", "verify", "--offline", "--option", "substitute", "false", *paths],
         check=True,
     )
-    return {
+    result = {
         "through": checkpoint,
         "localBuilds": len(local),
         "localOutputs": len(paths) - fixed,
@@ -509,6 +509,10 @@ def verify_store(graph, plan, checkpoint):
         "preparedSources": prepared,
         "sourceBuildsToCheck": unconfirmed,
     }
+    if installed and checkpoint in ("seed-stage2-check", "seed-darwin-check"):
+        (root,) = roots
+        result["program"] = inspect_rebuilt(graph, plan["experiment"], root, paths)
+    return result
 
 
 def inspect_archives(bundle, tools, lib, archives):
@@ -539,27 +543,50 @@ def inspect_archives(bundle, tools, lib, archives):
     return {"archives": len(archives), "objects": objects}
 
 
-def run_stage1(tools, answer, runtimes):
+def run_answer(tools, answer, expected_references):
     """Check the profile and report which store libraries dyld actually loaded."""
     references = subprocess.check_output(
         ["nix-store", "--query", "--references", answer.parent.parent], text=True
     ).splitlines()
-    check(references == [runtimes], f"unexpected stage 1 references: {references}")
+    check(references == expected_references, f"unexpected references in {answer}: {references}")
     with TemporaryDirectory() as directory:
         profile = Path(directory) / "answer.profraw"
         env = {"DYLD_PRINT_LIBRARIES": "1", "LLVM_PROFILE_FILE": str(profile)}
         run = subprocess.run([answer], env=env, capture_output=True, text=True, check=True)
-        check(run.stdout == "42\n", "unexpected stage 1 answer")
+        check(run.stdout == "42\n", f"unexpected answer from {answer}")
         report = subprocess.check_output(
             [tools / "llvm-profdata", "show", "--function=main", "--counts", profile], text=True
         )
         lines = {line.strip() for line in report.splitlines()}
-        check({"main:", "Function count: 1"} <= lines, f"unexpected stage 1 profile: {report}")
+        check({"main:", "Function count: 1"} <= lines, f"unexpected profile for {answer}: {report}")
 
     # Foundation also loads Apple's C++ libraries. Compare only store
     # paths and resolve versioned symlinks just as dyld does.
     loaded = {Path(p).resolve(strict=True) for p in run.stderr.split() if p.startswith(f"{STORE}/")}
+    check(answer.resolve(strict=True) in loaded, f"missing dyld trace for {answer}")
     return loaded - {answer.resolve(strict=True)}
+
+
+def inspect_rebuilt(graph, stages, root, paths):
+    """Read the profile with the LLVM that supplied this compiler."""
+    client = graph[root]
+    # The temporary and full LLVM have the same name and version.
+    # Follow the test's stdenv to the wrapper, then Clang and its LLVM.
+    (stage,) = (s for s in stages if Path(s["drvPath"]).name in inputs(client))
+    wrapper = graph[Path(stage["compiler"]).name]
+    cc = wrapper.get("structuredAttrs", wrapper["env"])["cc"]
+    clang = graph[paths[cc][0]]
+    (llvm,) = (graph[k] for k in inputs(clang) if re.fullmatch(r"llvm-[0-9.]+", graph[k]["name"]))
+    check(llvm["env"]["out"] in paths, "LLVM tools outside the verified build")
+    tools = Path(llvm["env"]["out"]) / "bin"
+    answer = Path(client["env"]["out"]) / "bin/answer"
+    subprocess.run(
+        ["/usr/bin/codesign", "--verify", "--strict", answer, tools / "llvm-profdata"], check=True
+    )
+    # After stage 1 the Apple stub directs dyld to the system libc++.
+    loaded = run_answer(tools, answer, [])
+    check(not loaded, f"unexpected store libraries in {answer}: {sorted(loaded)}")
+    return str(answer)
 
 
 def installed_files(roots):
@@ -641,7 +668,7 @@ def inspect_installed(bundle, answer):
     check(client == expected, f"changed stage 1 imports: {sorted(client ^ expected)}")
     expected.add(bundle["runtimes"] + "/lib/libunwind.1.dylib")
     check(libraries == expected, f"changed libraries: {sorted(libraries ^ expected)}")
-    loaded = run_stage1(tools, answer, bundle["runtimes"])
+    loaded = run_answer(tools, answer, [bundle["runtimes"]])
     check(loaded == runtime_images, f"unexpected stage 1 store libraries: {sorted(loaded)}")
     return {
         **inspect_archives(bundle, tools, lib, archives),
@@ -669,7 +696,9 @@ if __name__ == "__main__":
         "stage2, stage3, stage4, final or a step from --timing",
     )
     parser.add_argument(
-        "--installed", action="store_true", help="also verify the built payload and stage 1 program"
+        "--installed",
+        action="store_true",
+        help="verify the payload and run the stage 1 and any selected compiler checks",
     )
     parser.add_argument(
         "--final", action="store_true", help="also verify the installed final stdenv closure"
@@ -685,7 +714,9 @@ if __name__ == "__main__":
             result["timedCheckpoints"] = len(plan["checkpoints"])
             result["stage1Check"] = plan["stage1Check"]
         if args.verify_store:
-            result["store"] = verify_store(experiment, plan, args.verify_store)
+            result["store"] = verify_store(
+                experiment, plan, args.verify_store, installed=args.installed
+            )
             result["validation"] = (
                 "Evaluated the seven stages and verified the requested build inputs."
             )

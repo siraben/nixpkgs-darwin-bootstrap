@@ -227,11 +227,22 @@ the Mach-O signatures before the new `llvm-otool` reports architectures
 and linked libraries. The check also reads the object headers in every
 static archive.
 
-Finally, the check runs the stage 1 program with a clean environment.
-The installed `llvm-profdata` must report one call to `main`. The program
-references only the new runtime package in the store. Check
-`loadedStoreLibraries` for the two files dyld loaded from that package,
+The audit runs the stage 1 program in a clean environment. Check
+`loadedStoreLibraries` for the two files dyld loaded from the store,
 libc++ and libunwind. Foundation also brings in Apple's system libraries.
+
+To compare with stage 2, use the log directory from a
+[timed stdenv build](../../docs/PERFORMANCE.md#measuring-the-nixpkgs-handoff).
+
+```sh
+scripts/inspect-darwin-stdenv.py --system "$system" --timing "$logdir" \
+    --verify-store seed-stage2-check --installed
+```
+
+This also runs the stage 2 program. It must have no store references
+and load no libraries from the store. Each compiler's own
+`llvm-profdata` must report one call to `main`. Repeat with
+`seed-darwin-check` for the final compiler.
 
 ## Leaving the bootstrap tools behind
 
