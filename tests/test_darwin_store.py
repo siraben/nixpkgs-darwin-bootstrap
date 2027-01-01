@@ -22,6 +22,23 @@ def recipe(outputs, **inputs):
 
 
 class StoreTests(unittest.TestCase):
+    def test_renaming_a_bootstrap_download_does_not_hide_it(self):
+        stock = {"tools": recipe({}, a=["out"], b=["out"]) | {"name": "bootstrap-tools"}}
+        for key in ("a", "b"):
+            stock[key] = {
+                "name": key,
+                "env": {"url": f"https://example.org/{key}"},
+                "outputs": {"out": {"hash": key}},
+            }
+        renamed = recipe({"out": "renamed"}) | {"name": "renamed"}
+        renamed["structuredAttrs"] = {"urls": ["https://mirror/a", "https://example.org/a"]}
+        with self.assertRaisesRegex(ValueError, "stock bootstrap URL"):
+            audit["reject_stock_downloads"](stock, {"other": renamed})
+        renamed["structuredAttrs"]["urls"].pop()
+        renamed["outputs"]["out"]["hash"] = "b"
+        with self.assertRaisesRegex(ValueError, "stock bootstrap hash"):
+            audit["reject_stock_downloads"](stock, {"other": renamed})
+
     def test_reject_universal_program_before_reading_its_slices(self):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "program"

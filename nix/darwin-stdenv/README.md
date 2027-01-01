@@ -466,8 +466,30 @@ scripts/guard-build.py --report "$log/$system-hello.tsv" -- \
 In another flake, an input named `bootstrap` gives you
 `bootstrap.lib.darwinPackages.${system}.callPackage` for your own
 recipes. The bootstrap audit covers the stdenv used to build a package.
-Follow the [package's own inputs](../../docs/STATUS.md#which-packages-use-the-new-bootstrap)
-as well. For example, building Nix can bring in a prebuilt Rust compiler.
+
+### Which bootstrap does a package use?
+
+Trace one or more attributes without starting a build. Add
+`--timing "$logdir"` to select a timed compiler.
+
+```sh
+scripts/inspect-darwin-stdenv.py --system "$system" \
+    --package hello zlib darwin.sigtool nix > "$log/packages.json"
+jq '.packages | map_values({recipes, reachesFinalStdenv})' "$log/packages.json"
+jq -r '.packages.nix.additionalFixedOutputs[]' "$log/packages.json" |
+    grep -E -- '-(go1|rust-1).*darwin.*tar'
+```
+
+Each package must lead back to both seed files. The inspector rejects
+the URLs and hashes of the stock bootstrap files anywhere in the plan.
+Hello needs the final stdenv. The bootstrap already built zlib with an
+earlier compiler, so zlib reaches the seed without going through the
+final stdenv.
+
+Review the [package's own inputs](../../docs/STATUS.md#which-packages-use-the-new-bootstrap)
+as well. `additionalFixedOutputs` lists fixed-output recipes outside
+the final stdenv plan. They can supply source code, data or programs.
+For example, building Nix brings in a prebuilt Rust compiler.
 
 ### Reusing a timed compiler
 

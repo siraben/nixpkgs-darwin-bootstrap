@@ -34,7 +34,7 @@ def check(ok, message):
         raise ValueError(message)
 
 
-def seed_plan(system, timing):
+def seed_plan(system, timing, packages=()):
     """Match the timer's frozen derivations before following any store paths."""
     tag = ""
     expected = {}
@@ -55,9 +55,22 @@ def seed_plan(system, timing):
             expected[name] = path
         check("seed-stage1-check" in expected, "timing plan lacks the stage 1 check")
 
+    # Select the client and the build plan with the same seed tag. Accept
+    # attribute paths such as darwin.sigtool, never arbitrary Nix expressions.
+    attrs = []
+    for name in sorted(set(packages or ())):
+        parts = name.split(".")
+        check(all(re.fullmatch(r"[a-zA-Z0-9_+-]+", p) for p in parts), f"invalid package: {name}")
+        path = ".".join(map(json.dumps, parts))
+        attrs.append(f'"{name}" = pkgs.{path}.drvPath;')
     names = " ".join(map(json.dumps, expected))
-    select = f'plan: plan "{system}" "{tag}" [ {names} ]'
-    plan = nix("eval", "--json", "--no-write-lock-file", ".#lib.darwinSeedPlan", "--apply", select)
+    select = f"""
+        lib: let
+          pkgs = lib.darwinPackagesWithTag "{system}" "{tag}";
+          plan = lib.darwinSeedPlan "{system}" "{tag}" [ {names} ];
+        in plan // {{ packages = {{ {" ".join(attrs)} }}; }}
+    """
+    plan = nix("eval", "--json", "--no-write-lock-file", ".#lib", "--apply", select)
     for name, path in expected.items():
         check(plan["checkpoints"][name] == path, f"timing plan differs at {name}")
     if "seed-darwin-hello" in expected:
@@ -274,6 +287,51 @@ def check_source_pins(graph, plan, system):
             check((url, digest) in fetched, f"unused or changed raw input: {url}")
 
 
+def reject_stock_downloads(stock, graph):
+    """Changing a download's name or using a mirror must not hide either stock file."""
+    files = [
+        stock[key] for d in stock.values() if d["name"] == "bootstrap-tools" for key in inputs(d)
+    ]
+    urls = {d["env"]["url"] for d in files}
+    hashes = {d["outputs"]["out"]["hash"] for d in files}
+    check(len(urls) == len(hashes) == 2, "expected two stock bootstrap downloads")
+    for d in graph.values():
+        name = d["name"]
+        check(name not in {"unpack", "bootstrap-tools.tar.xz"}, "stock bootstrap input")
+        for output in d["outputs"].values():
+            check(output.get("hash") not in hashes, f"stock bootstrap hash: {name}")
+        attrs = d.get("structuredAttrs", d["env"])
+        mirrors = attrs.get("urls") or []
+        if isinstance(mirrors, str):
+            mirrors = mirrors.split()
+        check(urls.isdisjoint([attrs.get("url"), *mirrors]), f"stock bootstrap URL: {name}")
+
+
+def inspect_packages(plan, stock, stdenv):
+    """Follow each client separately. A second package can mask a missing seed."""
+    graph = derivations(*plan["packages"].values())
+    reject_stock_downloads(stock, graph)
+    seed = {Path(plan["selected"][key]).name for key in ("unpack", "bundle")}
+    final = Path(plan["experiment"][0]["drvPath"]).name
+    extra = graph.keys() - stdenv.keys()
+    for key in extra:
+        name = graph[key]["name"]
+        if name == "bootstrap-tools" or name.endswith("stdenv-darwin"):
+            check(seed <= closure(graph, key), f"another bootstrap in {key}")
+    fixed = {key for key in extra if any("hash" in o for o in graph[key]["outputs"].values())}
+    report = {}
+    for attr, drv in plan["packages"].items():
+        deps = closure(graph, drv)
+        check(seed <= deps, f"{attr} does not use both seed inputs")
+        report[attr] = {
+            "derivation": drv,
+            "recipes": len(deps),
+            "reachesFinalStdenv": final in deps,
+            "additionalFixedOutputs": sorted(deps & fixed),
+        }
+    return report
+
+
 def compare(plan, stock, experiment, system="x86_64-darwin"):
     arm = system == "aarch64-darwin"
     arch = "arm64" if arm else "x86_64"
@@ -372,12 +430,7 @@ def compare(plan, stock, experiment, system="x86_64-darwin"):
     check(out in final["env"]["disallowedRequisites"].split(), "final output check disappeared")
     check(chosen["libcxx"] in inputs(experiment[only(libcxx)]), "C++ SDK")
     references = {}
-    boot_files = [
-        stock[key] for d in stock.values() if d["name"] == "bootstrap-tools" for key in inputs(d)
-    ]
-    boot_urls = {d["env"]["url"] for d in boot_files}
-    boot_hashes = {d["outputs"]["out"]["hash"] for d in boot_files}
-    check(len(boot_urls) == 2, "expected two stock bootstrap downloads")
+    reject_stock_downloads(stock, experiment)
     headers_seen = 0
     for d in experiment.values():
         name = d["name"]
@@ -389,11 +442,8 @@ def compare(plan, stock, experiment, system="x86_64-darwin"):
                 "each SDK should remove compiled code once",
             )
             headers_seen += 1
-        check(name not in {"unpack", "bootstrap-tools.tar.xz"}, "stock bootstrap input")
         output = d["outputs"].get("out", {})
-        check(output.get("hash") not in boot_hashes, f"stock bootstrap hash: {name}")
         if d["builder"] == "builtin:fetchurl":
-            check(attrs["url"] not in boot_urls, "stock download with a different name")
             check(
                 attrs["url"].startswith("https://")
                 and output["method"] == "flat"
@@ -1035,6 +1085,13 @@ if __name__ == "__main__":
         "--timing", type=Path, help="inspect a time-nix-e2e.sh run that includes seed-stage1-check"
     )
     parser.add_argument(
+        "--package",
+        metavar="ATTR",
+        nargs="+",
+        action="extend",
+        help="trace Nixpkgs packages back to the seed without building them",
+    )
+    parser.add_argument(
         "--verify-store",
         metavar="STEP",
         help="verify inputs for downloads, prepared, llvm, bundle, stage1, stage-xclang, "
@@ -1051,7 +1108,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     system = args.system
     try:
-        plan = seed_plan(system, args.timing)
+        plan = seed_plan(system, args.timing, args.package)
         stock = derivations(plan["hello"]["stock"])
         experiment = derivations(plan["hello"]["experiment"], plan["sigtool"])
         check_source_pins(experiment, plan, system)
@@ -1063,6 +1120,8 @@ if __name__ == "__main__":
         }
         result = compare(plan, stock, experiment, system)
         result["hello"] = hello
+        if args.package:
+            result["packages"] = inspect_packages(plan, stock, experiment)
         if args.timing:
             result["timedCheckpoints"] = len(plan["checkpoints"])
             result["stage1Check"] = plan["stage1Check"]
