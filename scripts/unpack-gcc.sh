@@ -8,11 +8,16 @@ version=$2
 
 unpack() {
     mkdir -p "$1"
-    tar -xf "$2" --strip-components=1 -C "$1"
+    # C and C++ need neither the compiled Go test programs nor
+    # the Java classes and jars shipped in GCC 4.6.
+    tar -xf "$2" --strip-components=1 -C "$1" \
+        --exclude "gcc-$version/libgo" --exclude "gcc-$version/libjava"
     test -x "$1/configure"
 }
 
 unpack "$out" "$3"
+test ! -e "$out/libgo"
+test ! -e "$out/libjava"
 test "$(cat "$out/gcc/BASE-VER")" = "$version"
 unpack "$out/gmp" "$4"
 unpack "$out/mpfr" "$5"

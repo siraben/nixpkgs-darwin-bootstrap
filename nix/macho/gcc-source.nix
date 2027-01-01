@@ -14,11 +14,15 @@ stage1.stdenv.mkDerivation {
   buildCommand = ''
     set -o pipefail
     unpack() {
-        ${stage1.xzminidec}/bin/xzminidec < "$1" | tar xf - "$2"
+        # Leave the compiled Go test programs in the release archive.
+        # Tar 1.12 matches the directory and its files separately.
+        ${stage1.xzminidec}/bin/xzminidec < "$1" |
+            tar xf - --exclude "gcc-${version}/libgo" --exclude "gcc-${version}/libgo/*" "$2"
         test -x "$2/configure"
         mv "$2" "$3"
     }
     unpack ${archive} gcc-${version} "$out"
+    test ! -e "$out/libgo"
     test "$(cat "$out/gcc/BASE-VER")" = ${version}
     unpack ${src.gccModernGmpTarball} gmp-${src.gccModernGmpVersion} "$out/gmp"
     unpack ${src.gccModernMpfrTarball} mpfr-${src.gccModernMpfrVersion} "$out/mpfr"

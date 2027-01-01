@@ -641,7 +641,7 @@ if __name__ == "__main__":
         "--gcc10-source",
         type=Path,
         metavar="SOURCE",
-        help="compare a seed extraction to the four archives unpacked with bsdtar",
+        help="compare the seed tree with GCC, GMP, MPFR and MPC unpacked by bsdtar without libgo",
     )
     args = parser.parse_args()
     try:
@@ -652,7 +652,7 @@ if __name__ == "__main__":
         if args.gcc10_source:
             check(
                 nar_hash(args.gcc10_source.resolve())
-                == "sha256-uibHzA3o/DXBfBYm1Qo/J4hQpZfewsuD/9nhlQ11sH8=",
+                == "sha256-dahqi/+IBzSp99psHAhztc3NhX9yqa84B3yYwJEuCF8=",
                 "GCC 10 source tree differs",
             )
             report["gcc10SourceVerified"] = True

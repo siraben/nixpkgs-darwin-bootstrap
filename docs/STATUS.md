@@ -6,6 +6,29 @@ The [archive](HISTORY.md) covers runs through November.
 
 ## 1 January 2027
 
+### Which parts of GCC enter the build?
+
+The [shell unpacker](../scripts/unpack-gcc.sh) and the
+[seed tar recipe](../nix/macho/gcc-source.nix) skip `libgo` and, for
+GCC 4.6, `libjava`. The C and C++ compilers need neither library.
+The release archives still contain them. For example, GCC 4.6 ships
+8,069 Java class files and 251 JARs. The Go tests in GCC 10 include
+Mach-O and ELF files.
+
+We compared the trees with and without these directories. Every
+remaining file, link and directory matched, including the execute bits.
+
+| Release | Regular files omitted | Entries retained |
+| --- | ---: | ---: |
+| GCC 4.6.4 | 24,934 | 51,634 |
+| GCC 10.5.0 | 4,407 | 105,238 |
+| GCC 16.2.0 | 5,495 | 162,164 |
+
+The two tar implementations produced identical GCC 10 trees, including
+GMP, MPFR and MPC. The [seed audit](../scripts/audit-darwin-seed.py)
+checks this hash with `--gcc10-source`. Rebuilding GCC 4.6 reproduced
+all six installed and intermediate runtime archives.
+
 ### Which packages use the new bootstrap?
 
 At `ae6d505` we evaluated [56 packages](verification/darwin-packages-2027-01-01.tsv)
