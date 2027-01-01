@@ -32,6 +32,7 @@ let
           stage1 = stdenv.name == "bootstrap-stage1-stdenv-darwin";
           xclang = stdenv.name == "bootstrap-stage-xclang-stdenv-darwin";
           stage3 = stdenv.name == "bootstrap-stage3-stdenv-darwin";
+          stage4 = stdenv.name == "bootstrap-stage4-stdenv-darwin";
           buildCompiler = xclang || stage3;
           # Normalize source archives with the first native shell. Walk
           # back from this stage so a fetch cannot depend on a later one.
@@ -45,12 +46,13 @@ let
           stage
           // {
             stdenv = stdenv // {
-              # Perl and libxcrypt call this directly.
+              # Perl calls this directly for its source and patches.
               fetchurlBoot = fetch stdenv.fetchurlBoot;
               overrides =
                 self: super:
                 let
                   original = stdenv.overrides self super;
+                  previous = super // original;
                 in
                 original
                 // {
@@ -94,23 +96,22 @@ let
                         '';
                       });
                 }
+                // upstream.lib.optionalAttrs (stage1 || stage4) (import ./build-perl.nix self previous)
                 // upstream.lib.optionalAttrs stage1 (
                   import ./stage1.nix {
                     inherit (upstream) lib;
                     inherit intel;
                     inherit (prev.darwin) signingUtils;
-                  } self (super // original)
+                  } self previous
                 )
                 // upstream.lib.optionalAttrs (stage3 && intel) {
                   # The second OpenSSL keeps its documentation.
-                  openssl_3_6 = (original.openssl_3_6 or super.openssl_3_6).overrideAttrs (
-                    import ./openssl-checks.nix
-                  );
+                  openssl_3_6 = previous.openssl_3_6.overrideAttrs (import ./openssl-checks.nix);
                 }
                 // upstream.lib.optionalAttrs (buildCompiler && intel) {
                   # Both rebuilds of ld64 replace a linker that signs Intel
                   # executables. Keep that default for configure probes.
-                  ld64 = (original.ld64 or super.ld64).overrideAttrs (old: {
+                  ld64 = previous.ld64.overrideAttrs (old: {
                     patches = old.patches ++ [ ./ld64-sign-intel.patch ];
                     postFixup = (old.postFixup or "") + ''
                       otool -l "$out/bin/ld" > commands
@@ -125,13 +126,13 @@ let
                 // upstream.lib.optionalAttrs buildCompiler {
                   # Nixpkgs exports ZERO_AR_DATE. Honor it for archive
                   # owners as well as dates, including the index ranlib adds.
-                  cctools = (original.cctools or super.cctools).overrideAttrs (old: {
+                  cctools = previous.cctools.overrideAttrs (old: {
                     patches = old.patches ++ [ ./ranlib-deterministic.patch ];
                   });
                   ${llvmName} = import ./llvm.nix {
                     inherit (upstream) lib;
                     inherit (self) ld64;
-                    llvm = original.${llvmName} or super.${llvmName};
+                    llvm = previous.${llvmName};
                     arm64 = !intel;
                     firstBuild = xclang;
                   };

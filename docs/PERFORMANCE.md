@@ -451,11 +451,12 @@ for individual derivations.
 | GNU Hello 2.12.3 | 228.09 |
 | Three configuration helpers | 1.08 |
 
-The two Perl builds accounted for 53% of the command. Both [stage 1
-plans](../nix/darwin-stdenv/stage1.nix) now use the first interpreter
-for all build scripts. This removes libxcrypt and the second Perl from
-this stage. Those two jobs took 1,558.34 s in the Intel pilot and
-385.10 s in the Arm pilot. Later stages still build both packages.
+The two Perl builds accounted for 53% of the command. Using the first
+interpreter for every build script removes libxcrypt and the second
+Perl from stage 1. Those two jobs took 1,558.34 s in the Intel pilot
+and 385.10 s in the Arm pilot. [Stage 4](../nix/darwin-stdenv/build-perl.nix)
+also builds a single interpreter with its own compiler. The pilot
+timings cover stage 1 only.
 
 The Arm pilot used three cores and built several packages in the
 same command. The table gives times for individual derivations.

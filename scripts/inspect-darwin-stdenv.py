@@ -215,12 +215,13 @@ def compare(plan, stock, experiment, system="x86_64-darwin"):
         "apple-sdk-14.4",
         libcxx,
         "cpio-2.15",
+        "libxcrypt-4.5.2",
         "pbzx-1.0.2",
         "patchutils-0.3.3",
         "patchutils-0.4.2",
     }
     check(consumers == expected, f"changed source consumers: {sorted(consumers ^ expected)}")
-    check(len(removed) == 11, "review the list of replaced sources")
+    check(len(removed) == 12, "review the list of replaced sources")
 
     before = plan["stock"]
     after = plan["experiment"]

@@ -9,12 +9,6 @@ final: prev:
 let
   opensslName = if intel then "openssl_3_6" else "openssl_3_5";
 
-  # Use the interpreter Nixpkgs builds before it has libxcrypt.
-  buildPerl = prev.perl.override {
-    self = final.perl;
-    enableCrypt = false;
-  };
-
   # remove-references-to and nuke-refs normally re-sign only on Arm.
   # The Intel linker signs too. Even a same-length edit to a store
   # path changes the signed bytes.
@@ -49,17 +43,6 @@ in
     // lib.optionalAttrs intel (import ./openssl-checks.nix old)
   );
 
-  perl = buildPerl.overrideAttrs (old: {
-    patches = (old.patches or [ ]) ++ [ ./perl-configure.patch ];
-    # The strip hook starts a process for every file in lib.
-    preFixup = (old.preFixup or "") + ''
-      stripExclude+=('*.pm' '*.pl' '*.pod' '*.h')
-    '';
-  });
-
-  # help2man asks the module set for its interpreter. Keep
-  # Locale::gettext on the same Perl as the other tools.
-  perlPackages = final.perl.pkgs;
 }
 // lib.optionalAttrs intel {
   removeReferencesTo = signEdits prev.removeReferencesTo;
