@@ -61,22 +61,32 @@ let
   copy = builtins.replaceStrings [ "cp -r " ] [ "cp -r --preserve=timestamps " ];
   unpack =
     name: package:
-    (component name package).overrideAttrs (old: {
-      src = source;
-      cmakeFlags = cmakeFlagsFor name old.cmakeFlags;
-      patches =
-        (old.patches or [ ])
-        ++ lib.optional (name == "libllvm") ../native/reexport-dylib.patch
-        ++ lib.optionals (builtins.elem name runtimes) runtimePatches;
-      unpackPhase = ''
-        runHook preUnpack
-        (
-          out="$PWD/${source.name}"
-          ${copy old.src.buildCommand}
-        )
-        chmod -R u+w -- "$sourceRoot"
-        runHook postUnpack
-      '';
-    });
+    (component name package).overrideAttrs (
+      old:
+      {
+        src = source;
+        cmakeFlags = cmakeFlagsFor name old.cmakeFlags;
+        patches =
+          (old.patches or [ ])
+          ++ lib.optional (name == "libllvm") ../native/reexport-dylib.patch
+          ++ lib.optionals (builtins.elem name runtimes) runtimePatches;
+        unpackPhase = ''
+          runHook preUnpack
+          (
+            out="$PWD/${source.name}"
+            ${copy old.src.buildCommand}
+          )
+          chmod -R u+w -- "$sourceRoot"
+          runHook postUnpack
+        '';
+      }
+      // lib.optionalAttrs (builtins.elem name runtimes) {
+        # Overflow checks and sanitizer reports use __FILE__. Keep the
+        # source name without recording Nix's temporary build directory.
+        preConfigure = old.preConfigure + ''
+          export NIX_CFLAGS_COMPILE="$NIX_CFLAGS_COMPILE -ffile-prefix-map=$NIX_BUILD_TOP=."
+        '';
+      }
+    );
 in
 llvm.overrideScope (_: previous: lib.genAttrs projects (name: unpack name previous.${name}))
