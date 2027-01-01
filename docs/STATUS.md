@@ -6,6 +6,26 @@ The [archive](HISTORY.md) covers runs through November.
 
 ## 1 January 2027
 
+### Building GCC with Apple's developer tools blocked
+
+With the Command Line Tools installed, we checked read and execute
+permissions under the [restricted profile](../scripts/no-xcode.sb).
+All 78 names for the developer tool launcher, including `c++filt`,
+failed both checks. So did `xcrun`, `xcode-select` and the installed
+Clang and `llvm-cxxfilt` files.
+
+At `158512e` all 59 steps passed in [55m 57s](PERFORMANCE.md#checking-for-developer-tool-dependencies).
+Both GCC 10 programs returned 7. The guard and a separate count from the
+system log agreed on 55 detached-signature lookups, with a peak of 28
+in one minute.
+
+Compared with `74df275`, the two tool directories matched byte for byte.
+They contained 40 signed programs, the unsigned hex0 seed and three
+links. The GCC 4.6 drivers and front ends, GCC 10 driver and C front end
+and all 120 members of `libgcc.a` also matched. Some intermediate files
+differed. For example, the four copies of GCC's `fixincl` helper in
+the work tree contained the temporary directory name.
+
 ### Linking bitcode on both targets
 
 The first rebuilt Intel LLVM 21.1.8 and Arm LLVM 23.1.7 each optimized

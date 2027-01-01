@@ -656,6 +656,21 @@ the workload monitor needs `ps`. The run records the profile hash in
 `harness-files.tsv` and the setting in `environment.txt`. This experiment
 checks those specific paths. The build still uses macOS utilities.
 
+The [1 January run](verification/shell-2027-01-01.json) used two
+workers throughout. Of 3,357 s, GCC 10 took 1,347 s to build the C
+compiler and 286 s to build libgcc. The separate goal test took 9 s.
+Nix builds ran alongside it, so the timer rejected the sample for
+speed comparisons.
+
+To repeat the [tool comparison](STATUS.md#building-gcc-with-apples-developer-tools-blocked),
+hash the same rows in each run's manifest. They include modes, file
+hashes and link targets. This works even after removing the build tree.
+
+```sh
+awk -F '\t' '$6 ~ /^\.\/(bin|darwin-tools\/bin)\//' \
+    "$LOGDIR/attempt-01/target-manifest.tsv" | shasum -a 256
+```
+
 ## Repeating the measurement
 
 On an otherwise idle Mac, run this from the repository root.

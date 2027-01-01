@@ -1,0 +1,57 @@
+{
+  "host": "Apple M1 Pro, 10 cores, 32 GiB, macOS 27.3.1 (26C91), Rosetta",
+  "system": "x86_64-darwin",
+  "signing": true,
+  "conditions": "Fresh target from a committed archive with verified sources. Other builds ran throughout. The timer excluded the run from benchmark comparisons. The build time excludes the goal test.",
+  "runs": [
+    {
+      "revision": "158512e8427e9fd2a6b8d7ab21b2010e08a9a880",
+      "source_archive_sha256": "485a3be1f76638e6e2f9ede388a5e3efe24bb71aa80c9230c3756eeb4535c8b6",
+      "started": "2027-01-01T03:59:18-05:00",
+      "ended": "2027-01-01T04:55:15-05:00",
+      "steps_passed": 59,
+      "wall_seconds": 3357.08,
+      "user_seconds": 3849.88,
+      "system_seconds": 1302.86,
+      "selected_stage_seconds": {
+        "55-gcc10-all-gcc": 1346.51,
+        "48-gcc46-all-gcc": 630.62,
+        "23-tinycc-mescc-m1": 350.72,
+        "57-gcc10-libgcc": 286.01,
+        "25-libc": 144.13,
+        "52b-gcc46-libstdcxx": 139.98
+      },
+      "libgcc_objects": 120,
+      "goal_exit_code": 0,
+      "sha256": {
+        "xgcc": "bc61e6a49e79e561014d6d7cca8acddbe7452e9932b20d80dd3de1155706b66d",
+        "cc1": "41165a6f94f06fe9f54033d5836976f5376d07a25ebe11236f6831949a5fa073",
+        "libgcc.a": "4a5cc331f394e713103f534a6c902c081d505c263c652a5c746d078e107e6d13"
+      },
+      "detached_signatures": {
+        "peak_per_minute": 28,
+        "during_run": 55
+      },
+      "jobs": {
+        "mescc": 2,
+        "gcc46": 2,
+        "gcc10": 2
+      },
+      "deny_xcode": true,
+      "goal_seconds": 9.14,
+      "matching_tools": {
+        "revision": "74df2757fb0f8358c610f0d5a1b288a0f9a8a04e",
+        "manifest_prefixes": [
+          "./bin/",
+          "./darwin-tools/bin/"
+        ],
+        "manifest_rows_sha256": "5c92e62e911780e4481f64aaf1e15318b93176f303ae4bb240c3e6acac7569b4",
+        "signed_files": 40,
+        "unsigned_seed": "bin/hex0",
+        "symlinks": 3
+      },
+      "profile_sha256": "1efa87e9e7a474aa6b6b1450e0d9f21e45a320cb7ce8ae07d47d5b0127d0c074",
+      "blocked_launcher_names": 78
+    }
+  ]
+}
