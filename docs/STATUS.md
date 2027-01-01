@@ -6,6 +6,28 @@ The [archive](HISTORY.md) covers runs through November.
 
 ## 1 January 2027
 
+### Repeating the first Python build
+
+The [seed interpreter](../nix/native/python.sh) sometimes lacked
+`_struct`. Configure generated `Modules/config.c` before the recipe
+selected the built-in modules in `Setup.local`. With the timestamps
+from the failed build, Make missed a change 731 ms after it wrote the
+Makefile. Moving the change one second later made Make notice it.
+At `39b9a50` we wrote the list before running configure.
+
+Python also kept the temporary source directory in `VPATH`. Using a
+relative path removed it, but Nix still rejected the rebuild. Nix had
+rewritten Python's installation prefix after the linker signed the
+executable. Only page 723 failed verification. Substituting the prefix
+from the build log in memory reproduced its recorded hash.
+
+We tested the recipe from `5580db6` with the earlier GCC 10. With
+relative paths for both the sources and the build interpreter, Nix
+reproduced the entire three-worker build with five workers. We moved a
+copy to a directory containing a space. Both `python` and `python3`
+found their standard library there. CMake used each installation to
+generate the same 23,232-byte `HTMLLogger.inc` for Clang.
+
 ### Which parts of GCC enter the build?
 
 The [shell unpacker](../scripts/unpack-gcc.sh) and the
