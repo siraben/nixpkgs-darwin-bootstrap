@@ -7,8 +7,13 @@
     (subpath "/System/Library/Developer")
     (regex #"/Xcode[^/]*[.]app/")
     (regex #"[.]sdk(/|$)")
-    (regex #"^/usr/bin/(xcrun|xcode-select|xcodebuild|git|python3)$")
-    (regex #"^/usr/bin/(cc|cpp|c[+][+]|clang([+][+])?|gcc|g[+][+]|make|yacc|bison|lex|flex)$")
-    (regex #"^/usr/bin/(as|ld|nm|ar|ranlib|strip|strings|objdump|lipo|dsymutil|install_name_tool|libtool|otool)$"))
+    ; Many names in /usr/bin are hard links to the developer tool launcher.
+    ; Block it before a configure probe can ask macOS to install the tools.
+    (regex #"^/usr/bin/(xcrun|xcode-select|xcodebuild|python3|pip3|git|git-.*)$")
+    (regex #"^/usr/bin/(cc|cpp|c89|c99|c[+][+]|clang([+][+]|d)?|(llvm-)?(gcc|g[+][+])|gcov|swiftc?|sourcekit-lsp)$")
+    (regex #"^/usr/bin/(make|gnumake|[bg]?m4|yacc|bison|lex|flex([+][+])?|gperf|mig|rpcgen|unifdef(all)?)$")
+    (regex #"^/usr/bin/(as|ld|ar|ranlib|libtool|lipo|lorder|install_name_tool|codesign_allocate|ctf_insert|nmedit|segedit|strip)$")
+    (regex #"^/usr/bin/(nm|c[+][+]filt|dsymutil|lldb|dwarfdump|dyld_info|objdump|otool|pagestuff|size|strings|vtool|cmpdylib)$")
+    (regex #"^/usr/bin/(DeRez|Rez|GetFileInfo|SetFile|ResMerger|SplitForks|asa|ctags|indent|gatherheaderdoc|headerdoc2html|resolveLinks|hdxml2manxml|xml2man)$"))
 ; A local mirror can contain links to source archives in the store.
 (deny process-exec (subpath "/nix/store"))
