@@ -20,14 +20,17 @@ awk '
     }
 ' "$source_dir/Modules/Setup" > Modules/Setup.local
 
-"$BASH" "$source_dir/configure" --srcdir="$source_dir" --prefix="$out" \
+# CPython records the path to its sources in VPATH and in diagnostics.
+# Give configure a relative name so neither contains the build directory.
+"$BASH" "../Python-$version/configure" --prefix="$out" \
     --build=x86_64-apple-darwin --disable-shared --without-static-libpython \
     --without-pkg-config --without-ensurepip --disable-test-modules \
     --without-doc-strings --without-c-locale-coercion
 
-# CPython uses __FILE__ in its diagnostics. Shorten those paths for
-# the interpreter without changing the flags for extension modules.
-make -j"$NIX_BUILD_CORES" CFLAGS_NODIST="-ffile-prefix-map=$source_dir=." pybuilddir.txt
+# The interpreter in the build tree needs a prefix for the site module.
+# The installed copy finds its libraries relative to bin/python3. Keep
+# the output path out of the signed image. Nix rewrites it on a rebuild.
+make -j"$NIX_BUILD_CORES" prefix=. exec_prefix=. pybuilddir.txt
 
 # Python and the Python/ directory may name the same file on macOS.
 # Ask Make which suffix it selected on this filesystem.
@@ -49,7 +52,7 @@ done
 )
 
 # Leave the build tree before checking the installed standard library.
-cd "$out"
+cd "$out/bin"
 "$out/bin/python3" -I -B - << 'PY'
 import json
 from pathlib import Path
@@ -58,6 +61,7 @@ import subprocess
 import sys
 import sysconfig
 
+assert Path(sys.prefix) == Path(sys.exec_prefix) == Path.cwd().parent
 assert Path(sysconfig.get_path("stdlib")).resolve() == Path(json.__file__).resolve().parents[1]
 assert sysconfig.get_platform() == "macosx-10.15-x86_64"
 assert struct.calcsize('P') == 8
