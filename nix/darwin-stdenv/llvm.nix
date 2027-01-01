@@ -80,11 +80,19 @@ let
           runHook postUnpack
         '';
       }
-      // lib.optionalAttrs (builtins.elem name runtimes) {
-        # Overflow checks and sanitizer reports use __FILE__. Keep the
-        # source name without recording Nix's temporary build directory.
-        preConfigure = old.preConfigure + ''
+      // lib.optionalAttrs (!firstBuild || builtins.elem name runtimes) {
+        # The final compiler and its runtimes use __FILE__ for diagnostics.
+        # Keep the source name without recording Nix's temporary directory.
+        preConfigure = (old.preConfigure or "") + ''
           export NIX_CFLAGS_COMPILE="$NIX_CFLAGS_COMPILE -ffile-prefix-map=$NIX_BUILD_TOP=."
+        '';
+      }
+      // lib.optionalAttrs (!firstBuild && name == "libllvm") {
+        # The tests need llvm-config to find the build tree. Once they
+        # pass, build the installed copy without those absolute paths.
+        preInstall = (old.preInstall or "") + ''
+          patch -d .. -p1 < ${./llvm-config-installed.patch}
+          cmake --build . --target llvm-config
         '';
       }
     );
