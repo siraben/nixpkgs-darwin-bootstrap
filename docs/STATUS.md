@@ -43,8 +43,8 @@ files had no signature. We only ran the signed programs. A relocatable
 link with `-r` produced an unsigned object.
 
 At `dd40a50` the [compiler check](../nix/darwin-stdenv/check.nix)
-passed in stage 1 on both targets and in stage 2 on Arm. In a second
-build we checked the header of each input before archiving it.
+passed in stages 1 and 2 on both targets. In a second build we
+checked the header of each input before archiving it.
 The C object held LLVM bitcode and the Objective-C object held native
 code. Each repeat produced the same executable as the first build.
 
@@ -95,23 +95,34 @@ rewrote that name after signing. The first page of each comparison copy
 then failed signature verification. Substituting the original temporary
 name in memory reproduced the recorded page hash in all eight cases.
 
-### Inspecting the Arm stage 2 compiler
+### Inspecting both stage 2 compilers
 
-At `5853cb8` the [installed check](../nix/darwin-stdenv/README.md)
-verified 268 local builds and 242 fixed outputs through
-`seed-stage2-check`. The installed stdenv contained 350 distinct signed
-Arm images across 87 store paths. The bootstrap tools are still present
-at this stage. The scripts `egrep`, `fgrep`, `config.guess` and
-`config.sub` named `/bin/sh` directly.
+The [installed check](../nix/darwin-stdenv/README.md) at `0bfb6e6`
+followed the inputs through `seed-stage2-check`. The last two columns
+cover only the installed stdenv. Both still include bootstrap tools.
 
-The Objective-C++ program printed 42. The rebuilt `llvm-profdata`
-counted one call to `main` and dyld loaded no libraries from the store.
+| Target | Local builds | Local outputs | Fixed outputs | Store paths | Signed images |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Intel | 259 | 288 | 238 | 85 | 341 |
+| Arm | 268 | 292 | 242 | 87 | 350 |
 
-In the same closure we counted 51 distinct imports, including weak
-imports and reexports. The Objective-C++ test added Foundation. All
-42 store libraries resolved inside the closure. The other ten were
-system libraries. Reading the Mach-O load commands directly gave the
-same imports and two search paths as `llvm-otool -lv`.
+On both targets the Objective-C++ program printed 42. The corresponding
+`llvm-profdata` counted one call to `main`. The program loaded no libraries
+from the store.
+
+We also read the Mach-O load commands directly. This gave the same
+imports and two search paths as `llvm-otool -lv` on each target.
+Counting weak imports and reexports, the Intel tools named 41 store
+libraries and the Arm tools named 42. Each had nine system imports.
+The client added Foundation.
+
+Both versions of grep installed `egrep` and `fgrep` with `/bin/sh`.
+On Arm the same was true of `config.guess` and `config.sub`. The
+temporary Intel Clang included 11 analysis scripts that asked
+`/usr/bin/env` for Python or Perl. On both targets `analyze-build`,
+`intercept-build` and `scan-build-py` failed to import `libscanbuild`
+with the rebuilt Python. Adding Clang's library directory to
+`PYTHONPATH` let all six commands display their help.
 
 ### Reading the prepared sources
 

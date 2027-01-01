@@ -194,6 +194,27 @@ CMake alone took 43% of the elapsed time. The six workers building
 xcbuild then needed 625 s. Preparing the SDK took another 602 s.
 These builds ran under Rosetta alongside the Arm bootstrap.
 
+### Rebuilding the compiler for stage 2
+
+Each temporary compiler has [two targets](#llvm-target-selection-on-30-december-2026).
+LLVM and Clang accounted for 7,397 s of work under Rosetta and 2,719 s
+on Arm. Clang built after LLVM and the Apple linker. Most of the other
+jobs took less than a minute each.
+
+| Build | Intel 21.1.8 | Arm 23.1.7 |
+| --- | ---: | ---: |
+| LLVM | 3,226 s | 1,410 s |
+| ld64 | 189 s | 60 s |
+| Clang | 4,171 s | 1,309 s |
+| cctools | 131 s | 43 s |
+| compiler-rt builtins | 453 s | 126 s |
+| compiler-rt with libc | 534 s | 341 s |
+
+These are individual derivation times with other jobs running. The
+two pins use different source versions. On Intel, configuring the
+builtins took 329 s and compiling them took 68 s. Adding compile
+workers can only help with part of that build.
+
 ### Checking the SDK links
 
 The stage xclang SDK has 5,086 links. The Nixpkgs checks call
