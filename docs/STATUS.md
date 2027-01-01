@@ -198,6 +198,38 @@ and all 120 members of `libgcc.a` also matched. Some intermediate files
 differed. For example, the four copies of GCC's `fixincl` helper in
 the work tree contained the temporary directory name.
 
+At `5580db6` we left the Go and Java libraries in the release archives.
+The new manifest had 31,725 fewer entries, all under those libraries.
+The same 59 steps passed in 56m 37s. The two tool directories, both
+sets of GCC drivers and front ends, and the arithmetic library still
+matched. The guard and the system log agreed on 92 lookups during the
+run. The peak of 29 included one lookup just before the build began.
+
+### Running the shell compiler from five files
+
+The [two test programs](../scripts/gcc10-goal-test.sh) need no headers.
+GCC's driver calls the C front end, assembler and linker. The linker
+also needs the archive containing the 128-bit division routines. After
+a [shell build](../README.md#build-and-run-a-c-program), copy those
+five files into a new directory.
+
+```sh
+gcc=${TARGET:-"$PWD/target"}/work/gcc10-all-gcc/build/gcc
+tools=${TARGET:-"$PWD/target"}/darwin-tools/bin
+log=$(mktemp -d)
+kit="$log/Compiler tools"
+mkdir -p "$kit/gcc" "$kit/darwin-tools/bin"
+cp "$gcc/xgcc" "$gcc/cc1" "$gcc/libgcc.a" "$kit/gcc/"
+cp "$tools/as" "$tools/ld" "$kit/darwin-tools/bin/"
+TARGET="$kit" GCC10_BUILD="$kit" scripts/guard-build.py --report "$log/guard.tsv" -- \
+    /usr/bin/sandbox-exec -f scripts/no-xcode.sb scripts/gcc10-goal-test.sh
+```
+
+At `5580db6` the [five files](verification/shell-2027-01-01.json)
+totalled 47,316,626 bytes. We also blocked reads from the original
+build directory and the Nix store. Both programs returned 7. Omitting
+any one file made the test fail. The programs still load libSystem.
+
 ### Linking bitcode on both targets
 
 The first rebuilt Intel LLVM 21.1.8 and Arm LLVM 23.1.7 each optimized

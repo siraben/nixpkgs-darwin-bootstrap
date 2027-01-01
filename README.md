@@ -40,6 +40,8 @@ self-contained programs. One computes a Fibonacci number. The other
 calls signed and unsigned 128-bit division. Both must return 7. The
 second link map must name the two objects from our `libgcc.a`. Neither
 program needs SDK headers or link stubs. Darwin still loads libSystem.
+You can [repeat the test with just five files](docs/STATUS.md#running-the-shell-compiler-from-five-files)
+from the build.
 
 The driver creates `target/` and resets a previous marked build on a
 fresh run. Set `TARGET` to choose another directory. Keep the same

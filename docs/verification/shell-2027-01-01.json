@@ -2,7 +2,7 @@
   "host": "Apple M1 Pro, 10 cores, 32 GiB, macOS 27.3.1 (26C91), Rosetta",
   "system": "x86_64-darwin",
   "signing": true,
-  "conditions": "Fresh target from a committed archive with verified sources. Other builds ran throughout. The timer excluded the run from benchmark comparisons. The build time excludes the goal test.",
+  "conditions": "Each run started with an empty target, an archive of a committed revision and verified downloads. Other builds ran throughout. The timer excluded both runs from benchmark comparisons. Build times exclude the goal test.",
   "runs": [
     {
       "revision": "158512e8427e9fd2a6b8d7ab21b2010e08a9a880",
@@ -52,6 +52,67 @@
       },
       "profile_sha256": "1efa87e9e7a474aa6b6b1450e0d9f21e45a320cb7ce8ae07d47d5b0127d0c074",
       "blocked_launcher_names": 78
+    },
+    {
+      "revision": "5580db6cafccbf868f396720e9fd1a313926dd23",
+      "source_archive_sha256": "1eef53b813d872515c7bb5b7ef940efd53b841fe6a01bb4ea8db0f9a48158b95",
+      "started": "2027-01-01T10:22:06-05:00",
+      "ended": "2027-01-01T11:18:42-05:00",
+      "steps_passed": 59,
+      "wall_seconds": 3396.64,
+      "user_seconds": 3892.33,
+      "system_seconds": 1400.43,
+      "selected_stage_seconds": {
+        "55-gcc10-all-gcc": 1363.61,
+        "48-gcc46-all-gcc": 649.4,
+        "23-tinycc-mescc-m1": 346.02,
+        "57-gcc10-libgcc": 302.91,
+        "52b-gcc46-libstdcxx": 143.06,
+        "49-gcc46-libgcc": 140.52
+      },
+      "libgcc_objects": 120,
+      "goal_exit_code": 0,
+      "sha256": {
+        "xgcc": "bc61e6a49e79e561014d6d7cca8acddbe7452e9932b20d80dd3de1155706b66d",
+        "cc1": "41165a6f94f06fe9f54033d5836976f5376d07a25ebe11236f6831949a5fa073",
+        "libgcc.a": "4a5cc331f394e713103f534a6c902c081d505c263c652a5c746d078e107e6d13"
+      },
+      "detached_signatures": {
+        "peak_per_minute": 29,
+        "during_run": 92
+      },
+      "jobs": {
+        "mescc": 2,
+        "gcc46": 2,
+        "gcc10": 2
+      },
+      "deny_xcode": true,
+      "goal_seconds": 9.32,
+      "matching_tools": {
+        "revision": "158512e8427e9fd2a6b8d7ab21b2010e08a9a880",
+        "manifest_prefixes": [
+          "./bin/",
+          "./darwin-tools/bin/"
+        ],
+        "manifest_rows_sha256": "5c92e62e911780e4481f64aaf1e15318b93176f303ae4bb240c3e6acac7569b4",
+        "signed_files": 40,
+        "unsigned_seed": "bin/hex0",
+        "symlinks": 3
+      },
+      "profile_sha256": "1efa87e9e7a474aa6b6b1450e0d9f21e45a320cb7ce8ae07d47d5b0127d0c074",
+      "blocked_launcher_names": 78,
+      "relocated_goal_test": {
+        "bytes": 47316626,
+        "sha256": {
+          "gcc/cc1": "41165a6f94f06fe9f54033d5836976f5376d07a25ebe11236f6831949a5fa073",
+          "gcc/libgcc.a": "4a5cc331f394e713103f534a6c902c081d505c263c652a5c746d078e107e6d13",
+          "gcc/xgcc": "bc61e6a49e79e561014d6d7cca8acddbe7452e9932b20d80dd3de1155706b66d",
+          "darwin-tools/bin/as": "33f9df5ef2367460ff450fcf933a81eaf89e4bba0736fcf9043c62f4b46c4bf3",
+          "darwin-tools/bin/ld": "e955cbd90575effbc8de8b41499a2d3ae22eada9c2b6255d78556ce3b11e4093"
+        },
+        "goal_exit_code": 0,
+        "failed_with_each_file_omitted": true
+      }
     }
   ]
 }

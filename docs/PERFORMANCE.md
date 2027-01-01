@@ -736,11 +736,19 @@ the workload monitor needs `ps`. The run records the profile hash in
 `harness-files.tsv` and the setting in `environment.txt`. This experiment
 checks those specific paths. The build still uses macOS utilities.
 
-The [1 January run](verification/shell-2027-01-01.json) used two
-workers throughout. Of 3,357 s, GCC 10 took 1,347 s to build the C
-compiler and 286 s to build libgcc. The separate goal test took 9 s.
-Nix builds ran alongside it, so the timer rejected the sample for
-speed comparisons.
+The [two runs on 1 January](verification/shell-2027-01-01.json)
+used two workers throughout. Each started from an empty directory.
+Both passed all 59 steps and took another 9 s for the goal test.
+Nix builds ran alongside them, so the timer excluded both samples
+from speed comparisons.
+
+| Revision | Wall time | TinyCC (23) | GCC 4.6 (48) | GCC 10 (55) | libgcc (57) | Peak lookups/min |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `158512e` | 55m 57s | 351 s | 631 s | 1,347 s | 286 s | 28 |
+| `5580db6` | 56m 37s | 346 s | 649 s | 1,364 s | 303 s | 29 |
+
+The two GCC compiler builds accounted for 59% of each run. Building
+the GCC 10 arithmetic library took another 9%.
 
 To repeat the [tool comparison](STATUS.md#building-gcc-with-apples-developer-tools-blocked),
 hash the same rows in each run's manifest. They include modes, file
