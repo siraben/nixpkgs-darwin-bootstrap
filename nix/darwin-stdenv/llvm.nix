@@ -74,6 +74,10 @@ let
         patches =
           (old.patches or [ ])
           ++ lib.optional (name == "libllvm") ../native/reexport-dylib.patch
+          # The final Intel LLD can also link Arm programs under Rosetta.
+          # As in the seed, sign in memory before publishing the image.
+          ++ lib.optional (name == "libllvm" && !firstBuild && !arm64) ../native/atomic-output.patch
+          ++ lib.optional (name == "lld" && !arm64) ../native/sign-intel.patch
           # LLVM 23's resolver tests locate their YAML files via __FILE__.
           # Use LLVM's test input directory after remapping source paths.
           ++ lib.optional (

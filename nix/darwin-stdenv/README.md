@@ -474,8 +474,8 @@ ask it directly. The version in the package name can differ from
 the one printed by `ld -v`.
 
 Rosetta can ask the system to look up a detached signature for each
-unsigned configure probe. The [first LLD](../native/sign-intel.patch)
-and the two [ld64 builds](ld64-sign-intel.patch) in the opt-in Intel
+unsigned configure probe. Both [LLD builds](../native/sign-intel.patch)
+and both [ld64 builds](ld64-sign-intel.patch) in the opt-in Intel
 stdenv sign macOS executables and libraries when linking. Explicit
 signing options still take priority. Each ld64 build checks its own
 load commands and those of a freshly linked program before the next
@@ -493,13 +493,17 @@ size of the signature and the space reserved for it. It then signs
 the image, including the new UUID. The [link test](ld64.nix) varies
 the directory length and compares the stripped programs byte for byte.
 
-Many configure tests reuse one name, `conftest`, for different programs.
-An Arm program linked under Rosetta once passed signature verification
-but failed at launch with an invalid code page. A byte-for-byte copy
-ran. To avoid mapping the executable while signing it, [LLD](../native/atomic-output.patch)
-finishes the image in memory, writes it to a new file and renames it
-over the old one. An open descriptor still reads the old bytes. The
-next launch gets the new program.
+An Arm program linked under Rosetta passed signature verification but
+failed at launch with an invalid page in `__LINKEDIT`. A byte-for-byte
+copy ran. We saw this with the seed LLD and again with the Intel LLD
+built by Nixpkgs. Mapping the output file before signing can leave the
+kernel with a stale signature.
+
+Both Intel LLD builds use the same [LLVM patch](../native/atomic-output.patch)
+to finish the image in memory, write it to a new file and rename it
+over the old one. This matters when configure tests reuse the name
+`conftest`. An open descriptor still reads the old bytes. The next
+launch gets the new program.
 
 When Nixpkgs builds ld64 it requests a 32 MiB main thread stack.
 The [first linker](../native/stack-size.patch) checks the size against
