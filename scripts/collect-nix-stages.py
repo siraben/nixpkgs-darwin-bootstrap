@@ -20,7 +20,12 @@ def closure(graph, root):
 
 
 def collect(out, system, flake):
-    stages = Path("scripts/nix-bootstrap-stages.txt").read_text().split()
+    # Time the path to GNU Hello. Audit the independent consumers too.
+    timed = Path("scripts/nix-bootstrap-stages.txt").read_text().split()
+    # Earlier revisions kept both groups in the same list.
+    extras_file = Path("scripts/nix-bootstrap-extras.txt")
+    extras = extras_file.read_text().split() if extras_file.exists() else []
+    stages = timed + extras
     if system == "aarch64-darwin":
         stages.extend(
             "native-" + name
@@ -38,7 +43,7 @@ def collect(out, system, flake):
             )
         )
     if (
-        not stages
+        not timed
         or len(set(stages)) != len(stages)
         or any(not re.fullmatch(r"[A-Za-z0-9._+-]+", name) for name in stages)
     ):
@@ -95,6 +100,13 @@ def collect(out, system, flake):
             ["nix", "path-info", "--recursive", "--json", "--json-format", "1", *drvs]
         )
     )
+    if extras:
+        by_name = dict(zip(stages, drvs))
+        comparison = set(closure(graph, by_name["gnu-hello-hash-comparison"]))
+        for stage in timed + extras:
+            if (by_name[stage] in comparison) != (stage in timed):
+                raise ValueError(f"wrong timing list for {stage}. Check the GNU Hello inputs")
+
     outputs = {}
     for stage, drv, package in zip(stages, drvs, packages):
         key = Path(drv).name if wrapped else drv

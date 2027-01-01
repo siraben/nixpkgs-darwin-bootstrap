@@ -293,6 +293,25 @@ the compiler runpaths took another 473 s and 419 s respectively with
 three workers. These timings cover the Nixpkgs-backed comparison.
 The Darwin stdenv experiment goes from GCC 10 to Clang directly.
 
+### Timing just the GCC comparison
+
+The [default stage list](../scripts/nix-bootstrap-stages.txt) follows
+the 29 checkpoints needed for `gnu-hello-hash-comparison`. The
+[audit](../scripts/collect-nix-stages.py) checks that each belongs to
+the comparison's build graph. It also records [six other packages](../scripts/nix-bootstrap-extras.txt)
+that use some of the same tools. To measure them separately, run
+
+```sh
+SYSTEM=x86_64-darwin MODE=build \
+    STAGES_FILE=scripts/nix-bootstrap-extras.txt scripts/time-nix-e2e.sh
+```
+
+On 31 December all 35 packages passed `nix store verify` with the
+same seed tag. Of the four missing outputs, the standalone GCC 4.6
+build took 1,058 s and GNU patch took 1,048 s. The other two took
+under a second each. None of the four feeds the comparison. The timer
+rejected this run as a benchmark because other Nix builds were active.
+
 ### Compiler and runtime checks on 30 December 2026
 
 We measured the steps separately on an M1 Pro while other builds ran.

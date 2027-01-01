@@ -1,6 +1,6 @@
 # Historical package names select the stage that produces the tool.
-# Keep the source of each build in steps/manifest and the actual build
-# list in scripts/nix-bootstrap-stages.txt.
+# The shell steps live in steps/manifest. The Nix timer follows
+# scripts/nix-bootstrap-stages.txt through the GNU Hello comparison.
 { lib, packages }:
 let
   names = stage: aliases: lib.genAttrs aliases (_: stage);

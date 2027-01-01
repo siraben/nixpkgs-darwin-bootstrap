@@ -1,6 +1,5 @@
 hex0-raw
 bootstrap-tools
-expand-response-params
 mes
 mes-libc
 mes-libc-tcc
@@ -10,18 +9,13 @@ tinycc-tools
 tinycc-darwin-cc
 bootstrap-gnumake
 bootstrap-text-tools
-coreutils-boot
 gcc46-frontends
 gcc46-all-gcc
-gcc46-standalone
-gcc46-libgcc
-gcc46
 gcc46-macho-libgcc
 gcc46-cxx
 gcc10-source
 gcc10
 cctools-ar
-gnupatch
 gcc-latest-source
 gcc-latest
 bootstrap-gmp
