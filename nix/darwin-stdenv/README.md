@@ -252,6 +252,14 @@ closure. `hostInterpreters` lists scripts with an interpreter outside
 the store. A script can name `/bin/sh` even if a build always invokes
 it through the packaged Bash.
 
+To check GNU Hello itself, select `seed-stage1-hello` or
+`seed-darwin-hello` with the same options. The audit finds libiconv
+in the build plan, checks that the installed closure contains just
+Hello and that library, then runs Hello with an empty search path.
+The greeting must be `Hello, world!` and dyld must load the expected
+libiconv. The first stage supplies GNU libiconv explicitly. The final
+stdenv supplies Darwin's version.
+
 ## Leaving the bootstrap tools behind
 
 The first and second builds of Clang have the same package name.

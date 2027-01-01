@@ -538,6 +538,9 @@ def verify_store(graph, plan, checkpoint, *, installed=False):
     if installed and checkpoint in ("seed-stage2-check", "seed-darwin-check"):
         (root,) = roots
         result.update(inspect_rebuilt(graph, plan["experiment"], root, paths))
+    if installed and checkpoint in ("seed-stage1-hello", "seed-darwin-hello"):
+        (root,) = roots
+        result.update(inspect_hello(graph, plan["experiment"], root, checkpoint))
     return result
 
 
@@ -569,6 +572,49 @@ def inspect_archives(bundle, tools, lib, archives):
     return {"archives": len(archives), "objects": objects}
 
 
+def run_client(program, expected, **env):
+    """Run without a search path and report which libraries dyld loaded from the store."""
+    run = subprocess.run(
+        [program],
+        env={"PATH": "", "DYLD_PRINT_LIBRARIES": "1", **env},
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    check(run.stdout == expected, f"unexpected output from {program}: {run.stdout!r}")
+    loaded = {Path(p).resolve(strict=True) for p in run.stderr.split() if p.startswith(f"{STORE}/")}
+    client = program.resolve(strict=True)
+    check(client in loaded, f"missing dyld trace for {program}")
+    return loaded - {client}
+
+
+def inspect_hello(graph, stages, root, checkpoint):
+    """Follow the conversion library from the build plan to the running program."""
+    hello = graph[root]
+    out = hello["env"]["out"]
+    if checkpoint == "seed-stage1-hello":
+        # The first SDK does not yet propagate libiconv.
+        (iconv,) = (
+            graph[k]["env"]["out"]
+            for k in inputs(hello)
+            if graph[k]["name"].startswith("libiconv-")
+        )
+    else:
+        (iconv,) = (
+            path
+            for path, (_, name, output) in final_requisites(graph, stages).items()
+            if name.startswith("libiconv-") and output == "out"
+        )
+    check(requisites(out) == {out, iconv}, f"unexpected GNU Hello closure: {out}")
+    program = Path(out) / "bin/hello"
+    library = (Path(iconv) / "lib/libiconv.2.dylib").resolve(strict=True)
+    subprocess.run(["/usr/bin/codesign", "--verify", "--strict", program, library], check=True)
+    loaded = run_client(program, "Hello, world!\n")
+    check(library in loaded, f"GNU Hello did not load {library}")
+    check(all(p.is_relative_to(iconv) for p in loaded), f"unexpected libraries: {sorted(loaded)}")
+    return {"program": str(program), "loadedStoreLibraries": sorted(map(str, loaded))}
+
+
 def run_answer(tools, answer, expected_references):
     """Check the profile and report which store libraries dyld actually loaded."""
     references = subprocess.check_output(
@@ -577,20 +623,14 @@ def run_answer(tools, answer, expected_references):
     check(references == expected_references, f"unexpected references in {answer}: {references}")
     with TemporaryDirectory() as directory:
         profile = Path(directory) / "answer.profraw"
-        env = {"DYLD_PRINT_LIBRARIES": "1", "LLVM_PROFILE_FILE": str(profile)}
-        run = subprocess.run([answer], env=env, capture_output=True, text=True, check=True)
-        check(run.stdout == "42\n", f"unexpected answer from {answer}")
+        loaded = run_client(answer, "42\n", LLVM_PROFILE_FILE=str(profile))
         report = subprocess.check_output(
             [tools / "llvm-profdata", "show", "--function=main", "--counts", profile], text=True
         )
         lines = {line.strip() for line in report.splitlines()}
         check({"main:", "Function count: 1"} <= lines, f"unexpected profile for {answer}: {report}")
 
-    # Foundation also loads Apple's C++ libraries. Compare only store
-    # paths and resolve versioned symlinks just as dyld does.
-    loaded = {Path(p).resolve(strict=True) for p in run.stderr.split() if p.startswith(f"{STORE}/")}
-    check(answer.resolve(strict=True) in loaded, f"missing dyld trace for {answer}")
-    return loaded - {answer.resolve(strict=True)}
+    return loaded
 
 
 def inspect_rebuilt(graph, stages, root, paths):
