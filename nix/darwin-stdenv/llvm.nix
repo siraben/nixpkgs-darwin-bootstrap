@@ -54,6 +54,11 @@ let
     )
     ++ lib.optional (firstBuild && name == "libllvm") (
       lib.cmakeFeature "LLVM_TARGETS_TO_BUILD" "X86;AArch64"
+    )
+    # ld64 computes the UUID before strip removes the debug map. Record
+    # the sanitizer object files relative to the build directory.
+    ++ lib.optional (name == "compiler-rt-libc") (
+      lib.cmakeFeature "CMAKE_SHARED_LINKER_FLAGS" "-Wl,-oso_prefix,."
     );
 
   # The Nixpkgs scripts choose the projects and place Polly under llvm/tools.
