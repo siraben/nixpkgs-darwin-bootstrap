@@ -6,6 +6,39 @@ The [archive](HISTORY.md) covers runs through November.
 
 ## 1 January 2027
 
+### Which packages use the new bootstrap?
+
+At `ae6d505` we evaluated [56 packages](verification/darwin-packages-2027-01-01.tsv)
+on each target, first with the timed seed and then with the ordinary
+seed. The table counts distinct recipes reachable from each package,
+including the package itself. These are dependency checks. They do
+not require building the packages.
+
+Every plan reached the seed unpacker and tools. None used either
+stock bootstrap file. We checked the stock download URLs and hashes
+as well as the recipe paths. The 56 plans together reached 1,823
+recipes on Intel and 2,247 on Arm. The native build, host and target
+package sets all selected the same final stdenv on each system.
+
+This check caught a missing [source pin](../nix/darwin-stdenv/intel-sources.txt).
+Intel Node.js asks for the stage 4 signer even though the Intel
+stdenv and GNU Hello can build without it. The seed tools unpacked
+sigtool 0.1.3 to the same tree as Nixpkgs. All 11 timed recipes on
+both systems stayed the same.
+
+Language runtimes and compilers can have their own bootstrap binaries.
+For example, the Nix package requests a Rust distribution on both
+targets and a Go distribution on Arm. To see those inputs alongside
+the two seed packages, run
+
+```sh
+system=aarch64-darwin
+drv=$(nix eval --offline --option allow-import-from-derivation false \
+    --raw ".#lib.darwinPackages.$system.nix.drvPath")
+nix-store --query --requisites "$drv" |
+    grep -E -- '-darwin-seed-bootstrap-(tools|unpack)\.drv$|-(go1|rust-1).*darwin.*\.tar\.gz\.drv$'
+```
+
 ### Verifying all 11 Arm steps together
 
 At `5fdc4e3` the [whole-plan check](../nix/darwin-stdenv/README.md#verifying-every-timed-step)

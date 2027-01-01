@@ -439,8 +439,9 @@ scripts/guard-build.py --report "$log/$system-hello.tsv" -- \
 
 In another flake, an input named `bootstrap` gives you
 `bootstrap.lib.darwinPackages.${system}.callPackage` for your own
-recipes. A package can still request other inputs, including prebuilt
-programs. The bootstrap audit covers the stdenv used to build it.
+recipes. The bootstrap audit covers the stdenv used to build a package.
+Follow the [package's own inputs](../../docs/STATUS.md#which-packages-use-the-new-bootstrap)
+as well. For example, building Nix can bring in a prebuilt Rust compiler.
 
 ### Reusing a timed compiler
 
