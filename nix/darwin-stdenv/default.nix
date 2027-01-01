@@ -123,6 +123,11 @@ let
                   });
                 }
                 // upstream.lib.optionalAttrs buildCompiler {
+                  # Nixpkgs exports ZERO_AR_DATE. Honor it for archive
+                  # owners as well as dates, including the index ranlib adds.
+                  cctools = (original.cctools or super.cctools).overrideAttrs (old: {
+                    patches = old.patches ++ [ ./ranlib-deterministic.patch ];
+                  });
                   ${llvmName} = import ./llvm.nix {
                     inherit (upstream) lib;
                     inherit (self) ld64;

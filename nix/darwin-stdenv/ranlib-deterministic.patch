@@ -1,0 +1,14 @@
+--- a/misc/libtool.c
++++ b/misc/libtool.c
+@@ -1408,3 +1408,3 @@
+-	if (cmd_flags.D == FALSE) {
++	if (cmd_flags.D == FALSE && zero_ar_date == FALSE) {
+ 	    toc_uid = getuid();
+ 	    toc_gid = getgid();
+@@ -2226,5 +2226,5 @@
+ 	    if(cmd_flags.D == TRUE || zero_ar_date == TRUE)
+ 		stat_buf.st_mtime = toc_time;
+-            if (cmd_flags.D == TRUE) {
++            if (cmd_flags.D == TRUE || zero_ar_date == TRUE) {
+                 stat_buf.st_mode = toc_mode;
+                 stat_buf.st_uid = toc_uid;
