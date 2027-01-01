@@ -6,6 +6,32 @@ The [archive](HISTORY.md) covers runs through November.
 
 ## 1 January 2027
 
+### Replacing a signed program while it is open
+
+The first full Intel LLD left Intel programs unsigned. An Arm program
+passed `codesign --verify --strict` but failed to start. Copying the
+bytes to another file made it run. At `e075225` the Intel rebuild used
+the same [signing and output rules](../nix/darwin-stdenv/README.md#keeping-the-linkers-consistent)
+as the seed linker.
+
+With stage 2 Clang and the new LLD, we linked six replacements for
+`conftest` under Rosetta. Each time we kept the previous file open.
+Each descriptor still read the original bytes. Opening the name again
+gave a different inode. Both Intel and Arm programs passed signature
+verification and returned the new value. LLD also honored both
+explicit signing options. We only launched signed programs.
+
+We extended the [exception test](../nix/native/runtimes.sh) to compare
+the new LLD with ld64. Each linked a C++ library with a C function
+from a bitcode archive. On a worker thread, an exception crossed the
+library boundary and both destructors ran. We combined the Intel and
+Arm slices of each program and library. Both programs could load
+either library on both processors.
+
+This worked with the SDK stubs and again with the seed libraries.
+For the latter run we checked the paths reported by dyld. Each slice
+loaded the corresponding seed-built libc++ and libunwind.
+
 ### Repeating the first Python build
 
 The [seed interpreter](../nix/native/python.sh) sometimes lacked
@@ -50,6 +76,14 @@ The two tar implementations produced identical GCC 10 trees, including
 GMP, MPFR and MPC. The [seed audit](../scripts/audit-darwin-seed.py)
 checks this hash with `--gcc10-source`. Rebuilding GCC 4.6 reproduced
 all six installed and intermediate runtime archives.
+
+We repeated the Intel seed with a different store name at `5580db6`.
+The GCC 4.6 drivers and front ends matched byte for byte. GCC 10
+records its installation path in the drivers and a checksum for
+precompiled headers in each front end. After accounting for these
+values, store names, UUIDs and signatures, the four programs matched. The
+two installations produced identical objects and signed executables
+for a C program and the [C++17 thread test](../nix/macho/check-threads.sh).
 
 ### Which packages use the new bootstrap?
 

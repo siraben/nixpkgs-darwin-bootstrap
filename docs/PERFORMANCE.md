@@ -248,6 +248,14 @@ and the upstream tests took 2,584 s. The [full Clang build](STATUS.md#using-the-
 added 1,473 s with seven workers. This time includes clangd and
 clang-tidy. Other builds shared the machine during both measurements.
 
+The [Intel linker fix](STATUS.md#replacing-a-signed-program-while-it-is-open)
+changes LLVM itself. Rebuilding LLVM 21.1.8 with six workers took
+11,293 s. The 4,809 build steps took 6,635 s and the check phase
+another 4,351 s. Of 68,745 tests, 66,086 passed, 195 failed as
+expected, 2,449 were unsupported and 15 were skipped. These counts
+matched the previous build. After LLVM, ld64 took 320 s and LLD took
+622 s. Both ran alongside the full Clang build.
+
 ### Checking GNU tar twice
 
 The [stage 4 build](../nix/darwin-stdenv/default.nix) checks GNU tar
