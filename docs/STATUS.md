@@ -248,23 +248,26 @@ jq -r '.packages.nix.additionalFixedOutputs[]' "$log"/*-darwin-packages.json |
     grep -E -- '-(go1|rust-1).*darwin.*tar'
 ```
 
-### Verifying all 11 Arm steps together
+### Verifying all 11 steps together
 
-At `5fdc4e3` the [whole-plan check](../nix/darwin-stdenv/README.md#verifying-every-timed-step)
-verified 472 outputs from 415 local builds and 263 fixed outputs.
 Following just the last Hello would have missed the three compiler
-tests and the first Hello. All five programs ran with the
-expected libraries. The final stdenv contained 74 paths and 386
-signed Mach-O files.
+tests and the first Hello. The [whole-plan check](../nix/darwin-stdenv/README.md#verifying-every-timed-step)
+ran all five programs with the expected libraries on each target.
+For Intel this covered six more store outputs than following Hello alone.
 
-Stage 1 had already fetched the Hello archive. We built the final
-fetcher's 15 extra dependencies, including curl 8.24.0. We then
-asked Nix to repeat the download from the GNU mirror. All 1,189,208
-bytes matched. Nix kept the earlier producer in the store database.
-The other 23 source recipes in the report matched the
-[earlier replay](#source-inputs).
+| Target | Local builds | Local outputs | Fixed outputs | Additional builds for the downloader |
+| --- | ---: | ---: | ---: | ---: |
+| Intel | 409 | 470 | 258 | 16 |
+| Arm | 415 | 472 | 263 | 15 |
 
-We later rebuilt 11 outputs used by the downloader. Nine reproduced
+Stage 1 had already fetched the Hello archive. The totals include
+the extra builds needed to repeat that download with the final curl,
+8.23.0 on Intel and 8.24.0 on Arm. Both downloads from the GNU mirror
+matched all 1,189,208 bytes. Nix kept the earlier producer in the
+store database. The other six Intel and 23 Arm source recipes in
+the reports matched the [earlier replay](#source-inputs).
+
+On Arm we rebuilt 11 outputs used by the downloader. Nine reproduced
 their original archive hashes. The two Nixpkgs Perl 5.42.3 builds
 differed. Neither enters the installed compiler environment.
 
@@ -568,6 +571,13 @@ bitcode files, 101 archives and 70 files with universal binary magic.
 These counts include deliberately malformed inputs such as LLVM's
 eight-byte `macho-invalid-fat-header`. All 52 symbolic links resolved
 inside their respective source trees.
+
+With a fresh seed at `5580db6`, Nix prepared both sets of libc++
+headers again. It reused the other 54 Intel and 57 Arm results by
+hash. We [ran those recipes offline](../nix/darwin-stdenv/README.md#checking-the-source-builders)
+with their new tools. All 111 matched. The replay took 11 min 7 s
+on Intel and 13 min 31 s on Arm. Preparing LLVM alone took 580 s
+and 636 s respectively. The list of 2,081 candidates was unchanged.
 
 ### Which linker does Clang describe?
 

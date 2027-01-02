@@ -652,6 +652,15 @@ passed all 4,521 tests in 356 files. Other jobs shared the Mac.
 | 2 | 1,404 s | 3,772 s |
 | 4 | 795 s | 2,274 s |
 
+On 1 January the [final Intel downloader](STATUS.md#verifying-all-11-steps-together)
+needed another build of OpenSSL 3.6.5. Of its 3,565 s, compilation
+took 1,181 s, tests 917 s, installation 313 s and fixup 1,123 s.
+The last phase compressed 904 manual pages and converted 5,652
+links to relative paths. We checked that every link resolved.
+The downloader took 10,158 s with at least one job running. The
+download itself took 8 s. This work can be measured separately
+because the first Hello has already fetched the same archive.
+
 ### LLVM target selection on 30 December 2026
 
 The [first linker](../nix/native/macho-only.patch) handles Mach-O on
