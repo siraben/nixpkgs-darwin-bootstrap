@@ -1,0 +1,11 @@
+--- a/cmake/modules/CMakeLists.txt
++++ b/cmake/modules/CMakeLists.txt
+@@ -153,6 +153,8 @@
+ get_config_exports_includes(LLVM LLVM_CONFIG_INCLUDE_EXPORTS)
+ set(LLVM_CONFIG_EXPORTS "${LLVM_EXPORTS}")
++# The installed package has no reason to inherit this build's job count.
++set(LLVM_LIT_ARGS "${LIT_ARGS_DEFAULT}")
+ configure_file(
+   LLVMConfig.cmake.in
+   ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/LLVMConfig.cmake
+   @ONLY)

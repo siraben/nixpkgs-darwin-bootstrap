@@ -73,7 +73,10 @@ let
         cmakeFlags = cmakeFlagsFor name old.cmakeFlags;
         patches =
           (old.patches or [ ])
-          ++ lib.optional (name == "libllvm") ../native/reexport-dylib.patch
+          ++ lib.optionals (name == "libllvm") [
+            ../native/reexport-dylib.patch
+            ./llvm-lit-installed.patch
+          ]
           # The final Intel LLD can also link Arm programs under Rosetta.
           # As in the seed, sign in memory before publishing the image.
           ++ lib.optional (name == "libllvm" && !firstBuild && !arm64) ../native/atomic-output.patch
@@ -94,17 +97,15 @@ let
           chmod -R u+w -- "$sourceRoot"
           runHook postUnpack
         '';
-      }
-      // lib.optionalAttrs (!firstBuild || builtins.elem name runtimes) {
-        # The final compiler and its runtimes use __FILE__ for diagnostics.
+        # Both compilers and their runtimes use __FILE__ for diagnostics.
         # Keep the source name without recording Nix's temporary directory.
         preConfigure = (old.preConfigure or "") + ''
           export NIX_CFLAGS_COMPILE="$NIX_CFLAGS_COMPILE -ffile-prefix-map=$NIX_BUILD_TOP=."
         '';
       }
-      // lib.optionalAttrs (!firstBuild && name == "libllvm") {
-        # The tests need llvm-config to find the build tree. Once they
-        # pass, build the installed copy without those absolute paths.
+      // lib.optionalAttrs (name == "libllvm") {
+        # Build tools and tests need llvm-config to find the build tree.
+        # Rebuild the installed copy without those absolute paths.
         preInstall = (old.preInstall or "") + ''
           patch -d .. -p1 < ${./llvm-config-installed.patch}
           cmake --build . --target llvm-config
